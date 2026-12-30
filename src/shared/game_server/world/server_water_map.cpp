@@ -1,6 +1,7 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "server_water_map.h"
+#include "parallel_load.h"
 
 #include "assets/asset_registry.h"
 #include "base/chunk_writer.h"
@@ -81,52 +82,61 @@ namespace mmo
 		}
 	}
 
-	ServerWaterMap::ServerWaterMap(const std::string& mapName)
+	ServerWaterMap::ServerWaterMap(const std::string& mapName, const std::atomic<bool>* stop)
 		: m_pageFileExists(terrain::constants::MaxPagesSquared, false)
 		, m_seaLevel(ReadWorldSeaLevel(mapName))
 	{
-		uint32 pagesWithWater = 0;
+		struct PageFile
+		{
+			uint32 index = 0;
+			std::string name;
+			std::optional<PageWater> water;
+		};
+
+		std::vector<PageFile> files;
 		for (uint32 z = 0; z < terrain::constants::MaxPages; ++z)
 		{
 			for (uint32 x = 0; x < terrain::constants::MaxPages; ++x)
 			{
-				if (LoadPage(x, z, mapName))
+				// Runtime page-file naming convention (see terrain::Page::GetPageFilename).
+				std::string pageFile = "Worlds/" + mapName + "/" + mapName + "/Terrain/" + std::to_string(x) + "_" + std::to_string(z) + ".tile";
+				if (AssetRegistry::HasFile(pageFile))
 				{
-					++pagesWithWater;
+					files.push_back({ x + z * terrain::constants::MaxPages, std::move(pageFile), std::nullopt });
 				}
 			}
 		}
 
-		if (pagesWithWater == 0 && !m_hasTerrain)
+		ParallelLoad(files.size(), stop, [&files](const size_t i) { files[i].water = LoadPage(files[i].name); });
+
+		m_hasTerrain = !files.empty();
+		for (PageFile& file : files)
+		{
+			m_pageFileExists[file.index] = true;
+			if (file.water)
+			{
+				m_pages.emplace(file.index, std::move(*file.water));
+			}
+		}
+
+		if (!m_hasTerrain)
 		{
 			WLOG("ServerWaterMap: no water data found for map '" << mapName
 				<< "' — swim validation will reject all start-swim attempts on this map");
 		}
 		else
 		{
-			DLOG("ServerWaterMap: loaded water data from " << pagesWithWater
+			DLOG("ServerWaterMap: loaded water data from " << m_pages.size()
 				<< " page(s) for map '" << mapName << "'");
 		}
 	}
 
-	bool ServerWaterMap::LoadPage(const uint32 pageX, const uint32 pageZ, const std::string& mapName)
+	std::optional<ServerWaterMap::PageWater> ServerWaterMap::LoadPage(const std::string& pageFile)
 	{
-		// Runtime page-file naming convention (see terrain::Page::GetPageFilename).
-		const std::string pageFile = "Worlds/" + mapName + "/" + mapName + "/Terrain/"
-			+ std::to_string(pageX) + "_" + std::to_string(pageZ) + ".tile";
-
-		if (!AssetRegistry::HasFile(pageFile))
-		{
-			return false;
-		}
-
-		m_pageFileExists[pageX + pageZ * terrain::constants::MaxPages] = true;
-		m_hasTerrain = true;
-
 		auto file = AssetRegistry::OpenFile(pageFile);
 		if (!file)
 		{
-			return false;
+			return std::nullopt;
 		}
 
 		io::StreamSource source{ *file };
@@ -156,7 +166,7 @@ namespace mmo
 			uint16 count = 0;
 			if (!(reader >> io::read<uint16>(count)))
 			{
-				return false;
+				return std::nullopt;
 			}
 
 			bool anyWater = false;
@@ -167,13 +177,13 @@ namespace mmo
 				uint64 mask = 0;
 				if (!(reader >> io::read<uint16>(tileIdx) >> io::read<uint8>(waterType) >> io::read<uint64>(mask)))
 				{
-					return false;
+					return std::nullopt;
 				}
 
 				if (tileIdx >= pageWater.quadMasks.size())
 				{
 					WLOG("ServerWaterMap: the water of " << pageFile << " names tile " << tileIdx << ", which a page does not have, ignoring the page's water");
-					return false;
+					return std::nullopt;
 				}
 
 				if (mask != 0)
@@ -189,13 +199,13 @@ namespace mmo
 			const size_t heightBytes = pageWater.vertexHeights.size() * sizeof(float);
 			if (source.read(reinterpret_cast<char*>(pageWater.vertexHeights.data()), heightBytes) != heightBytes)
 			{
-				return false;
+				return std::nullopt;
 			}
 
 			// io::read<float> rejected non-finite values; keep that guarantee.
 			if (std::any_of(pageWater.vertexHeights.begin(), pageWater.vertexHeights.end(), [](const float h) { return !std::isfinite(h); }))
 			{
-				return false;
+				return std::nullopt;
 			}
 
 			// Same height everywhere? Then one value says it all. Compared exactly: a page that is
@@ -209,14 +219,13 @@ namespace mmo
 			// Material name and any remaining bytes of this chunk are not needed server-side.
 			if (!anyWater)
 			{
-				return false;
+				return std::nullopt;
 			}
 
-			m_pages.emplace(pageX + pageZ * terrain::constants::MaxPages, std::move(pageWater));
-			return true;
+			return pageWater;
 		}
 
-		return false;
+		return std::nullopt;
 	}
 
 	const ServerWaterMap::PageWater* ServerWaterMap::GetPage(const uint32 pageX, const uint32 pageZ) const

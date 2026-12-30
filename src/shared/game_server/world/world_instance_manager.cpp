@@ -55,6 +55,57 @@ namespace mmo
 		return &AddInstance(mapId, instanceId);
 	}
 
+	void WorldInstanceManager::PrepareMap(const MapId mapId)
+	{
+		if (const proto::MapEntry* map = m_project.maps.getById(mapId))
+		{
+			m_mapStaticData.Prepare(map->directory());
+		}
+	}
+
+	void WorldInstanceManager::CreateInstanceWhenLoaded(const MapId mapId, const InstanceId instanceId, std::function<void(bool)> done)
+	{
+		const proto::MapEntry* map = m_project.maps.getById(mapId);
+		if (!map || m_mapStaticData.IsReady(map->directory()))
+		{
+			done(CreateInstanceWithId(mapId, instanceId) != nullptr);
+			return;
+		}
+
+		m_mapStaticData.Prepare(map->directory());
+		m_instanceOrders.push_back({ mapId, instanceId, std::move(done) });
+	}
+
+	bool WorldInstanceManager::WithdrawInstance(const InstanceId instanceId)
+	{
+		return std::erase_if(m_instanceOrders, [&instanceId](const InstanceOrder& order) { return order.instanceId == instanceId; }) > 0;
+	}
+
+	void WorldInstanceManager::WithdrawAllInstances()
+	{
+		m_instanceOrders.clear();
+	}
+
+	void WorldInstanceManager::CreateOrderedInstances()
+	{
+		// Taken out first: creating an instance runs triggers and signals, which may order or withdraw others.
+		std::vector<InstanceOrder> ready;
+		std::erase_if(m_instanceOrders, [this, &ready](InstanceOrder& order)
+		{
+			if (!m_mapStaticData.IsReady(m_project.maps.getById(order.mapId)->directory()))
+			{
+				return false;
+			}
+			ready.push_back(std::move(order));
+			return true;
+		});
+
+		for (const InstanceOrder& order : ready)
+		{
+			order.done(CreateInstanceWithId(order.mapId, order.instanceId) != nullptr);
+		}
+	}
+
 	WorldInstance& WorldInstanceManager::AddInstance(const MapId mapId, const InstanceId instanceId)
 	{
 		constexpr int32 maxWorldSize = 64;
@@ -227,6 +278,9 @@ namespace mmo
 		m_lastTick = timestamp;
 		
 		const RegularUpdate update{ timestamp, deltaSeconds };
+
+		// Outside of Update, which holds the lock that creating an instance needs.
+		CreateOrderedInstances();
 
 		const auto tickBegin = TickStatistics::Clock::now();
 		Update(update);

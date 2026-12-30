@@ -237,12 +237,16 @@ namespace mmo
 		{
 			m_playerServer->DropWaiting(reservation.ticket.id);
 		}
+		m_worldInstanceManager.WithdrawAllInstances();
 		m_worldInstanceManager.DestroyAllInstances();
 	}
 
 	void RealmConnector::ReportToHub()
 	{
 		AnnounceMaps();
+
+		// The new hub knows nothing of what the last one ordered.
+		m_worldInstanceManager.WithdrawAllInstances();
 
 		NodeReport report;
 		report.links = m_links.GetWorkerLinks();
@@ -1472,20 +1476,34 @@ namespace mmo
 			return PacketParseResult::Disconnect;
 		}
 
-		const bool hosted = std::find(m_hostedMapIds.begin(), m_hostedMapIds.end(), mapId) != m_hostedMapIds.end();
-		if (hosted && m_worldInstanceManager.CreateInstanceWithId(mapId, instanceId))
+		const auto refuse = [this, instanceId, mapId](const char* reason)
 		{
-			// The manager's signal has told the realm already.
-			ILOG("Opened shard " << instanceId << " of map " << mapId);
+			ELOG("Could not open shard " << instanceId << " of map " << mapId << reason);
+			m_links.SendToHub([&instanceId](auth::OutgoingPacket& outPacket)
+			{
+				outPacket.Start(auth::world_realm_packet::ShardCreateFailed);
+				outPacket << instanceId;
+				outPacket.Finish();
+			});
+		};
+		if (std::find(m_hostedMapIds.begin(), m_hostedMapIds.end(), mapId) == m_hostedMapIds.end())
+		{
+			refuse(": this node does not host the map");
 			return PacketParseResult::Pass;
 		}
 
-		ELOG("Could not open shard " << instanceId << " of map " << mapId << (hosted ? "" : ": this node does not host the map"));
-		m_links.SendToHub([&instanceId](auth::OutgoingPacket& outPacket)
+		// A large map takes a while after a fresh start. This node must answer the realm meanwhile, or it counts as dead.
+		m_worldInstanceManager.CreateInstanceWhenLoaded(mapId, instanceId, [weakThis = weak_from_this(), refuse, instanceId, mapId](const bool created)
 		{
-			outPacket.Start(auth::world_realm_packet::ShardCreateFailed);
-			outPacket << instanceId;
-			outPacket.Finish();
+			if (created)
+			{
+				// The manager's signal has told the realm already.
+				ILOG("Opened shard " << instanceId << " of map " << mapId);
+			}
+			else if (const auto strongThis = weakThis.lock())
+			{
+				refuse("");
+			}
 		});
 		return PacketParseResult::Pass;
 	}
@@ -1603,6 +1621,11 @@ namespace mmo
 		{
 			ELOG("Failed to read ResetInstance packet from realm");
 			return PacketParseResult::Disconnect;
+		}
+
+		if (m_worldInstanceManager.WithdrawInstance(instanceId))
+		{
+			return PacketParseResult::Pass;
 		}
 
 		WorldInstance* instance = m_worldInstanceManager.GetInstanceById(instanceId);

@@ -8,7 +8,9 @@
 #include "math/matrix4.h"
 #include "math/vector3.h"
 
+#include <atomic>
 #include <map>
+#include <set>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -47,7 +49,8 @@ namespace mmo
 
 		/// @brief Loads all collision instances for the given world.
 		/// @param mapName The map directory name (same as proto::MapEntry::directory()).
-		explicit ServerCollisionMap(const std::string& mapName);
+		/// @param stop Ends the loading early once it is true, the map is of no use then. May be null.
+		explicit ServerCollisionMap(const std::string& mapName, const std::atomic<bool>* stop = nullptr);
 		~ServerCollisionMap() override = default;
 
 		/// @brief Creates a per-instance view over static geometry shared by every instance of a map.
@@ -139,15 +142,44 @@ namespace mmo
 		/// Returns nullptr if the file has no collision tree.
 		static std::shared_ptr<AABBTree> LoadMeshTree(const std::string& meshPath);
 
-		/// Reads all visible mesh refs from a .hwmo world model file and appends
-		/// CollisionInstances for each, combining the instance transform with the
-		/// per-mesh-ref transform. Visible child world model references (MCWR) are
-		/// loaded recursively with their transforms composed onto the instance's.
+		/// A mesh or a child world model that a world model places.
+		struct WorldModelPart
+		{
+			std::string path;
+			Matrix4 transform;
+		};
+
+		/// What a .hwmo file places, visible things only.
+		struct WorldModelParts
+		{
+			std::vector<WorldModelPart> meshes;
+			std::vector<WorldModelPart> children;
+		};
+
+		/// Collision trees by mesh path, null for a mesh without one.
+		using MeshTrees = std::unordered_map<std::string, std::shared_ptr<AABBTree>>;
+
+		/// World models by path.
+		using WorldModels = std::unordered_map<std::string, WorldModelParts>;
+
+		/// Reads the mesh refs and child world model refs (MCWR) of a .hwmo world model file.
+		static WorldModelParts LoadWorldModel(const std::string& hwmoPath);
+
+		/// Loads every listed world model and all that they contain, each file once.
+		static WorldModels LoadWorldModels(const std::set<std::string>& paths, const std::atomic<bool>* stop);
+
+		/// Loads the collision trees of all listed meshes, each file once.
+		static MeshTrees LoadMeshTrees(const std::set<std::string>& paths, const std::atomic<bool>* stop);
+
+		/// Appends CollisionInstances for each mesh of a world model, combining the instance
+		/// transform with the per-mesh-ref transform, and does the same for its child world models.
 		/// @param ancestors Paths of the world models above this one in the nesting
 		///        chain, used to refuse references that would recurse forever.
-		void LoadWorldModelInstances(const std::string& hwmoPath,
-		                             const Matrix4& instanceTransform,
-		                             std::vector<std::string> ancestors = {});
+		void AddWorldModelInstances(const std::string& hwmoPath,
+		                            const Matrix4& instanceTransform,
+		                            const WorldModels& models,
+		                            const MeshTrees& trees,
+		                            std::vector<std::string> ancestors = {});
 
 		/// Deepest nesting of child world models that is loaded, matching the client.
 		static constexpr size_t MaxWorldModelChildDepth = 8;

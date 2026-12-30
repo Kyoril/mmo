@@ -1,6 +1,7 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "server_collision_map.h"
+#include "parallel_load.h"
 
 #include "assets/asset_registry.h"
 #include "base/chunk_writer.h"
@@ -14,6 +15,8 @@
 #include "math/ray.h"
 
 #include <algorithm>
+#include <iterator>
+#include <optional>
 #include <unordered_map>
 
 namespace mmo
@@ -266,42 +269,22 @@ namespace mmo
 	}
 
 	// ---------------------------------------------------------------------------
-	// LoadWorldModelInstances — opens a .hwmo file, walks MOGP group chunks,
-	// reads MMRF mesh-ref sub-chunks, and registers one CollisionInstance per
-	// visible mesh ref that has a collision tree.
+	// LoadWorldModel — opens a .hwmo file, walks MOGP group chunks and reads the
+	// MMRF mesh-ref sub-chunks and the MCWR child world model references.
 	// ---------------------------------------------------------------------------
 
-	void ServerCollisionMap::LoadWorldModelInstances(const std::string& hwmoPath,
-	                                                  const Matrix4& instanceTransform,
-	                                                  std::vector<std::string> ancestors)
+	ServerCollisionMap::WorldModelParts ServerCollisionMap::LoadWorldModel(const std::string& hwmoPath)
 	{
-		if (std::find(ancestors.begin(), ancestors.end(), hwmoPath) != ancestors.end())
-		{
-			WLOG("ServerCollisionMap: world model " << hwmoPath << " references itself through its child world models, skipped");
-			return;
-		}
-
-		if (ancestors.size() >= MaxWorldModelChildDepth)
-		{
-			WLOG("ServerCollisionMap: world model " << hwmoPath << " is nested too deep, skipped");
-			return;
-		}
-
+		WorldModelParts parts;
 		auto file = AssetRegistry::OpenFile(hwmoPath);
 		if (!file)
 		{
 			WLOG("ServerCollisionMap: could not open world model: " << hwmoPath);
-			return;
+			return parts;
 		}
 
 		io::StreamSource source{ *file };
 		io::Reader reader{ source };
-
-		// Cache mesh trees within this WMO to avoid re-loading the same mesh.
-		std::unordered_map<std::string, std::shared_ptr<AABBTree>> localMeshCache;
-
-		// Child world model references, loaded after this file is closed.
-		std::vector<std::pair<std::string, Matrix4>> children;
 
 		while (reader)
 		{
@@ -377,26 +360,13 @@ namespace mmo
 								continue;
 							}
 
-							// Load (or reuse) the mesh collision tree.
-							auto it = localMeshCache.find(meshPath);
-							if (it == localMeshCache.end())
-							{
-								it = localMeshCache.emplace(meshPath, LoadMeshTree(meshPath)).first;
-							}
-
-							if (!it->second || it->second->IsEmpty())
-							{
-								continue;
-							}
-
-							// Combined transform: world-instance × mesh-ref-local
 							Matrix4 meshRefTransform;
 							meshRefTransform.MakeTransform(
 								Vector3(px, py, pz),
 								Vector3(sx, sy, sz),
 								Quaternion(rw, rx, ry, rz));
 
-							AddInstance(it->second, instanceTransform * meshRefTransform, meshPath);
+							parts.meshes.push_back({ std::move(meshPath), meshRefTransform });
 						}
 					}
 					else
@@ -440,7 +410,7 @@ namespace mmo
 
 					Matrix4 childTransform;
 					childTransform.MakeTransform(Vector3(px, py, pz), Vector3(sx, sy, sz), Quaternion(rw, rx, ry, rz));
-					children.emplace_back(std::move(childPath), childTransform);
+					parts.children.push_back({ std::move(childPath), childTransform });
 				}
 
 				// Stay aligned with the chunk size no matter what the entries consumed
@@ -452,15 +422,86 @@ namespace mmo
 			}
 		}
 
-		if (children.empty())
+		return parts;
+	}
+
+	ServerCollisionMap::WorldModels ServerCollisionMap::LoadWorldModels(const std::set<std::string>& paths, const std::atomic<bool>* stop)
+	{
+		WorldModels models;
+
+		// Level by level: which models are inside others is only known once the others are read.
+		std::vector<std::string> pending(paths.begin(), paths.end());
+		while (!pending.empty() && !(stop && *stop))
+		{
+			std::vector<WorldModelParts> loaded(pending.size());
+			ParallelLoad(pending.size(), stop, [&](const size_t i) { loaded[i] = LoadWorldModel(pending[i]); });
+
+			std::set<std::string> children;
+			for (size_t i = 0; i < pending.size(); ++i)
+			{
+				for (const WorldModelPart& child : loaded[i].children)
+				{
+					children.insert(child.path);
+				}
+				models.emplace(std::move(pending[i]), std::move(loaded[i]));
+			}
+
+			pending.clear();
+			std::ranges::copy_if(children, std::back_inserter(pending), [&models](const std::string& path) { return !models.contains(path); });
+		}
+		return models;
+	}
+
+	ServerCollisionMap::MeshTrees ServerCollisionMap::LoadMeshTrees(const std::set<std::string>& paths, const std::atomic<bool>* stop)
+	{
+		const std::vector<std::string> names(paths.begin(), paths.end());
+		std::vector<std::shared_ptr<AABBTree>> loaded(names.size());
+		ParallelLoad(names.size(), stop, [&](const size_t i) { loaded[i] = LoadMeshTree(names[i]); });
+
+		MeshTrees trees;
+		for (size_t i = 0; i < names.size(); ++i)
+		{
+			trees.emplace(names[i], std::move(loaded[i]));
+		}
+		return trees;
+	}
+
+	void ServerCollisionMap::AddWorldModelInstances(const std::string& hwmoPath,
+	                                                 const Matrix4& instanceTransform,
+	                                                 const WorldModels& models,
+	                                                 const MeshTrees& trees,
+	                                                 std::vector<std::string> ancestors)
+	{
+		if (std::find(ancestors.begin(), ancestors.end(), hwmoPath) != ancestors.end())
+		{
+			WLOG("ServerCollisionMap: world model " << hwmoPath << " references itself through its child world models, skipped");
+			return;
+		}
+
+		if (ancestors.size() >= MaxWorldModelChildDepth)
+		{
+			WLOG("ServerCollisionMap: world model " << hwmoPath << " is nested too deep, skipped");
+			return;
+		}
+
+		const auto model = models.find(hwmoPath);
+		if (model == models.end())
 		{
 			return;
 		}
 
-		ancestors.push_back(hwmoPath);
-		for (const auto& [childPath, childTransform] : children)
+		for (const WorldModelPart& mesh : model->second.meshes)
 		{
-			LoadWorldModelInstances(childPath, instanceTransform * childTransform, ancestors);
+			if (const auto tree = trees.find(mesh.path); tree != trees.end())
+			{
+				AddInstance(tree->second, instanceTransform * mesh.transform, mesh.path);
+			}
+		}
+
+		ancestors.push_back(hwmoPath);
+		for (const WorldModelPart& child : model->second.children)
+		{
+			AddWorldModelInstances(child.path, instanceTransform * child.transform, models, trees, ancestors);
 		}
 	}
 
@@ -468,7 +509,7 @@ namespace mmo
 	// Constructor — load all entity placements for the map.
 	// ---------------------------------------------------------------------------
 
-	ServerCollisionMap::ServerCollisionMap(const std::string& mapName)
+	ServerCollisionMap::ServerCollisionMap(const std::string& mapName, const std::atomic<bool>* stop)
 	{
 		const std::string entityDir = "Worlds/" + mapName + "/" + mapName + "/Entities/";
 		const std::vector<std::string> entityFiles = AssetRegistry::ListFiles(entityDir, "wobj");
@@ -483,20 +524,15 @@ namespace mmo
 		DLOG("ServerCollisionMap: loading " << entityFiles.size()
 			<< " entity files for map '" << mapName << "'");
 
-		// Shared mesh tree cache — one AABBTree per unique mesh path.
-		std::unordered_map<std::string, std::shared_ptr<AABBTree>> meshCache;
-
-		uint32 meshCount = 0, wmoCount = 0;
-		uint32 meshWithCollision = 0, wmoWithCollision = 0;
-		uint32 readFailCount = 0;
-
-		for (const auto& entityFilename : entityFiles)
+		// The files are read by several threads, everything is put together on this one afterwards,
+		// in the order of the files.
+		std::vector<std::optional<WorldEntityLoader::MapEntity>> placements(entityFiles.size());
+		ParallelLoad(entityFiles.size(), stop, [&](const size_t i)
 		{
-			auto entityFile = AssetRegistry::OpenFile(entityFilename);
+			const auto entityFile = AssetRegistry::OpenFile(entityFiles[i]);
 			if (!entityFile)
 			{
-				++readFailCount;
-				continue;
+				return;
 			}
 
 			io::StreamSource entitySource{ *entityFile };
@@ -505,68 +541,24 @@ namespace mmo
 			WorldEntityLoader loader;
 			if (!loader.Read(entityReader))
 			{
-				WLOG("ServerCollisionMap: failed to read entity file: " << entityFilename);
-				++readFailCount;
-				continue;
+				WLOG("ServerCollisionMap: failed to read entity file: " << entityFiles[i]);
+				return;
 			}
+			placements[i] = loader.GetEntity();
+		});
 
-			const auto& placement = loader.GetEntity();
-
-			Matrix4 instanceTransform;
-			instanceTransform.MakeTransform(placement.position, placement.scale, placement.rotation);
-
-			if (placement.entityType == WorldEntityType::WorldModel)
-			{
-				++wmoCount;
-				const size_t before = m_instances.size();
-				LoadWorldModelInstances(placement.meshName, instanceTransform);
-				if (m_instances.size() > before)
-				{
-					++wmoWithCollision;
-				}
-			}
-			else
-			{
-				++meshCount;
-
-				auto it = meshCache.find(placement.meshName);
-				if (it == meshCache.end())
-				{
-					it = meshCache.emplace(placement.meshName,
-					     LoadMeshTree(placement.meshName)).first;
-				}
-
-				if (!it->second || it->second->IsEmpty())
-				{
-					continue;
-				}
-
-				if (AddInstance(it->second, instanceTransform, placement.meshName))
-				{
-					++meshWithCollision;
-				}
-			}
-		}
-
-		// -----------------------------------------------------------------------
-		// Authored instanced foliage (trees) — same collision treatment as mesh
-		// entities, but stored per-page as .hfol files holding many instances each.
-		// -----------------------------------------------------------------------
+		// Authored instanced foliage (trees) — same collision treatment as mesh entities, but stored
+		// per-page as .hfol files holding many instances each.
 		const std::string foliageDir = "Worlds/" + mapName + "/" + mapName + "/Foliage/";
 		const std::vector<std::string> foliageFiles = AssetRegistry::ListFiles(foliageDir, "hfol");
-
-		uint32 foliageInstanceCount = 0, foliageWithCollision = 0;
-
-		// Line of sight trees of foliage meshes (trunk only), one per unique mesh path.
-		std::unordered_map<std::string, std::shared_ptr<AABBTree>> foliageLosCache;
-
-		for (const auto& foliageFilename : foliageFiles)
+		std::vector<std::optional<std::vector<FoliageInstance>>> foliagePages(foliageFiles.size());
+		std::atomic<uint32> foliageInstanceCount{ 0 };
+		ParallelLoad(foliageFiles.size(), stop, [&](const size_t i)
 		{
-			auto foliageFile = AssetRegistry::OpenFile(foliageFilename);
+			const auto foliageFile = AssetRegistry::OpenFile(foliageFiles[i]);
 			if (!foliageFile)
 			{
-				++readFailCount;
-				continue;
+				return;
 			}
 
 			io::StreamSource foliageSource{ *foliageFile };
@@ -575,38 +567,109 @@ namespace mmo
 			WorldFoliageLoader foliageLoader;
 			if (!foliageLoader.Read(foliageReader))
 			{
-				WLOG("ServerCollisionMap: failed to read foliage file: " << foliageFilename);
-				++readFailCount;
+				WLOG("ServerCollisionMap: failed to read foliage file: " << foliageFiles[i]);
+				return;
+			}
+
+			// Honor the per-instance collision flag - decorative foliage stays walkable server-side.
+			std::vector<FoliageInstance> instances = foliageLoader.TakeInstances();
+			foliageInstanceCount += static_cast<uint32>(instances.size());
+			std::erase_if(instances, [](const FoliageInstance& instance) { return !instance.collides; });
+			foliagePages[i] = std::move(instances);
+		});
+
+		std::set<std::string> modelPaths;
+		std::set<std::string> meshPaths;
+		std::set<std::string> foliageMeshPaths;
+		for (const auto& placement : placements)
+		{
+			if (placement)
+			{
+				(placement->entityType == WorldEntityType::WorldModel ? modelPaths : meshPaths).insert(placement->meshName);
+			}
+		}
+		for (const auto& page : foliagePages)
+		{
+			if (page)
+			{
+				for (const FoliageInstance& instance : *page)
+				{
+					foliageMeshPaths.insert(instance.meshName);
+				}
+			}
+		}
+
+		const WorldModels models = LoadWorldModels(modelPaths, stop);
+		for (const auto& [path, parts] : models)
+		{
+			for (const WorldModelPart& mesh : parts.meshes)
+			{
+				meshPaths.insert(mesh.path);
+			}
+		}
+		meshPaths.insert(foliageMeshPaths.begin(), foliageMeshPaths.end());
+		const MeshTrees trees = LoadMeshTrees(meshPaths, stop);
+		if (stop && *stop)
+		{
+			return;
+		}
+
+		uint32 meshCount = 0, wmoCount = 0;
+		uint32 meshWithCollision = 0, wmoWithCollision = 0;
+		uint32 foliageWithCollision = 0;
+		const uint32 readFailCount = static_cast<uint32>(std::ranges::count_if(placements, [](const auto& placement) { return !placement; }) + std::ranges::count_if(foliagePages, [](const auto& page) { return !page; }));
+
+		for (const auto& placement : placements)
+		{
+			if (!placement)
+			{
 				continue;
 			}
 
-			for (const auto& instance : foliageLoader.GetInstances())
+			Matrix4 instanceTransform;
+			instanceTransform.MakeTransform(placement->position, placement->scale, placement->rotation);
+
+			if (placement->entityType == WorldEntityType::WorldModel)
 			{
-				++foliageInstanceCount;
-
-				// Honor the per-instance collision flag - decorative foliage stays walkable server-side.
-				if (!instance.collides)
+				++wmoCount;
+				const size_t before = m_instances.size();
+				AddWorldModelInstances(placement->meshName, instanceTransform, models, trees);
+				if (m_instances.size() > before)
 				{
-					continue;
+					++wmoWithCollision;
 				}
-
-				// Foliage only blocks line of sight with its trunk, so it gets its own cache of
-				// filtered trees: the same mesh placed as an entity still blocks with all of it.
-				auto it = foliageLosCache.find(instance.meshName);
-				if (it == foliageLosCache.end())
+			}
+			else
+			{
+				++meshCount;
+				if (AddInstance(trees.at(placement->meshName), instanceTransform, placement->meshName))
 				{
-					it = foliageLosCache.emplace(instance.meshName, MakeFoliageLineOfSightTree(LoadMeshTree(instance.meshName))).first;
+					++meshWithCollision;
 				}
+			}
+		}
 
-				if (!it->second || it->second->IsEmpty())
-				{
-					continue;
-				}
+		// Foliage only blocks line of sight with its trunk, so it gets filtered trees of its own:
+		// the same mesh placed as an entity still blocks with all of it.
+		MeshTrees foliageTrees;
+		for (const std::string& path : foliageMeshPaths)
+		{
+			foliageTrees.emplace(path, MakeFoliageLineOfSightTree(trees.at(path)));
+		}
 
+		for (const auto& page : foliagePages)
+		{
+			if (!page)
+			{
+				continue;
+			}
+
+			for (const FoliageInstance& instance : *page)
+			{
 				Matrix4 instanceTransform;
 				instanceTransform.MakeTransform(instance.position, instance.scale, instance.rotation);
 
-				if (AddInstance(it->second, instanceTransform, instance.meshName))
+				if (AddInstance(foliageTrees.at(instance.meshName), instanceTransform, instance.meshName))
 				{
 					++foliageWithCollision;
 				}
