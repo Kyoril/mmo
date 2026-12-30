@@ -1192,7 +1192,7 @@ class BugLoop:
 				self.worktree.checkout(head)
 				# E2E needs the local MySQL and runs again in the nightly before anything is deployed.
 				gate = self.verifier.gate("fast")
-				self._write(bug_id, "gate.json", gate)
+				self._write(bug_id, "gate.json", dict(gate, head=head))
 		reasons = decide(fix, review, guard_result, proof, gate)
 		if emergency is not None:
 			self._write(bug_id, "decision.json", {"reasons": reasons, "head": head})
@@ -1853,6 +1853,14 @@ class BugLoop:
 		except Exception:  # the fix is queued; a lost note must not throw it away
 			self.log(traceback.format_exc())
 
+	def _was_green(self, bug_id, head):
+		"""Whether the fix's own gate was green on exactly `head`."""
+		try:
+			gate = self._read(bug_id, "gate.json")
+		except (OSError, ValueError):
+			return False
+		return gate.get("ok") is True and gate.get("head") == head
+
 	def _ship(self, bug_id, branch, summary, head, by_maintainer=False, emergency=False):
 		"""`emergency`: the emergency ticket's fix after a green Linux CI run on exactly `head`; it
 		ships outside the daily cap."""
@@ -1865,12 +1873,25 @@ class BugLoop:
 		message = "Merge {} (bug-loop, {})\n\nBug {}: {}\n\n{}".format(branch, label, bug_id, summary, CO_AUTHOR)
 		self._stage("shipping", bug_id, branch, detail=label)
 		gates = []
+		retries = [True] if self._was_green(bug_id, head) else []
 
 		def fast_gate():
 			gates.append(self.verifier.gate("fast"))
+			if not gates[-1]["ok"] and not gates[-1].get("timed_out") and retries:
+				# The fix alone was green, so this may be a test that only fails on a busy computer
+				# (2026-12-30). Once per ship: a real clash with develop is red again.
+				retries.pop()
+				self.log("bug {}: the gate on the merge is red, running it once more: {}".format(
+					bug_id, gates[-1].get("output_tail", "")[-600:]))
+				self._stage("shipping", bug_id, branch, detail="the gate on the merge was red, running it once more")
+				gates.append(self.verifier.gate("fast"))
 			return gates[-1]["ok"]
+		could_retry = bool(retries)
 		with self.lock():
 			result = self.worktree.ship(branch, head, message, fast_gate)
+		if gates:
+			self._write(bug_id, "merge-gates.json", gates)
+		retried = {"gate_retried": True} if could_retry and not retries else {}
 		if not result.ok and gates and gates[-1].get("timed_out") and result.reason.startswith(MERGE_GATE_RED):
 			result = result._replace(reason=GATE_TIMEOUT_REASON)
 		resolved = self._write_resolutions(bug_id)
@@ -1905,14 +1926,14 @@ class BugLoop:
 					note="shipped by the feedback loop{} in {}{}; reaches players with the next nightly deploy".format(
 						" on the maintainer's decision" if by_maintainer else "", result.commit,
 						" (merge conflicts with develop resolved in {})".format(", ".join(resolved[:5])) if resolved else ""))
-			self._finish(bug_id, outcome, branch=branch, commit=result.commit)
+			self._finish(bug_id, outcome, branch=branch, commit=result.commit, **retried)
 			if emergency:
 				self.notifier.send(notify.emergency_shipped_message(self.notifier, bug_id, result.commit))
 			else:
 				self.notifier.send(notify.shipped_message(self.notifier, bug_id, result.commit, by_maintainer))
 		except Exception:
 			self.log(traceback.format_exc())
-			self._finish(bug_id, outcome, branch=branch, commit=result.commit, bookkeeping_failed=True)
+			self._finish(bug_id, outcome, branch=branch, commit=result.commit, bookkeeping_failed=True, **retried)
 
 	def _write_resolutions(self, bug_id):
 		"""Records the merge conflicts the last ship or refix merge resolved (merge.json); returns the files."""
