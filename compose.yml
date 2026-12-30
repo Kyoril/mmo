@@ -1,33 +1,45 @@
-# This is a docker compose sample file which can be used to host all of the MMO server components.
-# Before this can run, you need to prepare some stuff.
-# 
-# First of all, this does not host a mysql server for you in a separate docker container yet. You need to have a mysql server
-# running on your host machine or add a separate container hosting it and adjust the MYSQL_HOST_NAME settings accordingly.
+# The game stack of production as a template: MySQL, login server, one realm server and two world nodes. Every value that is secret
+# or differs per installation is a variable. In Portainer they are the environment variables of the stack, elsewhere a file ".env"
+# next to this one. Compose refuses to start and names the variable if a required one is missing.
 #
-# After that, you need to change all the MYSQL_USER and MYSQL_PASSWORD settings to match your mysql server settings for the 
-# mysql user to login.
-# 
-# You also need to ensure that the mysql databases and database schemas are applied and that the user(s) have access to the
-# databases and tables. Maybe I will automate that in this compose file later.
-# 
-# You will also need to use the login server, realm and world REST apis to create a realm entry and a world entry at the login server
-# and the realm server respectively. This is required because on startup, the realm server will try to connect to
-# a login server and needs to authenticate there in order to appear in the players realm list.
-# The same goes for a world node: it will connect to one or multiple realms on startup and needs to authenticate there in order
-# for the realm to allow it to server worlds for it.
-# After registering a new realm and world node, you will update the REALM_PASSWORD_HASH_SHA1 and WORLD_PASSWORD_HASH_SHA1 settings
-# to the sha1 hashes of the passwords you used when registering the realm / world node, and the REALM_NAME and WORLD_NODE_NAME settings
-# to the names you provided when registering the realm / world node.
-# 
-# I know this might be a bit rough, but I will try to automate this process in the future and improve it. This template
-# will hopefully still be useful for you as a starting point to not have figure out everything entirely from scratch!
+#   MMO_TAG                     full commit SHA of the images, set by the deployer through Portainer (docs/deployment.md)
+#   MYSQL_ROOT_PASSWORD         root password of the MySQL container, only used when its volume is created
+#   MYSQL_USER, MYSQL_PASSWORD  user that MySQL creates with its volume; it may only use mmo_login
+#   LOGIN_MYSQL_USER,
+#   LOGIN_MYSQL_PASSWORD        user of the servers; needs access to mmo_login and to the database of the realm
+#   REALM_MYSQL_DATABASE        database of the realm, e.g. mmo_realm_01. Never change it for a realm that has players
+#   LOGIN_API_USER,
+#   LOGIN_API_PASSWORD          login of the REST APIs of the login server and the realm server
+#   REALM_NAME,
+#   REALM_PASSWORD_HASH         login of the realm at the login server
+#   WORLD_NODE_01_NAME, WORLD_NODE_01_PASSWORD_HASH,
+#   WORLD_NODE_02_NAME, WORLD_NODE_02_PASSWORD_HASH
+#                               logins of the world nodes at the realm server
+#   NODE_PUBLIC_ADDRESS         address (ip or dns name) under which players reach the world nodes
+#   BUG_REPORT_ENABLED, BUG_REPORT_API_URL, BUG_REPORT_INGEST_KEY
+#                               in-game bug reports: 1 to enable; the key is the bug API's ingest key (BUG_INGEST_KEYS)
+#
+# Before the servers can run, create the two databases with their schema (data/login, data/realm) and give the user access to them.
+# Then create the realm with POST /create-realm at the login server and each world node with POST /create-world at the realm
+# server. The hashes are the SHA1 of NAME:PASSWORD in capital letters. Whoever knows a hash can log in with it, so treat it like
+# a password.
+#
+# Open 3724, 8130, 8140 and 8141 (TCP) in the firewall, and never 3306, 6279, 6280, 8090 or 8092.
 
 version: "3.7"
 
-# MMO_TAG (a full commit SHA) is set by the deployer through Portainer; see docs/deployment.md.
+# Docker does not rotate container logs on its own.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
 volumes:
   data-volume:
     name: mmo-shared-data
+  mysql_data:
+    name: mmo-mysql-data
   # /app/logs of each server: its log and, after a crash, the crash report that the next start
   # uploads. On a volume the report survives the container being recreated (a redeploy, a
   # rollback) before that restart happened. Uploaded reports keep a ".sent" marker and are not
@@ -35,25 +47,55 @@ volumes:
   login-logs:
   realm-01-logs:
   world-01-logs:
+  world-02-logs:
 
 services:
+  mysql:
+    image: mysql:8.4
+    # Name under which the servers and the deployer reach it.
+    container_name: mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+      MYSQL_DATABASE: mmo_login
+      MYSQL_USER: ${MYSQL_USER:?}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
+    ports:
+      - "127.0.0.1:3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - mmo_game_servers
+    logging: *default-logging
+
   data-service:
     image: kyoril/mmo_data:${MMO_TAG:-latest}
     volumes:
       - data-volume:/server_data
     # This service doesn't need to stay running; it just provides the data
-    command: ["/bin/sh", "-c", "set -e; rm -rf /server_data/data /server_data/nav /server_data/client; mkdir -p /server_data/data /server_data/nav /server_data/client; cp -r /data/. /server_data/data/; cp -r /nav/. /server_data/nav/; cp -r /client/Worlds /server_data/client/"]
+    # The world server's line of sight loads Worlds (placements) and Models (their collision
+    # meshes). The volume is wiped first: a placement deleted from data/client would otherwise
+    # stay on it and keep blocking line of sight with geometry no client draws any more.
+    command: ["/bin/sh", "-c", "set -e; rm -rf /server_data/data /server_data/nav /server_data/client; mkdir -p /server_data/data /server_data/nav /server_data/client; cp -r /data/. /server_data/data/; cp -r /nav/. /server_data/nav/; cp -r /client/. /server_data/client/"]
     
   login_server:
     image: kyoril/mmo_login_server:${MMO_TAG:-latest}
     hostname: mmo-dev-login
+    depends_on:
+      mysql:
+        condition: service_healthy
     environment:
-      - LOGIN_WEB_API_PASSWORD=test
-      - LOGIN_WEB_API_USER=mmo-dev
+      - LOGIN_WEB_API_PASSWORD=${LOGIN_API_PASSWORD:?}
+      - LOGIN_WEB_API_USER=${LOGIN_API_USER:?}
       - MYSQL_DATABASE=mmo_login
-      - MYSQL_HOST_NAME=host.docker.internal
-      - MYSQL_PASSWORD=MYSQL_PASSWORD
-      - MYSQL_USER_NAME=MYSQL_USER
+      - MYSQL_HOST_NAME=mysql
+      - MYSQL_PASSWORD=${LOGIN_MYSQL_PASSWORD:?}
+      - MYSQL_USER_NAME=${LOGIN_MYSQL_USER:?}
     expose:
       - 3724
       - 6279
@@ -61,7 +103,6 @@ services:
     ports:
       - "3724:3724"
       - "127.0.0.1:8090:8090"
-      - "6279:6279"
     extra_hosts:
       host.docker.internal: "172.17.0.1"
     networks:
@@ -69,6 +110,7 @@ services:
     volumes:
       - login-logs:/app/logs
     restart: on-failure
+    logging: *default-logging
 
   realm_server_01:
     image: kyoril/mmo_realm_server:${MMO_TAG:-latest}
@@ -76,24 +118,26 @@ services:
     depends_on:
       data-service:
         condition: service_completed_successfully
+      mysql:
+        condition: service_healthy
     volumes:
       - data-volume:/server-data
       - realm-01-logs:/app/logs
     environment:
       - LOGIN_HOST_NAME=mmo-dev-login
-      - LOGIN_REALM_NAME=REALM_NAME
-      - LOGIN_REALM_PASSWORD_HASH=REALM_PASSWORD_HASH_SHA1
-      - MYSQL_DATABASE=mmo_realm_01
-      - MYSQL_HOST_NAME=host.docker.internal
-      - MYSQL_PASSWORD=MYSQL_PASSWORD
-      - MYSQL_USER_NAME=MYSQL_USER
-      - WEB_API_PASSWORD=test
-      - WEB_API_USER=mmo-dev
+      - LOGIN_REALM_NAME=${REALM_NAME:?}
+      - LOGIN_REALM_PASSWORD_HASH=${REALM_PASSWORD_HASH:?}
+      - MYSQL_DATABASE=${REALM_MYSQL_DATABASE:?}
+      - MYSQL_HOST_NAME=mysql
+      - MYSQL_PASSWORD=${LOGIN_MYSQL_PASSWORD:?}
+      - MYSQL_USER_NAME=${LOGIN_MYSQL_USER:?}
+      - WEB_API_PASSWORD=${LOGIN_API_PASSWORD:?}
+      - WEB_API_USER=${LOGIN_API_USER:?}
       - DATA_DIR=/server-data/data
       # Parallel instances of a persistent map and players per instance. The limits only apply with
       # more than one instance, see docs/world-shards.md.
-      - SHARDS_MAX_PER_MAP=1
-      - SHARDS_SOFT_LIMIT=150
+      - SHARDS_MAX_PER_MAP=2
+      - SHARDS_SOFT_LIMIT=100
       - SHARDS_HARD_LIMIT=200
       - SHARDS_AUTO_MERGE=1
     expose:
@@ -112,6 +156,7 @@ services:
     # non-zero and are still restarted. Do not switch to 'always' or 'unless-stopped' unless a
     # scheduled shutdown should restart the servers.
     restart: on-failure
+    logging: *default-logging
     # docker stop sends SIGTERM and kills the container if it is still running after the grace
     # period (10 s by default). On SIGTERM the realm saves every online character before it
     # exits, which takes longer with many players online, so allow it time.
@@ -123,24 +168,27 @@ services:
     depends_on:
       data-service:
         condition: service_completed_successfully
+      mysql:
+        condition: service_healthy
     volumes:
       - data-volume:/server-data
       - world-01-logs:/app/logs
     environment:
-      - MYSQL_DATABASE=mmo_world_01
-      - MYSQL_HOST_NAME=host.docker.internal
-      - MYSQL_PASSWORD=MYSQL_PASSWORD
-      - MYSQL_USER_NAME=MYSQL_USER
+      # The world server does not use its database yet.
+      - MYSQL_DATABASE=${REALM_MYSQL_DATABASE:?}
+      - MYSQL_HOST_NAME=mysql
+      - MYSQL_PASSWORD=${LOGIN_MYSQL_PASSWORD:?}
+      - MYSQL_USER_NAME=${LOGIN_MYSQL_USER:?}
       - REALM_HOST_NAME=mmo-dev-realm-01
       - REALM_WORLD_PORT=6280
-      - REALM_WORLD_NAME=WORLD_NODE_NAME
-      - REALM_WORLD_PASSWORD_HASH=WORLD_PASSWORD_HASH_SHA1
-      - HOSTED_MAP_IDS=0,1
+      - REALM_WORLD_NAME=${WORLD_NODE_01_NAME:?}
+      - REALM_WORLD_PASSWORD_HASH=${WORLD_NODE_01_PASSWORD_HASH:?}
+      - HOSTED_MAP_IDS=0,1,2,3
       # Capacity this node reports to the realm, see docs/world-shards.md.
       - WORLD_MAX_PLAYERS=400
-      # Address (ip or dns name) under which players reach this node. Empty: their packets go through
-      # the realm. If it is set, open the port below as well, see docs/world-shards.md.
-      - NODE_PUBLIC_ADDRESS=
+      # Address (ip or dns name) under which players reach this node, on the port below. Without it
+      # their packets go through the realm, see docs/world-shards.md.
+      - NODE_PUBLIC_ADDRESS=${NODE_PUBLIC_ADDRESS:?}
       - NODE_PLAYER_PORT=8140
       # Only if players reach the node under another port than it listens on. 0 = the same.
       - NODE_PUBLIC_PORT=0
@@ -149,13 +197,11 @@ services:
       - DATA_DIR=/server-data/data
       - NAV_DIR=/server-data/nav
       - WORLD_DATA_DIR=/server-data/client
-      # In-game bug reports: 1 to enable; the key is the bug API's ingest key (BUG_INGEST_KEYS).
-      - BUG_REPORT_ENABLED=0
-      - BUG_REPORT_API_URL=https://error.mmo-dev.net
-      - BUG_REPORT_API_KEY=BUG_API_INGEST_KEY
-    # Needed with NODE_PUBLIC_ADDRESS:
-    # ports:
-    #   - "8140:8140"
+      - BUG_REPORT_ENABLED=${BUG_REPORT_ENABLED:-0}
+      - BUG_REPORT_API_URL=${BUG_REPORT_API_URL:-https://error.mmo-dev.net}
+      - BUG_REPORT_API_KEY=${BUG_REPORT_INGEST_KEY:-}
+    ports:
+      - "8140:8140"
     extra_hosts:
       host.docker.internal: "172.17.0.1"
     networks:
@@ -165,12 +211,58 @@ services:
     # non-zero and are still restarted. Do not switch to 'always' or 'unless-stopped' unless a
     # scheduled shutdown should restart the servers.
     restart: on-failure
+    logging: *default-logging
     # docker stop sends SIGTERM and kills the container if it is still running after the grace
     # period (10 s by default). On SIGTERM the realm saves every online character before it
     # exits, which takes longer with many players online, so allow it time.
     stop_grace_period: 5m
-    
+
+  # Hosts the same maps as the first node, so that a map goes on if one of them fails and has room for a second shard. Settings
+  # are explained there. Another node is a copy of this service, see docs/world-shards.md.
+  world_node_02:
+    image: kyoril/mmo_world_server:${MMO_TAG:-latest}
+    hostname: mmo-dev-node-02
+    depends_on:
+      data-service:
+        condition: service_completed_successfully
+      mysql:
+        condition: service_healthy
+    volumes:
+      - data-volume:/server-data
+      - world-02-logs:/app/logs
+    environment:
+      - MYSQL_DATABASE=${REALM_MYSQL_DATABASE:?}
+      - MYSQL_HOST_NAME=mysql
+      - MYSQL_PASSWORD=${LOGIN_MYSQL_PASSWORD:?}
+      - MYSQL_USER_NAME=${LOGIN_MYSQL_USER:?}
+      - REALM_HOST_NAME=mmo-dev-realm-01
+      - REALM_WORLD_PORT=6280
+      - REALM_WORLD_NAME=${WORLD_NODE_02_NAME:?}
+      - REALM_WORLD_PASSWORD_HASH=${WORLD_NODE_02_PASSWORD_HASH:?}
+      - HOSTED_MAP_IDS=0,1,2,3
+      - WORLD_MAX_PLAYERS=400
+      - NODE_PUBLIC_ADDRESS=${NODE_PUBLIC_ADDRESS:?}
+      - NODE_PLAYER_PORT=8141
+      - NODE_PUBLIC_PORT=0
+      - NODE_SEND_INTERVAL_MS=10
+      - DATA_DIR=/server-data/data
+      - NAV_DIR=/server-data/nav
+      - WORLD_DATA_DIR=/server-data/client
+      - BUG_REPORT_ENABLED=${BUG_REPORT_ENABLED:-0}
+      - BUG_REPORT_API_URL=${BUG_REPORT_API_URL:-https://error.mmo-dev.net}
+      - BUG_REPORT_API_KEY=${BUG_REPORT_INGEST_KEY:-}
+    ports:
+      - "8141:8141"
+    extra_hosts:
+      host.docker.internal: "172.17.0.1"
+    networks:
+      - mmo_game_servers
+    restart: on-failure
+    logging: *default-logging
+    stop_grace_period: 5m
+
 networks:
   mmo_game_servers:
+    # The deployer stack joins this network by its name.
     name: mmo_game_servers
     driver: bridge

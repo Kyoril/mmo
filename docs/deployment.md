@@ -7,10 +7,12 @@ Design: [docs/superpowers/specs/2026-10-06-nightly-deploy-design.md](superpowers
 1. 23:00 (Europe/Berlin, `NIGHTLY_AT`): the deployer starts the nightly workflow on `develop` through `workflow_dispatch`. The gate may take up to 180 min, the client build up to 120 min, then staging follows, so the release is staged before 04:45. The workflow's own GitHub schedule (22:00 UTC) stays as a fallback only: GitHub starts scheduled runs hours late on busy nights (up to 4 h 49 min observed), which once left nothing staged at 04:45. When both run, the second finds develop's head already released and skips (if develop moved in between, it releases the newer head, like any nightly). The workflow (`.github/workflows/nightly-release.yml`) gates `develop` on Linux (full gate incl. E2E), builds the images and client patch, writes player patch notes, and publishes a `nightly-<version>` release (with `release.json`). Versions, patch notes and the launcher's own release cycle are described in [versioning.md](versioning.md).
 2. The `mmo-deployer` container on the root server polls GitHub and stages the newest green release (patch files, data, `update_compiler`). The stager refuses a release whose `release.json` gate is not green. It ships the newest `launcher-v*` release's `Launcher.exe` instead of the nightly's build (`LAUNCHER_RELEASE_PREFIX`, default `launcher-v`).
 3. 04:45 (Europe/Berlin): maintenance. Preflight (login, realms, Portainer token), 15-minute realm shutdown countdown, DB backup, patch `current` flip, Portainer redeploy with `MMO_TAG=<sha>`. The stack update request may take up to 45 min (it stops the old containers, pulls every image and runs `data-service` first). If it times out anyway, the deployer does not give up: Portainer finishes the update on its own, so the deployer waits up to another 30 min for the stack to report the new `MMO_TAG` and then verifies as usual.
-4. Verify: within 300 s there must be two consecutive rounds in which login and every realm answer `/uptime` and Portainer reports every `WAIT_SERVICES` container (default `realm_server_01,world_node_01`, so the world node too) as `running`. Otherwise the deployer rolls back to the previous release. A further world node must be added to `WAIT_SERVICES`, see [world-shards.md](world-shards.md). A node that was retired (`POST /nodes/retire`) starts again with the next deployment unless it is taken out of the stack and of `WAIT_SERVICES`.
+4. Verify: within 300 s there must be two consecutive rounds in which login and every realm answer `/uptime` and Portainer reports every `WAIT_SERVICES` container (`realm_server_01,world_node_01,world_node_02` in `deploy/deployer/compose.yml`, so the world nodes too) as `running`. Otherwise the deployer rolls back to the previous release. A further world node must be added to `WAIT_SERVICES`, see [world-shards.md](world-shards.md). A node that was retired (`POST /nodes/retire`) starts again with the next deployment unless it is taken out of the stack and of `WAIT_SERVICES`.
 5. Notify: every step posts to `NOTIFY_WEBHOOK` (the URL itself is never included in a message).
 
 ## 2. One-time server setup
+
+`compose.yml` is the stack of production as a template: MySQL, login server, realm server and two world nodes. Its values are variables of the Portainer stack, explained at the top of the file.
 
 Order matters: the game stack is redeployed with the new `compose.yml` FIRST (it creates the named network `mmo_game_servers`), then the deployer stack (which joins it as an external network).
 
@@ -30,6 +32,7 @@ Order matters: the game stack is redeployed with the new `compose.yml` FIRST (it
    Both requests must still answer.
 3. **Game stack**
    - Paste the new `compose.yml` into the Portainer web editor.
+   - Set the variables listed at the top of `compose.yml` as stack env. `REALM_MYSQL_DATABASE` must name the database the realm already uses.
    - Add stack env `MMO_TAG=<sha of the currently running images>`, or `latest` for the very first time.
    - Note the stack ID and endpoint ID from the Portainer URL (`#!/<endpoint>/docker/stacks/<name>?id=<stack>`).
    - The stack must be a web-editor stack, not a Git-backed one.
@@ -39,15 +42,15 @@ Order matters: the game stack is redeployed with the new `compose.yml` FIRST (it
    ```sql
    CREATE USER 'deployer'@'%' IDENTIFIED BY '<pw>';
    GRANT SELECT, SHOW VIEW, TRIGGER, LOCK TABLES, EVENT ON mmo_login.* TO 'deployer'@'%';
-   GRANT SELECT, SHOW VIEW, TRIGGER, LOCK TABLES, EVENT ON mmo_realm_01.* TO 'deployer'@'%';
+   GRANT SELECT, SHOW VIEW, TRIGGER, LOCK TABLES, EVENT ON <REALM_MYSQL_DATABASE>.* TO 'deployer'@'%';
    ```
    The dump runs with `--no-tablespaces`, so these grants suffice on MySQL 8.0.21+ (no global `PROCESS` privilege needed).
-   `mmo_world_01` is not backed up because the world server does not use its database yet. If that changes, add it to `BACKUP_DATABASES` and grant it.
+   The world server does not use a database yet. If that changes, add it to `BACKUP_DATABASES` and grant it.
 7. **First clone of mmo-data**: the first staging run clones about 830 MB and checks out 8 GB into the `deployer-state` volume. Expect the first stage to take a while. `DATA_REPO_URL` must be an HTTPS URL (the image has no ssh client).
 8. **Deployer stack**
-   - Paste `deploy/deployer/compose.yml` into a new Portainer stack and set its env: `DEPLOYER_TAG`, `GITHUB_TOKEN`, `PORTAINER_URL`, `PORTAINER_TOKEN`, `PORTAINER_STACK_ID`, `PORTAINER_ENDPOINT_ID`, `REALMS`, `LOGIN_PASSWORD` (the login server's REST API password, i.e. `LOGIN_WEB_API_PASSWORD` of the game stack), `MYSQL_USER`, `MYSQL_PASSWORD`, `NOTIFY_WEBHOOK`, `DRY_RUN`.
+   - Paste `deploy/deployer/compose.yml` into a new Portainer stack and set its env: `DEPLOYER_TAG`, `GITHUB_TOKEN`, `PORTAINER_URL`, `PORTAINER_TOKEN`, `PORTAINER_STACK_ID`, `PORTAINER_ENDPOINT_ID`, `REALMS`, `LOGIN_PASSWORD` (the login server's REST API password, i.e. `LOGIN_API_PASSWORD` of the game stack), `REALM_MYSQL_DATABASE` (as in the game stack; a wrong name means that the characters are not backed up), `MYSQL_USER`, `MYSQL_PASSWORD`, `NOTIFY_WEBHOOK`, `DRY_RUN`.
    - `DEPLOYER_TAG=<sha>` of a green nightly.
-   - `REALMS=[{"name":"realm01","url":"http://mmo-dev-realm-01:8092","password":"<WEB_API_PASSWORD>"}]`
+   - `REALMS=[{"name":"realm01","url":"http://mmo-dev-realm-01:8092","password":"<LOGIN_API_PASSWORD>"}]`
    - Keep `DRY_RUN=1` (also the default in the compose file). Other defaults (maintenance time, countdown, retention `KEEP_RELEASES=3` / `KEEP_BACKUPS=7`) live in `deploy/deployer/mmo_deployer/config.py`.
 
 The patch is built from `deploy/patch/source.txt`, which packs every `data/client` folder the client loads, including `Particles` (`Particles.hpak`) and `Kits` (`Kits.hpak`). A new top-level folder needs an entry there and in the client's archive list in `src/mmo_client/console/console.cpp`; `tools/tests/test_client_data_packing.py` fails the gate when either is missing. `Cache` (a runtime cache the client fills itself) and `Editor` (editor-only assets) are intentionally not packed.
