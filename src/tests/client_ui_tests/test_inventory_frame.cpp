@@ -99,7 +99,7 @@ namespace
 			SetOnValueChangedHandler = function(self, handler) self.changed = handler; end,
 			GetProperty = function(self, name) return self.properties[name]; end,
 			SetProperty = function(self, name, value) self.properties[name] = value; end,
-			IsHovered = function() return false; end,
+			IsHovered = function(self) return self == hovered; end,
 			-- The scroll bar keeps its value inside its range, and reports a change.
 			SetMaximum = function(self, maximum)
 				self.maximum = maximum;
@@ -138,7 +138,14 @@ namespace
 		InventoryTitleBar:AddChild(NewFrame());
 		InventoryFrame:AddChild(InventoryTitleBar);
 		function InventoryItemButton_EnableQualityBorder() end
-		function InventoryItemButton_OnEnter() end
+		-- Like the real one: an empty slot leaves the tooltip as it is.
+		function InventoryItemButton_OnEnter(button)
+			if GetInventorySlotItem("player", button.id) then
+				GameTooltip.slot = button.id;
+				GameTooltip.count = item.count;
+				GameTooltip:Show();
+			end
+		end
 		function AddMenuBarButton() end
 		function RefreshMoneyFrame() end
 
@@ -410,5 +417,69 @@ TEST_CASE("The inventory keeps its scroll position when items change", "[invento
 		Fire("EQUIPMENT_CHANGED");
 		assert(InventoryScrollBar.value == 0 and not InventoryScrollBar.visible);
 		CheckShownSlotsExist();
+	)lua");
+}
+
+TEST_CASE("The tooltip follows the inventory button under the mouse", "[inventory_frame]")
+{
+	CheckWindow(R"lua(
+		full = true;
+		GameTooltip:Hide();
+		local function Hover(button)
+			hovered = button;
+			InventoryItemButton_OnEnter(button);
+		end
+
+		-- Another item in the same slot, with and without a change of the equipment.
+		Hover(ShownSlots()[23]);
+		for index, event in ipairs({ "EQUIPMENT_CHANGED", "INVENTORY_CHANGED", "ITEM_COUNT_CHANGED" }) do
+			item.count = 10 + index;
+			Fire(event);
+			assert(GameTooltip.visible and GameTooltip.count == 10 + index, event);
+		end
+
+		-- The item is gone.
+		full, itemSlots = false, {};
+		Fire("INVENTORY_CHANGED");
+		assert(not GameTooltip.visible);
+
+		-- The button under the mouse stands for another slot after scrolling and after a change of the bags.
+		full = true;
+		UnlockAll();
+		FillBags(23, 8);
+		Fire("EQUIPMENT_CHANGED");
+		InventoryFrame_SetScroll(4);
+		Hover(ShownSlots()[InventoryFrame_BuildRows()[6].slots[1]]);
+		local before = hovered.id;
+		InventoryFrame_SetScroll(5);
+		assert(hovered.id ~= before and GameTooltip.visible and GameTooltip.slot == hovered.id);
+		before = hovered.id;
+		bagSizes[GetBagSlotId(0)] = 0;
+		Fire("EQUIPMENT_CHANGED");
+		assert(hovered.id ~= before and GameTooltip.slot == hovered.id);
+
+		-- Bag slots have tooltips as well.
+		InventoryFrame_SetScroll(0);
+		Hover(ShownSlots()[GetBagSlotId(1)]);
+		item.count = 1;
+		Fire("EQUIPMENT_CHANGED");
+		assert(GameTooltip.visible and GameTooltip.slot == GetBagSlotId(1) and GameTooltip.count == 1);
+
+		-- A button that is no longer shown has no tooltip.
+		InventoryFrame_SetScroll(1000);
+		if hovered.visible then assert(GameTooltip.slot == hovered.id); else assert(not GameTooltip.visible); end
+	)lua");
+}
+
+TEST_CASE("The inventory leaves the tooltips of other windows alone", "[inventory_frame]")
+{
+	CheckWindow(R"lua(
+		full = true;
+		GameTooltip.slot = "other";
+		GameTooltip:Show();
+		for _, event in ipairs({ "EQUIPMENT_CHANGED", "BAG_SLOTS_CHANGED", "INVENTORY_CHANGED", "ITEM_COUNT_CHANGED" }) do
+			Fire(event);
+		end
+		assert(GameTooltip.visible and GameTooltip.slot == "other");
 	)lua");
 }
