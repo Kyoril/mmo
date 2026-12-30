@@ -60,10 +60,10 @@ gate -> parked (as today) -> pictures pending
                          take "before" -> upload -> page shows them
 ```
 
-- **Parking comes first.** `_park` works as today and notes `pictures: {branch, base, head, attempts}` for the entry in
+- **Parking comes first.** `_park` works as today, tells the API that pictures are pending for this head, and notes `pictures: {branch, base, head, attempts}` for the entry in
   `state.json`. A crash or a failed picture can therefore never cost a build.
 - **Place in the poll:** one entry per poll, after decisions and queued ships, before new fixes. A decision made meanwhile
-  wins: before every stage the loop re-reads the entry and drops the pictures if it no longer waits for a decision or the
+  wins, and so does a red develop: no pictures while an emergency fix is due. Before every stage the loop re-reads the entry and drops the pictures if it no longer waits for a decision or the
   branch head moved.
 - **"Feature ready" message:** sent when the pictures are there or given up, not at parking, and at the latest with the next
   daily report. It carries no pictures, only the link.
@@ -71,13 +71,17 @@ gate -> parked (as today) -> pictures pending
   page says "No picture: only server code changed".
 - **Attempts:** a failed run (tool crashed, no display, Claude down) is tried again in later polls, three times in all.
   Claude being down does not count, as elsewhere in the loop.
-- **Time:** at most 45 minutes per entry including the builds; then what exists is uploaded, the rest is given up.
+- **Time:** at most 45 minutes per entry, counted from the moment the gate lock is held; then what exists is uploaded, the
+  rest is given up. If another session holds the lock, the loop waits two minutes for it, moves on and tries in a later
+  poll; that is no attempt. The very first build of the two programs is a warm-up of its own outside the limit. All
+  builds run with `-j`, and every program has a timeout.
 - **Budget:** the calls count towards the daily limit. When fewer than ten are left, pictures wait for the next day.
 
 ## The AI step
 
 Prompt `prompts/pictures.md`, tools `Read, Grep, Glob` as in review and proposal. It gets the diff, the approved text or
-the triage result, the readable game data diff and the list of scenarios; when looking, also the pictures in a folder of
+the triage result, the readable game data diff, a full readable copy of the game data at `head` (in a folder separate from
+the proposal's copy) and the list of scenarios; when looking, also the pictures in a folder of
 their own. Player text stays marked as data, with the nonce, as in the other stages.
 
 It answers with at most three orders or with the reason why nothing is to be seen. An order has a German `title` (at most
@@ -86,12 +90,17 @@ It answers with at most three orders or with the reason why nothing is to be see
 | Kind | Fields | Taken by |
 |---|---|---|
 | `window` | an existing scenario, or up to 4000 characters of scenario Lua; size | `ui_test` |
-| `place` | map; point to look at, distance, yaw, pitch; time of day | `mmo_edit --capture-view` |
+| `place` | a creature spawn, object spawn or area trigger by id, or a map with a point; distance, yaw, pitch; time of day | `mmo_edit --capture-view` |
 | `figure` | creature id, or character model with up to 12 item ids; animation; `front`, `back` or `side`; whole body or upper body | `mmo_edit --capture-figures` (new) |
 
 When looking it answers per picture: `good`; `reframe` with a new order; or `drop` with a reason. It may add a `remark` of
 at most 300 characters when the picture contradicts the order the build was made from ("The button is there, but its text
 is cut off"). The page shows it as a note; nothing acts on it. After the second correction it can only accept or drop.
+
+The AI cannot see heights or walls, so it names a target instead of a camera position wherever it can. The editor resolves
+the target's height, keeps the camera above the ground and moves it closer when something solid is in between.
+
+It sees the "before" pictures once as well, but can only accept or drop them.
 
 The loop checks every order before running it: numbers in range, map, scenario, creature and items exist. A wrong order is
 dropped with its reason; it is never passed to a shell.
@@ -102,36 +111,55 @@ dropped with its reason; it is never passed to a shell.
   a folder outside it with their own configuration, so they leave nothing behind in it.
 - **Programs:** `ui_test` and `mmo_edit` are built in the worktree in Debug, under the gate lock. For "before" they are
   rebuilt only if the diff touches `src/` outside the servers and tests; otherwise only the data changes.
-- **No "before" possible** (the creature or window is new): the page says "New, did not exist before".
-- **Same picture twice:** when before and after are identical pixel by pixel, the page says so next to the pair. That is a
-  finding of its own.
+- **Scenarios:** the scenario text always comes from `head`; interface, mocks and data from the commit that is shown.
+- **No "before":** "New, did not exist before" only when the loop has checked that the creature, item, map or window is
+  absent at `base`. Every other failure reads "The earlier state could not be taken".
+- **Same picture twice:** the page says "No visible difference" next to the pair. For that both programs get a fixed time
+  step and fixed random seeds while capturing. How much two runs of the same commit still differ is measured first, and the
+  threshold is set from it.
 
 ### Changes to `ui_test`
 
 - `--hidden`: no visible window, no focus.
-- `--sandbox`: scenario Lua from outside the repository runs without `io`, `os`, `package`, `require`, `debug`, `load*` with
-  files and `dofile` outside the scenario folder. Today scenarios have the full Lua library, so a scenario written by the
-  AI would be a way out of a step that may only read. The interface itself is loaded as before.
+- `--sandbox`: the whole Lua state, interface and mocks included, starts without `io`, `os`, `package` and `debug`; only
+  `os.clock` and `os.time` remain, which the mocks use. `load` takes text only, `dofile` only files of the scenario folder,
+  and screenshots go only below `--out`. Today scenarios have the full Lua library, so a scenario written by the AI would be
+  a way out of a step that may only read.
 
 `ui_test` shows sample data, not the real game data: a changed item price is not visible there. The prompt says so, and the
 step must not build a scenario that merely claims the new value.
 
 ### New editor job `--capture-figures <job.json>`
 
-Draws a creature or a dressed character the way the client shows it, in a neutral stage with a floor and daylight. It uses
-the client's rules for item displays and appearance (`item_display_applier`, `CustomizationPropertyGroupApplier`), not a
-second version of them; if they cannot be linked into the editor as they are, they move into a library both use. Underwear
-is always drawn. The camera is framed by the figure's bounds, so before and after match.
+Draws a creature or a dressed character the way the client shows it, in a neutral stage with a floor and daylight. Underwear is
+always drawn. The camera is framed by the figure's bounds, so before and after match.
+
+It must use the client's own rules for item displays and appearance. They cannot be linked as they are: the client reads
+`client_data`, the editor `proto_data`, and one program must not link both. So the rules (order of dressing, customization,
+hidden and shown parts, attachments; today in `item_display_applier`, `GameUnitC` and `GamePlayerC`) move into a library that
+knows neither schema and takes plain values. Client and capture use it; the editor's two copies follow if that is cheap. The
+client must look the same afterwards.
+
+Creatures and items come from the editor data, models and item displays from the client's exported copy
+(`data/client/ClientDB`), because that copy is what players see. When the diff changes a file whose two copies differ, the
+pair carries the note "Editor and client data differ".
+
+### Creatures and objects in place pictures
+
+`--capture-view` draws no spawns today, and the editor shows creatures without clothes. A new or moved NPC would be
+missing from its own picture. A new option `--spawns` draws the objects and the dressed creatures around the camera in
+their idle pose, with the figure code above. Creatures stand at their spawn point; patrols are not shown.
 
 ## API
 
-- `PUT /api/bugs/:id/pictures/files/:name` takes one PNG or JPEG (reader key, at most 4 MB, at most six per entry and
+- `PUT /api/bugs/:id/pictures/files/:head/:name` takes one PNG or JPEG (reader key, at most 4 MB, at most six per entry and
   build). The type is checked by content, the name is `<index>-<before|after>`.
-- `PUT /api/bugs/:id/pictures` publishes the set: `{ actor, head, state: ready|none, reason, items: [{ title, kind, remark,
+- `PUT /api/bugs/:id/pictures` publishes the set: `{ actor, head, state: pending|ready|none, reason, items: [{ title, kind, remark,
   before, after, note }] }`. 409 when the entry does not wait for a decision. Only published sets are visible.
-- `GET /api/bugs/:id/pictures/files/:name` returns one picture (reader key).
+- `GET /api/bugs/:id/pictures/files/:head/:name` returns one picture (reader key).
 - Pictures lie in a collection of their own, so lists and entries stay small; the entry only holds the published set.
-- A new review diff removes the published set: the pictures belong to a build that is gone.
+- Publishing `pending` for a new head removes the set of the old one, and so does a new review diff: those pictures belong to
+  a build that is gone. With the head in the address no browser shows an old picture under a new build.
 - Pictures of closed entries are deleted after 90 days.
 
 An API without these routes answers 404; the loop then takes no pictures and logs it once. So the API is delivered first,
@@ -152,16 +180,21 @@ Note: Der Text im Knopf ist abgeschnitten.
 - Above the decision buttons, the diff stays below. A click opens the picture in full size; there one can switch between
   before and after at the same position.
 - On a phone the two stand below each other.
-- States: "Pictures are being taken" (also when the maintainer may already decide), the pairs, or the reason why there are
-  none. The page updates by the existing live events.
+- States: "Pictures are being taken" (the maintainer may already decide), the pairs, or the reason why there are none. An
+  entry parked before this feature has no set and shows nothing. The page updates by the existing live events.
 - The proxy answers 403 to both PUT routes, as for the proposal. Pictures are served behind the login only.
+
+## Order of work
+
+Windows come first through the whole path (loop, API, page), then places, then figures and creatures in places. Each step is
+usable without the next; the kinds that are not built yet are not offered to the AI.
 
 ## Tests
 
 - Loop: parking without pictures works in every failure (tool, Claude, API, crash between stages); a decision or a new head
   stops them; two corrections at most; order checks; server-only diffs; the "Feature ready" message comes exactly once.
 - `ui_test`: the sandbox refuses files, processes and `dofile` outside the folder.
-- Figures: which parts and attachments a creature and a dressed character get, tested without a graphics device.
+- Figures and `--spawns`: which parts and attachments a creature and a dressed character get, tested without a graphics device.
 - API: limits, content type, publishing, removal by a new diff, 409, deletion after 90 days.
 - Web page: all states, missing before, identical pictures.
 - By hand: a window, a place and a figure with the real AI on the throwaway stage from part 2, plus one run with a locked
