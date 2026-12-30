@@ -61,6 +61,11 @@ A purchase needs a living character that is in the world, and no NPC.
 - Loot, quest rewards, purchases, mail and crafted items never go there on their own, not even onto a stack that has room.
 - Items there count as owned: for recipes, reagents and quests, and they can be used, sold, mailed and traded. What is consumed is taken from the
   character's own bags first, then from the realm bags, then from the bank.
+- Quests: another character may have changed the realm bags in the meantime, so quests that ask for items are evaluated anew whenever a
+  character enters the world. A finished quest can become unfinished again, and the other way round. Handing in a quest checks all required
+  items before it takes the first one; today it takes them one by one and can stop halfway.
+- An item with a carry limit counts in the realm bags too. If a character is above the limit because another one stored such an item, it keeps
+  everything and cannot get more.
 - Right-clicking an item moves nothing between own and realm bags. Dragging does. With the bank open, right-click deposits from both, and
   withdraws into the character's own bags.
 - Deleting a character does not touch the realm bags. Deleting the account does.
@@ -105,7 +110,7 @@ Additive migration on the realm database:
 
 - `characters.extra_bag_slots`
 - `character_extra_bag_items`: like `character_items`, for everything in slots 87 to 90 and in the bags there
-- `account_bags`: account, unlocked realm slots, and which character with which session number holds them
+- `account_bags`: account, unlocked realm slots, and which character holds them
 - `account_bag_items`: like `character_items`, by account
 
 The extra character bags have a table of their own on purpose. A server build from before this change deletes and rewrites all
@@ -122,11 +127,14 @@ Two safeguards, because this is where items could be duplicated:
 1. **Directory.** It already decides which session may use a character, on all workers, and gives it on only when everything is written, also
    what a world node still keeps after a lost link. A claim to *play* a character additionally claims the realm bags of the account under the
    same rules. It is granted when both are free. Claims to rename, delete or restore a character do not need the realm bags.
-2. **Database.** Loading a character enters it and its session number as the holder in `account_bags`. A save of a character that is not the holder
-   writes nothing at all, not even its own items, because half of a move is a duplicate. It is handled like an outdated session today.
+2. **Database.** Loading a character enters it as the holder in `account_bags`. The save of the character (it contains gold and unlocked slots) and the save
+   of the inventory write nothing at all if another character is the holder, not even the character's own items, because half of a move is a duplicate.
+   It is handled like an outdated session today. The holder is compared by character only. The session number stays the business of `CheckSession`:
+   it is raised once more before saves that a node kept are written, and those must still be accepted. Quests and pets are saved as today.
 
 What the player notices: normally nothing. If the previous character is still being written, entering the world takes a moment. After 15
-seconds it fails with the message that exists for a character that is still in use. This also holds for other characters of the account after
+seconds it fails, as today, but with a message of its own ("Your last character is still being saved, try again in a moment"); today the player only gets the
+general "could not enter the world". This also holds for other characters of the account after
 the crash of a node. **(proposal)** There is no way in without the realm bags.
 
 A change of shard or node hands the realm bags over with the rest of the inventory. The holder stays the same.
@@ -171,8 +179,10 @@ The look is checked with `ui_test` and shown to the user before the rest of the 
 ## Tests
 
 - **Unit (`game_server_tests`)**: locked slots; bound and quest items on every way into a realm bag (move, swap, split, sort, equip); nothing is stored
-  there by itself; two groups when sorting; order of consumption; purchase with too little gold, at the limit and repeated.
-- **Unit (`realm_server_tests`)**: the Directory's claims with two characters of an account, on two workers and with a node that keeps saves; a save by a character that is no longer the holder.
+  there by itself; two groups when sorting; order of consumption; item quests after another
+  character changed the realm bags; handing in a quest with one of several items missing; purchase with too little gold, at the limit and repeated.
+- **Unit (`realm_server_tests`)**: the Directory's claims with two characters of an account, on two workers and with a node that keeps saves; a save by a character that is no longer the holder; saves a node kept are
+  still written after the session number was raised.
 - **UI (`client_ui_tests`)**: slot list and scroll limits.
 - **E2E**: one scenario, because it needs real persistence: buy a realm slot, put a bag and an item in, log in with a second character, take the item
   out, return to the first one, and it is gone there. First look for an existing scenario that can take this.
