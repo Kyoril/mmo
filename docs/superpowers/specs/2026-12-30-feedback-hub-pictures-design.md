@@ -45,8 +45,12 @@ is not in the build.
 - `ui_test --scenario inventory_sort --screenshot`: 5 s, 0.3 MB.
 - `mmo_edit --capture-view` on the Development map: Release 25 s for the first picture, Debug 14 s for three (warm), 1.8 MB
   each at 1280x720. Debug is what the loop builds already, so nothing else has to be built twice.
-- Not measured: a locked session or a monitor that is off, and how long the two programs take to build in the loop's
-  worktree the first time.
+- Two runs of the same commit, share of differing pixels: `ui_test` 0; places at most 0.000035, also with four editors at once;
+  figures at most 0.000003. Before the fixed clock, the seeds and the grass without a time budget it was up to 0.147 (water).
+  A pair counts as the same up to 0.0002, windows only when equal.
+- A figure takes 1 s after 2 s of start, a place in Debug 15 to 30 s.
+- Exit codes of both programs: 0 a picture, 1 errors, 3 what the picture is about does not exist.
+- Not measured: a locked session or a monitor that is off.
 
 ## Course
 
@@ -102,7 +106,8 @@ the target's height, keeps the camera above the ground and moves it closer when 
 
 It sees the "before" pictures once as well, but can only accept or drop them.
 
-The loop checks every order before running it: numbers in range, map, scenario, creature and items exist. A wrong order is
+The loop checks every order before running it: numbers in range, map and scenario exist. Creatures, models and items are
+checked by the editor, which names the one that does not exist. A wrong order is
 dropped with its reason; it is never passed to a shell.
 
 ## Taking the pictures
@@ -132,7 +137,7 @@ step must not build a scenario that merely claims the new value.
 ### New editor job `--capture-figures <job.json>`
 
 Draws a creature or a dressed character the way the client shows it, in a neutral stage with a floor and daylight. Underwear is
-always drawn. The camera is framed by the figure's bounds, so before and after match.
+always drawn. The camera is framed by what a first picture shows of the figure; mesh bounds were too rough.
 
 It must use the client's own rules for item displays and appearance. They cannot be linked as they are: the client reads
 `client_data`, the editor `proto_data`, and one program must not link both. So the rules (order of dressing, customization,
@@ -149,7 +154,8 @@ pair carries the note "Editor and client data differ".
 
 `--capture-view` draws no spawns today, and the editor shows creatures without clothes. A new or moved NPC would be
 missing from its own picture. A new option `--spawns` draws the objects and the dressed creatures around the camera in
-their idle pose, with the figure code above. Creatures stand at their spawn point; patrols are not shown.
+their pose, with the figure code above. Creatures stand at their spawn point; patrols are not shown. A spawn that is switched
+off (guests of the night) is drawn only if the picture is about it.
 
 ## API
 
