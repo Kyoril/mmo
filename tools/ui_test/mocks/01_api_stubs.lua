@@ -385,6 +385,8 @@ UiTest.StubApi({
 	"UnitArmor",
 	"UnitAttributeCost",
 	"UnitAura",
+	"UnitBreath",
+	"UnitBreathMax",
 	"UnitDisplayId",
 	"UnitExists",
 	"UnitMoney",

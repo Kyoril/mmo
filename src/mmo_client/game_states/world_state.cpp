@@ -201,6 +201,7 @@ namespace mmo
 
 		static ConsoleVar *s_renderShadowsVar = nullptr;
 		static ConsoleVar *s_underwaterGodRaysVar = nullptr;
+		static ConsoleVar *s_waterLensVar = nullptr;
 
 		static ConsoleVar *s_viewDistanceVar = nullptr;
 		static ConsoleVar *s_foliageLodVar = nullptr;
@@ -1107,6 +1108,7 @@ namespace mmo
 		}
 
 		UpdatePredictedVigor(*player);
+		UpdatePredictedBreath(*player);
 
 		if (m_updraftVisuals)
 		{
@@ -1189,6 +1191,22 @@ namespace mmo
 		if (predictor.ConsumeChangeNotification(now))
 		{
 			FrameManager::Get().TriggerLuaEvent("PLAYER_VIGOR_CHANGED");
+		}
+	}
+
+	void WorldState::UpdatePredictedBreath(GamePlayerC& player)
+	{
+		BreathPredictor& predictor = player.GetBreathPredictor();
+
+		// The first values arrived with the object's creation, not as a field update.
+		if (!predictor.IsAnchored())
+		{
+			player.AnchorBreath();
+		}
+
+		if (predictor.ConsumeChange(GetAsyncTimeMs()))
+		{
+			FrameManager::Get().TriggerLuaEvent("PLAYER_BREATH_CHANGED");
 		}
 	}
 
@@ -2065,6 +2083,14 @@ namespace mmo
 		}
 	}
 
+	void WorldState::OnWaterLensChanged(ConsoleVar &var, const std::string &oldValue)
+	{
+		if (m_waterVolume)
+		{
+			m_waterVolume->SetLensEnabled(var.GetBoolValue());
+		}
+	}
+
 	DeferredRenderer* WorldState::GetWorldDeferredRenderer() const
 	{
 		const WorldFrame* worldFrame = WorldFrame::GetWorldFrame();
@@ -2863,6 +2889,9 @@ namespace mmo
 		s_underwaterGodRaysVar = ConsoleVarMgr::RegisterConsoleVar("gxUnderwaterGodRays", "Sun shafts while submerged. The most expensive part of the underwater effect; everything else stays on when this is off. 1 = on, 0 = off.", "1");
 		m_cvarChangedSignals += s_underwaterGodRaysVar->Changed.connect(this, &WorldState::OnUnderwaterGodRaysChanged);
 
+		s_waterLensVar = ConsoleVarMgr::RegisterConsoleVar("gxWaterLens", "Bubbles, a slightly soft picture under water and the water running off the lens after surfacing. 1 = on, 0 = off.", "1");
+		m_cvarChangedSignals += s_waterLensVar->Changed.connect(this, &WorldState::OnWaterLensChanged);
+
 		// Distance (world units) beyond which authored instanced foliage (trees, bushes, rocks) is
 		// culled. Lower values cut the overdraw from dense forests. Read each frame in OnIdle, so no
 		// change handler is required. A very large value = unlimited (render everything).
@@ -2988,6 +3017,7 @@ namespace mmo
 		OnFoliageEnabledChanged(*s_foliageEnabledVar, "");
 		OnFoliageDensityChanged(*s_foliageDensityVar, "");
 		OnUnderwaterGodRaysChanged(*s_underwaterGodRaysVar, "");
+		OnWaterLensChanged(*s_waterLensVar, "");
 	}
 
 	void WorldState::RemoveGameplayCommands()

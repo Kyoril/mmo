@@ -99,6 +99,17 @@ namespace mmo
 		{
 			m_vigorPredictor.Anchor(Get<float>(object_fields::Vigor), Get<float>(object_fields::MaxVigor), GetAsyncTimeMs());
 		}
+
+		if (WasChanged(object_fields::Breath) || WasChanged(object_fields::MaxBreath) || WasChanged(object_fields::BreathRate))
+		{
+			AnchorBreath();
+		}
+	}
+
+	void GamePlayerC::AnchorBreath()
+	{
+		m_breathPredictor.Anchor(Get<float>(object_fields::Breath), Get<float>(object_fields::MaxBreath),
+			Get<float>(object_fields::BreathRate), GetAsyncTimeMs());
 	}
 
 	void GamePlayerC::InitializeFieldMap()

@@ -2,6 +2,7 @@
 
 #include "player_controller.h"
 
+#include "game/movement_ability.h"
 #include "game/traversal.h"
 
 #include "cursor.h"
@@ -11,6 +12,7 @@
 #include "console/console_var.h"
 #include "game_client/camera_collision.h"
 #include "game_client/movement_log.h"
+#include "game_client/swim_pitch.h"
 #include "scene_graph/camera.h"
 #include "scene_graph/scene.h"
 #include "scene_graph/scene_node.h"
@@ -357,6 +359,16 @@ namespace mmo
 
 		const float newZoom = ClampCameraZoom(s_cameraZoomCVar->GetFloatValue(), s_maxCameraZoomCVar->GetFloatValue());
 		m_desiredCameraLocation = m_cameraNode->GetOrientation() * (Vector3::UnitZ * newZoom);
+	}
+
+	bool PlayerController::IsFloatingAtSurface() const
+	{
+		constexpr float tolerance = 0.15f;
+
+		float surfaceY = 0.0f;
+		const Vector3 position = m_controlledUnit->GetSceneNode()->GetDerivedPosition();
+		return m_controlledUnit->QueryWaterAt(position.x, position.z, surfaceY) &&
+			position.y >= surfaceY - swim::SurfaceMargin - tolerance;
 	}
 
 	void PlayerController::ClampCameraPitch()
@@ -927,11 +939,16 @@ namespace mmo
 			TurnPlayer();
 		}
 
-		// Swim pitch / ascent. The character's dive pitch is controlled exclusively by right-mouse
-		// vertical drag (accumulated in OnMouseMove); the visual camera pitch never drives it.
-		// While not swimming, pitch is always treated as zero.
+		// Swim pitch / ascent. With the right mouse button held the character swims where the camera
+		// looks, like its facing on land. Without it the pitch stays, the left button only turns the
+		// camera. While not swimming, pitch is always treated as zero.
 		if (m_controlledUnit->GetMovementInfo().IsSwimming())
 		{
+			if ((m_controlFlags & ControlFlags::TurnPlayer) != 0)
+			{
+				m_swimPitch = GetSwimPitch(m_cameraPitchNode->GetOrientation().GetPitch(), IsFloatingAtSurface());
+			}
+
 			m_controlledUnit->SetMovementPitch(m_swimPitch);
 			m_controlledUnit->SetSwimAscending(m_swimAscend);
 		}
@@ -979,7 +996,8 @@ namespace mmo
 					m_cameraAnchorNode->Yaw(Radian((newYaw - yaw) * 4.0f * deltaSeconds), TransformSpace::Parent);
 				}
 
-				if (s_resetCameraPitchCVar->GetBoolValue())
+				// A swimmer takes over the camera's pitch with the next right click, so it stays put
+				if (s_resetCameraPitchCVar->GetBoolValue() && !m_controlledUnit->GetMovementInfo().IsSwimming())
 				{
 					// Get the current pitch in radians.
 					const float currentPitch = m_cameraPitchNode->GetOrientation().GetPitch().GetValueRadians();
@@ -1389,18 +1407,6 @@ namespace mmo
 			m_cameraPitchNode->Pitch(deltaPitch, TransformSpace::Local);
 
 			ClampCameraPitch();
-
-			// Only the RIGHT mouse button (TurnPlayer) drives the character's swim dive pitch — the
-			// left button (TurnCamera) just orbits the camera, like facing. Pitch is clamped and is
-			// only relevant while swimming.
-			if ((m_controlFlags & ControlFlags::TurnPlayer) != 0 &&
-				m_controlledUnit->GetMovementInfo().IsSwimming())
-			{
-				constexpr float maxSwimPitchDegrees = 80.0f;
-				m_swimPitch += deltaPitch;
-				m_swimPitch = Degree(Clamp(m_swimPitch.GetValueDegrees(),
-					-maxSwimPitchDegrees, maxSwimPitchDegrees));
-			}
 		}
 
 		// A glider turns toward the camera at its own turn rate (see Update), so it does not snap here.

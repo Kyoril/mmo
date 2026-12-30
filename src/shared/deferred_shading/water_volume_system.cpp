@@ -50,6 +50,8 @@ namespace mmo
 		m_state.submersionDepth = cameraSubmerged ? (cameraSurfaceHeight - cameraY) : 0.0f;
 		m_state.transitionPhase = m_settings.AdvanceTransition(m_state.transitionPhase, cameraSubmerged, deltaSeconds);
 		m_state.godRaysEnabled = m_godRaysEnabled;
+		m_state.bubblesEnabled = m_lensEnabled;
+		m_state.lensCoverage = m_lensEnabled ? m_settings.AdvanceLens(m_state.lensCoverage, cameraSubmerged, deltaSeconds) : 0.0f;
 
 		// Audio and the screen effect ramp independently, because they follow different things:
 		// the screen effect follows the camera, the muffling follows the character. A third-person

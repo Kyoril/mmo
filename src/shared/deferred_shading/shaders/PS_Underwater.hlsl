@@ -4,7 +4,10 @@
 // colour, and is skipped entirely while the camera is dry - so out of water this shader does not
 // execute at all and every consumer of GetFinalRenderTarget() pays nothing.
 //
-// Four effects, each independently gated by a uniform so a disabled one costs a scalar branch:
+// After surfacing it runs on until the water has run off the lens; everything that belongs to the
+// water around the camera is scaled to nothing by then.
+//
+// Six effects, each independently gated by a uniform so a disabled one costs a scalar branch:
 //
 //   1. Depth fog and colour tint. Beer-Lambert extinction over the distance each view ray actually
 //      travels through water, tinted by the liquid's absorption colour. This is the effect that
@@ -14,6 +17,10 @@
 //   3. Caustics. The caustics texture projected in world space, masked to upward-facing surfaces
 //      below the waterline.
 //   4. Sun shafts. A short radial blur from the sun's screen position, masked to shallow depths.
+//   5. Bubbles. A few small ones rising around the camera, fixed in the world's directions so that
+//      turning the camera passes them.
+//   6. Water on the lens. A film which rises from the bottom of the screen when going under and
+//      runs down with a few trails after surfacing. Below its edge the picture is slightly soft.
 
 struct PS_INPUT
 {
@@ -61,7 +68,11 @@ cbuffer UnderwaterBuffer : register(b2)
 
     // World Y of the water surface above the camera.
     float SurfaceHeight;
-    float3 UnderwaterPadding;
+    // Share of the screen covered by the film of water on the lens, from the bottom up.
+    float LensCoverage;
+    // Non-zero enables the bubbles.
+    float BubblesEnabled;
+    float UnderwaterPadding;
 };
 
 cbuffer ViewMatrices : register(b12)
@@ -130,9 +141,91 @@ float TriangularDither(float2 pixel)
     return InterleavedGradientNoise(pixel) + InterleavedGradientNoise(pixel + float2(5.588238f, 5.588238f)) - 1.0f;
 }
 
+float Hash21(float2 p)
+{
+    float3 p3 = frac(float3(p.xyx) * 0.1031f);
+    p3 += dot(p3, p3.yzx + 33.33f);
+    return frac((p3.x + p3.y) * p3.z);
+}
+
+// Smooth noise along one axis, in [0,1].
+float SmoothNoise(float x, float seed)
+{
+    float cell = floor(x);
+    float t = x - cell;
+    t = t * t * (3.0f - 2.0f * t);
+    return lerp(Hash21(float2(cell, seed)), Hash21(float2(cell + 1.0f, seed)), t);
+}
+
+// Screen height (0 = top) of the upper edge of the film of water in the given column. Some columns
+// lag behind while it runs down, which leaves trails; while it rises the edge is almost straight.
+float GetLensEdge(float u)
+{
+    float aspect = ScreenSize.x * InvScreenSize.y;
+    float x = u * aspect;
+    float trail = SmoothNoise(x * 26.0f, 3.0f);
+    trail = trail * trail * trail * trail;
+    float lag = saturate(SmoothNoise(x * 3.5f, 1.0f) * 0.45f + trail * 0.75f);
+
+    float amplitude = lerp(0.7f, 0.12f, saturate(TransitionPhase));
+    return (1.0f - LensCoverage) * (1.06f + amplitude) - amplitude * lag;
+}
+
+// One layer of rising bubbles. x = how much of the pixel a bubble's rim covers, y = its highlight.
+float2 BubbleLayer(float3 rayDir, float cameraHeight, float columns, float distance, float seed)
+{
+    // Around the camera in columns of equal width, so the pattern closes behind it
+    float flat = max(length(rayDir.xz), 0.0001f);
+    float scale = columns / 6.2831853f;
+    float2 p = float2((atan2(rayDir.x, rayDir.z) / 6.2831853f + 0.5f) * columns, (rayDir.y / flat + cameraHeight / distance) * scale);
+
+    float column = floor(p.x);
+    float speed = 0.5f + 0.5f * Hash21(float2(column, seed));
+    p.y -= Time * speed * scale / distance;
+
+    float2 cell = float2(column, floor(p.y));
+    float chance = Hash21(cell + seed * 17.0f);
+    if (chance > 0.16f)
+    {
+        return float2(0.0f, 0.0f);
+    }
+
+    float size = lerp(0.035f, 0.1f, Hash21(cell + seed * 5.0f));
+    float2 center = 0.3f + 0.4f * float2(Hash21(cell + seed * 7.0f), Hash21(cell + seed * 11.0f));
+    center.x += sin(Time * 2.3f + chance * 60.0f) * 0.07f;
+
+    float2 offset = (p - floor(p) - center) / size;
+    float radius = length(offset);
+    float inside = 1.0f - smoothstep(0.85f, 1.0f, radius);
+    float rim = inside * (0.15f + 0.85f * smoothstep(0.45f, 0.95f, radius));
+    float highlight = 1.0f - smoothstep(0.1f, 0.4f, length(offset - float2(-0.35f, 0.4f)));
+
+    // The columns get narrow straight above and below
+    float steep = 1.0f - smoothstep(0.65f, 0.85f, abs(rayDir.y));
+    return float2(rim, highlight) * steep;
+}
+
 float4 main(PS_INPUT input) : SV_TARGET
 {
     float2 uv = input.TexCoord;
+
+    // --- Water on the lens --------------------------------------------------------------
+    float film = 0.0f;
+    float filmEdge = 0.0f;
+    float2 filmOffset = float2(0.0f, 0.0f);
+    if (LensCoverage > 0.0f)
+    {
+        float edge = GetLensEdge(uv.x);
+        film = smoothstep(edge - 0.05f, edge + 0.01f, uv.y);
+        filmEdge = film * (1.0f - smoothstep(edge, edge + 0.07f, uv.y));
+
+        // The thick lower side of the film bends the picture, and so do the streaks running down it.
+        // Under water there is no air in front of the lens and nothing bends.
+        float slope = GetLensEdge(uv.x + 0.004f) - edge;
+        float running = film * (1.0f - saturate(TransitionPhase));
+        float streak = SmoothNoise(uv.x * 40.0f, 9.0f) - 0.5f;
+        filmOffset = float2(streak * 0.006f * running + slope * 0.12f * filmEdge, -0.012f * filmEdge);
+    }
 
     // Everything scales by the crossing phase, so entering and leaving the water ramps.
     float strength = saturate(TransitionPhase);
@@ -140,7 +233,7 @@ float4 main(PS_INPUT input) : SV_TARGET
     // --- Distortion ---------------------------------------------------------------------
     // Applied to the lookup UV, so it warps the scene rather than compositing over it. Falls off
     // with depth: the surface churn that causes it is above you, not around you.
-    float2 distortedUv = uv;
+    float2 distortedUv = clamp(uv + filmOffset, InvScreenSize, 1.0f - InvScreenSize);
     if (DistortionStrength > 0.0f)
     {
         float depthFalloff = saturate(1.0f - SubmersionDepth / 12.0f);
@@ -166,6 +259,37 @@ float4 main(PS_INPUT input) : SV_TARGET
 
     // The sky, and anything else the opaque pass never wrote, reads as depth 0.
     bool isSky = sceneDepth <= 0.0f;
+
+    // Slightly soft where the film is. Only neighbours at about the same distance count, for the
+    // same reason the colour is not filtered above: a bright background would bleed into the edge of
+    // whatever stands in front of it and then escape the fog there.
+    if (film > 0.0f)
+    {
+        static const float2 Taps[8] =
+        {
+            float2(1.0f, 0.0f), float2(0.707f, 0.707f), float2(0.0f, 1.0f), float2(-0.707f, 0.707f),
+            float2(-1.0f, 0.0f), float2(-0.707f, -0.707f), float2(0.0f, -1.0f), float2(0.707f, -0.707f)
+        };
+
+        float centerDistance = isSky ? 400.0f : sceneDepth;
+        float blurRadius = ScreenSize.y * lerp(0.0032f, 0.0016f, saturate(TransitionPhase));
+        float3 sum = color;
+        float weight = 1.0f;
+
+        [unroll]
+        for (int tapIndex = 0; tapIndex < 8; ++tapIndex)
+        {
+            float2 tapOffset = Taps[tapIndex] * blurRadius * ((tapIndex & 1) ? 1.0f : 0.55f);
+            int2 tapPixel = clamp(scenePixel + (int2)round(tapOffset), int2(0, 0), (int2)ScreenSize - 1);
+            float tapDepth = NormalTexture.Load(int3(tapPixel, 0)).a;
+            float tapDistance = tapDepth <= 0.0f ? 400.0f : tapDepth;
+            float tapWeight = saturate(1.0f - abs(tapDistance - centerDistance) / (centerDistance * 0.15f + 0.1f));
+            sum += SceneTexture.Load(int3(tapPixel, 0)).rgb * tapWeight;
+            weight += tapWeight;
+        }
+
+        color = lerp(color, sum / weight, film * 0.85f);
+    }
 
     // --- Water path length --------------------------------------------------------------
     // Fog only the part of each view ray that is actually under water. Fogging by the full scene
@@ -243,7 +367,7 @@ float4 main(PS_INPUT input) : SV_TARGET
     // to a sun that is on or near the screen. The renderer parks a sun that is behind the camera
     // at (-1, -1); blurring toward that point dragged every bright edge in the frame across the
     // whole screen as stacks of parallel bands.
-    if (GodRaysEnabled > 0.0f)
+    if (GodRaysEnabled > 0.0f && strength > 0.0f)
     {
         float shaftDepthFade = saturate(1.0f - SubmersionDepth / 25.0f);
 
@@ -282,6 +406,44 @@ float4 main(PS_INPUT input) : SV_TARGET
             shaft /= (float)SampleCount;
             color += shaft * shaftStrength * strength * 1.5f;
         }
+    }
+
+    // --- Bubbles ------------------------------------------------------------------------
+    // Lit by the water around them: the fog colour carries the time of day.
+    if (BubblesEnabled > 0.0f && strength > 0.0f)
+    {
+        static const float3 Layers[3] =
+        {
+            // columns, distance, seed
+            float3(34.0f, 2.5f, 1.0f), float3(58.0f, 4.5f, 2.0f), float3(96.0f, 8.0f, 3.0f)
+        };
+
+        [unroll]
+        for (int layerIndex = 0; layerIndex < 3; ++layerIndex)
+        {
+            float bubbleDistance = Layers[layerIndex].y;
+
+            // Behind something, or already above the surface
+            if (sceneDistance < bubbleDistance || rayDir.y * bubbleDistance > eyeDepth)
+            {
+                continue;
+            }
+
+            float2 bubble = BubbleLayer(rayDir, cameraPos.y, Layers[layerIndex].x, bubbleDistance, Layers[layerIndex].z);
+            float fade = strength * (1.0f - 0.22f * layerIndex);
+            float3 light = FogColorAndDensity.rgb * 0.9f + color * 0.5f;
+            color += light * (bubble.x * 0.32f + bubble.y * 0.55f) * fade;
+        }
+    }
+
+    // --- Film ---------------------------------------------------------------------------
+    // Faintly washed out, with a thin line of light where the water ends.
+    if (film > 0.0f)
+    {
+        float grey = dot(color, float3(0.2126f, 0.7152f, 0.0722f));
+        float3 washed = lerp(color, grey.xxx, 0.12f) * 0.97f + 0.012f * saturate(grey * 4.0f);
+        color = lerp(color, washed, film);
+        color *= 1.0f + filmEdge * 0.16f;
     }
 
     // --- Dither -------------------------------------------------------------------------

@@ -45,6 +45,14 @@ namespace mmo
 
 		/// @brief Whether sun shafts are drawn. Driven by the gxUnderwaterGodRays cvar.
 		bool godRaysEnabled{ true };
+
+		/// @brief Share of the screen covered by the film of water on the lens, from the bottom up.
+		/// @remark Rises when the camera goes under and runs down again after surfacing, more slowly
+		///			than the crossing. The picture is slightly soft where the film is.
+		float lensCoverage{ 0.0f };
+
+		/// @brief Whether bubbles rise under water. Driven by the gxWaterLens cvar like the film.
+		bool bubblesEnabled{ true };
 	};
 
 	/// @brief Tunables for how the underwater treatment fades in and out.
@@ -52,6 +60,12 @@ namespace mmo
 	{
 		/// @brief Seconds taken to ramp fully between dry and submerged.
 		float transitionSeconds{ 0.4f };
+
+		/// @brief Seconds until the film of water covers the lens after going under.
+		float lensRiseSeconds{ 0.45f };
+
+		/// @brief Seconds until the lens is dry again after surfacing.
+		float lensDrainSeconds{ 1.6f };
 
 		/// @brief Moves the crossing phase toward its target for one frame.
 		/// @param current The current phase in [0,1].
@@ -62,14 +76,31 @@ namespace mmo
 		[[nodiscard]] float AdvanceTransition(const float current, const bool targetSubmerged,
 			const float deltaSeconds) const
 		{
-			const float target = targetSubmerged ? 1.0f : 0.0f;
+			return Approach(current, targetSubmerged, deltaSeconds, transitionSeconds);
+		}
 
-			if (transitionSeconds <= 0.0f)
+		/// @brief Moves the film of water on the lens for one frame.
+		/// @param current The current coverage in [0,1].
+		/// @param submerged True when the camera is below the surface this frame.
+		/// @param deltaSeconds Frame time in seconds.
+		/// @return The new coverage, clamped to [0,1].
+		[[nodiscard]] float AdvanceLens(const float current, const bool submerged, const float deltaSeconds) const
+		{
+			return Approach(current, submerged, deltaSeconds, submerged ? lensRiseSeconds : lensDrainSeconds);
+		}
+
+	private:
+		/// @brief Moves a value in [0,1] toward 1 or 0, which takes the given seconds for the whole way.
+		static float Approach(const float current, const bool towardOne, const float deltaSeconds, const float seconds)
+		{
+			const float target = towardOne ? 1.0f : 0.0f;
+
+			if (seconds <= 0.0f)
 			{
 				return target;
 			}
 
-			const float step = deltaSeconds / transitionSeconds;
+			const float step = deltaSeconds / seconds;
 
 			if (current < target)
 			{
@@ -84,7 +115,6 @@ namespace mmo
 			return target;
 		}
 
-	private:
 		/// @brief Local clamp helper. Deliberately avoids pulling in a math header so this struct
 		///			stays dependency-free for the headless test build.
 		static float Clamp(const float value, const float minValue, const float maxValue)
@@ -106,12 +136,12 @@ namespace mmo
 	/// @brief Decides whether the underwater post-process pass has anything to do.
 	/// @param state The state for this frame.
 	/// @return True when the pass must run.
-	/// @remark Deliberately true while the camera is dry but the crossing is still unwinding,
-	///			otherwise surfacing would cut the meniscus off mid-animation. When this returns
+	/// @remark Deliberately true while the camera is dry but the crossing is still unwinding or the
+	///			lens is still wet, otherwise surfacing would cut the effect off mid-animation. When this returns
 	///			false the renderer skips the pass entirely and hands back the raw scene texture,
 	///			so every editor viewport and the client frame pay exactly nothing for the feature.
 	[[nodiscard]] inline bool ShouldRunUnderwaterPass(const UnderwaterState& state)
 	{
-		return state.active || state.transitionPhase > 0.0f;
+		return state.active || state.transitionPhase > 0.0f || state.lensCoverage > 0.0f;
 	}
 }
