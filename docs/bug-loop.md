@@ -414,8 +414,8 @@ not parked (see below). The loop consumes decisions before it does anything else
 - **Guidance sets game values.** A player report can never make rewards, drops, prices, stats,
   costs or cooldowns more generous; maintainer guidance and feature descriptions can, and the
   fixer makes exactly the requested change (the reviewer does not count it as a security
-  reduction). Such changes still park for a ship decision, since the guard parks every numeric
-  economy change. Weakening a permission, validation or security check stays refused, whoever
+  reduction). Without guidance a new value needs a source in the project, or the review stops it.
+  Weakening a permission, validation or security check stays refused, whoever
   asks. (On 2026-10-26 the fixer refused a guided price raise for item 87.)
 - **Refix with guidance**: the fixer continues on the existing `bugfix/<id8>` branch with the
   maintainer's guidance, at most 3 guided rounds per bug. Before the fixer starts, the loop
