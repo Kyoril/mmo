@@ -1,0 +1,173 @@
+# Feedback hub, part 3a: pictures of what was built
+
+Follows [the client window](2026-12-30-feedback-hub-client-design.md) and [the loop](2026-12-30-feedback-hub-loop-design.md).
+Later parts, each with its own design: creating missing artwork (3b), working on several entries at once (3c).
+
+## Why
+
+When the loop has built something, the maintainer decides between "Ship as is", "Refix" and "Discard" from a code diff.
+For anything visible that is the wrong evidence. The page shows pictures from before and after the change instead.
+
+## Goals
+
+- An entry that waits for the maintainer's decision shows up to three before/after pairs of what changed, each with one
+  German sentence.
+- The pictures are worth looking at: an AI step checks them and corrects the framing.
+- It works unattended, without a game server, without a visible window and without taking the focus.
+
+## Not included
+
+- The running game: fights, spells in action, movement, videos. Added later if such pictures are missed.
+- Pictures for entries that ship on their own, and for builds already parked before this is delivered.
+- Judging the build. The picture step never changes, blocks or releases a build.
+
+**It would be a failure if** a picture problem delayed or lost a finished build, or if a picture suggested something that
+is not in the build.
+
+## Decisions
+
+| Decision | By |
+|---|---|
+| Pictures before artwork and parallel work | user |
+| Windows and views first, no running game | user |
+| An AI step of its own orders the pictures, looks at them and may correct twice | user |
+| For bugs as well as wishes; at most three pairs; replaced by a refix; only behind the web UI's login; a missing picture never holds a build | proposed, not objected to |
+
+## Approaches
+
+1. **Own step that orders and checks (chosen).** Usable framing; costs one to four AI calls and some minutes per build.
+2. **The fixer writes a fixed list.** Simpler, but nobody sees the pictures before the maintainer. A trial with a blind
+   camera gave a hillside with half a house.
+3. **An AI operates the tools freely.** Needs write access to the worktree, and before/after are hard to keep equal.
+
+## What was measured (2026-12-30, this machine)
+
+- `ui_test --scenario inventory_sort --screenshot`: 5 s, 0.3 MB.
+- `mmo_edit --capture-view` on the Development map: Release 25 s for the first picture, Debug 14 s for three (warm), 1.8 MB
+  each at 1280x720. Debug is what the loop builds already, so nothing else has to be built twice.
+- Not measured: a locked session or a monitor that is off, and how long the two programs take to build in the loop's
+  worktree the first time.
+
+## Course
+
+```
+gate -> parked (as today) -> pictures pending
+                                  |
+   next poll, after decisions     v
+   order (AI, reads) -> take "after" -> look (AI) -- framing wrong, at most twice --> order again
+                                          | good
+                                          v
+                         take "before" -> upload -> page shows them
+```
+
+- **Parking comes first.** `_park` works as today and notes `pictures: {branch, base, head, attempts}` for the entry in
+  `state.json`. A crash or a failed picture can therefore never cost a build.
+- **Place in the poll:** one entry per poll, after decisions and queued ships, before new fixes. A decision made meanwhile
+  wins: before every stage the loop re-reads the entry and drops the pictures if it no longer waits for a decision or the
+  branch head moved.
+- **"Feature ready" message:** sent when the pictures are there or given up, not at parking, and at the latest with the next
+  daily report. It carries no pictures, only the link.
+- **What needs no pictures:** a diff that touches only server code, tests, docs or tools gets none without an AI call. The
+  page says "No picture: only server code changed".
+- **Attempts:** a failed run (tool crashed, no display, Claude down) is tried again in later polls, three times in all.
+  Claude being down does not count, as elsewhere in the loop.
+- **Time:** at most 45 minutes per entry including the builds; then what exists is uploaded, the rest is given up.
+- **Budget:** the calls count towards the daily limit. When fewer than ten are left, pictures wait for the next day.
+
+## The AI step
+
+Prompt `prompts/pictures.md`, tools `Read, Grep, Glob` as in review and proposal. It gets the diff, the approved text or
+the triage result, the readable game data diff and the list of scenarios; when looking, also the pictures in a folder of
+their own. Player text stays marked as data, with the nonce, as in the other stages.
+
+It answers with at most three orders or with the reason why nothing is to be seen. An order has a German `title` (at most
+120 characters: what to look at) and one of three kinds:
+
+| Kind | Fields | Taken by |
+|---|---|---|
+| `window` | an existing scenario, or up to 4000 characters of scenario Lua; size | `ui_test` |
+| `place` | map; point to look at, distance, yaw, pitch; time of day | `mmo_edit --capture-view` |
+| `figure` | creature id, or character model with up to 12 item ids; animation; `front`, `back` or `side`; whole body or upper body | `mmo_edit --capture-figures` (new) |
+
+When looking it answers per picture: `good`; `reframe` with a new order; or `drop` with a reason. It may add a `remark` of
+at most 300 characters when the picture contradicts the order the build was made from ("The button is there, but its text
+is cut off"). The page shows it as a note; nothing acts on it. After the second correction it can only accept or drop.
+
+The loop checks every order before running it: numbers in range, map, scenario, creature and items exist. A wrong order is
+dropped with its reason; it is never passed to a shell.
+
+## Taking the pictures
+
+- **After** at `head`, **before** at `base`, both with the final order. The loop's own worktree is used; the programs run in
+  a folder outside it with their own configuration, so they leave nothing behind in it.
+- **Programs:** `ui_test` and `mmo_edit` are built in the worktree in Debug, under the gate lock. For "before" they are
+  rebuilt only if the diff touches `src/` outside the servers and tests; otherwise only the data changes.
+- **No "before" possible** (the creature or window is new): the page says "New, did not exist before".
+- **Same picture twice:** when before and after are identical pixel by pixel, the page says so next to the pair. That is a
+  finding of its own.
+
+### Changes to `ui_test`
+
+- `--hidden`: no visible window, no focus.
+- `--sandbox`: scenario Lua from outside the repository runs without `io`, `os`, `package`, `require`, `debug`, `load*` with
+  files and `dofile` outside the scenario folder. Today scenarios have the full Lua library, so a scenario written by the
+  AI would be a way out of a step that may only read. The interface itself is loaded as before.
+
+`ui_test` shows sample data, not the real game data: a changed item price is not visible there. The prompt says so, and the
+step must not build a scenario that merely claims the new value.
+
+### New editor job `--capture-figures <job.json>`
+
+Draws a creature or a dressed character the way the client shows it, in a neutral stage with a floor and daylight. It uses
+the client's rules for item displays and appearance (`item_display_applier`, `CustomizationPropertyGroupApplier`), not a
+second version of them; if they cannot be linked into the editor as they are, they move into a library both use. Underwear
+is always drawn. The camera is framed by the figure's bounds, so before and after match.
+
+## API
+
+- `PUT /api/bugs/:id/pictures/files/:name` takes one PNG or JPEG (reader key, at most 4 MB, at most six per entry and
+  build). The type is checked by content, the name is `<index>-<before|after>`.
+- `PUT /api/bugs/:id/pictures` publishes the set: `{ actor, head, state: ready|none, reason, items: [{ title, kind, remark,
+  before, after, note }] }`. 409 when the entry does not wait for a decision. Only published sets are visible.
+- `GET /api/bugs/:id/pictures/files/:name` returns one picture (reader key).
+- Pictures lie in a collection of their own, so lists and entries stay small; the entry only holds the published set.
+- A new review diff removes the published set: the pictures belong to a build that is gone.
+- Pictures of closed entries are deleted after 90 days.
+
+An API without these routes answers 404; the loop then takes no pictures and logs it once. So the API is delivered first,
+as with part 2.
+
+## Web page
+
+```
+Built, waiting for you
+┌──────────────┐  ┌──────────────┐
+│   Before     │  │   After      │
+└──────────────┘  └──────────────┘
+Inventar mit neuem Sortierknopf
+Note: Der Text im Knopf ist abgeschnitten.
+[Ship as is]  [Refix]  [Discard]
+```
+
+- Above the decision buttons, the diff stays below. A click opens the picture in full size; there one can switch between
+  before and after at the same position.
+- On a phone the two stand below each other.
+- States: "Pictures are being taken" (also when the maintainer may already decide), the pairs, or the reason why there are
+  none. The page updates by the existing live events.
+- The proxy answers 403 to both PUT routes, as for the proposal. Pictures are served behind the login only.
+
+## Tests
+
+- Loop: parking without pictures works in every failure (tool, Claude, API, crash between stages); a decision or a new head
+  stops them; two corrections at most; order checks; server-only diffs; the "Feature ready" message comes exactly once.
+- `ui_test`: the sandbox refuses files, processes and `dofile` outside the folder.
+- Figures: which parts and attachments a creature and a dressed character get, tested without a graphics device.
+- API: limits, content type, publishing, removal by a new diff, 409, deletion after 90 days.
+- Web page: all states, missing before, identical pictures.
+- By hand: a window, a place and a figure with the real AI on the throwaway stage from part 2, plus one run with a locked
+  session and one with the monitor off. If a locked session yields no pictures, the attempts wait for an unlocked one, and
+  this document gets the result.
+
+## Delivery
+
+API image, web UI image, `develop`, restart the loop. Nothing is pushed or delivered without the user's word.
