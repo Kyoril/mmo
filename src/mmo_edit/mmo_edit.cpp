@@ -1112,6 +1112,7 @@ int main(int argc, char* arg[])
 				//          [--view ... --out ...] [--size <w>x<h>] [--grass] [--fog] [--prepass] [--far-radius <pages>] [--warmup <frames>]
 				//          [--collision <radius>] [--fog-history <weight>] [--fog-debug <mode>] [--settle <frames>] [--foliage-lods] [--plant-distance <m>]
 				//          [--no-light-beams] [--fog-quality <level>] [--frames <n>: measures the frame times, see SetCaptureTimedFrames]
+				//          [--merged-terrain: draws the ground in as few calls as the client, for measuring]
 				// Renders each viewpoint of the world into a PNG, for comparing a zone against concept art.
 				// --fog-history and --fog-debug mirror gxVolumetricFogHistory and gxAtmosphereDebug. With --warmup 0 the
 				// viewpoints are consecutive frames, so a list of close viewpoints records what flickers in motion;
@@ -1151,6 +1152,7 @@ int main(int argc, char* arg[])
 				bool fog = false;
 				bool prepass = false;
 				bool foliageLods = false;
+				bool mergedTerrain = false;
 				float plantDistance = 0.0f;
 				bool lightBeams = true;
 				int fogQuality = -1;
@@ -1212,6 +1214,10 @@ int main(int argc, char* arg[])
 					{
 						foliageLods = true;
 					}
+					else if (arg == "--merged-terrain")
+					{
+						mergedTerrain = true;
+					}
 					else if (arg == "--plant-distance" && hasValue)
 					{
 						plantDistance = std::max(0.0f, static_cast<float>(std::atof(args[++j])));
@@ -1258,6 +1264,7 @@ int main(int argc, char* arg[])
 					auto* world = mmo::WorldEditorInstance::GetLastCreated();
 					world->SetCaptureCollisionRadius(collisionRadius);
 					world->SetCaptureFoliageLods(foliageLods);
+					world->SetMergedTerrain(mergedTerrain);
 					world->SetCapturePlantDistance(plantDistance);
 					world->SetCaptureTimedFrames(timedFrames);
 					if (farRadius >= 0)

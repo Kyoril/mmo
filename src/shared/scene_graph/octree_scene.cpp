@@ -1,4 +1,5 @@
 #include "octree_scene.h"
+#include "base/profiler.h"
 #include "octree_node.h"
 #include "camera.h"
 #include "log/default_log_levels.h"
@@ -402,6 +403,8 @@ namespace mmo
 
 	void OctreeScene::FindVisibleObjects(Camera& camera, VisibleObjectsBoundsInfo& visibleObjectBounds, bool onlyShadowCasters)
 	{
+		PROFILE_SCOPE("FindVisibleObjects");
+
 		GetRenderQueue().Clear();
 
 		// Cache the camera frustum planes for this frame to avoid recomputing them

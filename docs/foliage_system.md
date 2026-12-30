@@ -182,6 +182,11 @@ To look at it without the client, `mmo_edit --capture-view ... --foliage-lods` d
 draw calls and triangles next to the picture (`<picture>.json`). Compare two states in alternating runs only, at least two of
 each: single runs differ by 5 % and more. The GPU waits for the CPU in many views, its pass times then contain the waiting.
 
+Add `--merged-terrain`: the ground is then drawn in as few calls as in the client. Without it the editor draws every tile on its
+own, about a thousand calls more, and the CPU times are too high by a different amount in every view. Measure one view per run:
+from the third place on that a single run visits, the editor needs about 5 ms more for every place, and stays that slow. The
+client does not (checked by visiting Haven again after four other places).
+
 ### View Distance
 
 Balance between visual quality and performance:

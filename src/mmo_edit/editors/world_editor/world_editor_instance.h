@@ -1013,6 +1013,10 @@ namespace mmo
 		///        of its passes, in milliseconds, into a JSON file next to the picture (0: no measurement).
 		void SetCaptureTimedFrames(const uint32 frames) { m_captureTimedFrames = frames; }
 
+		/// @brief Draws the ground in merged pieces, like the client does, instead of tile by tile. The ground cannot
+		///        be edited then. Only for pages which are loaded afterwards.
+		void SetMergedTerrain(bool enabled);
+
 		/// @brief Gets how many pages around the camera the distant terrain covers.
 		[[nodiscard]] uint32 GetFarTerrainRadius() const { return m_farTerrainRadius; }
 
