@@ -1647,8 +1647,15 @@ namespace mmo
 
 				if (newFeetY > targetFeetY)
 				{
-					SetGravitySpaceY(newPos, targetFeetY);
-					GetUpdatedNode().SetPosition(newPos);
+					// Sweep down instead of setting the height: on a slope too steep to stand on there is ground
+					// between here and the cap, and a character put into it cannot move in any direction.
+					const Vector3 sink = GetGravityDirection() * (newFeetY - targetFeetY);
+					CollisionHitResult sinkHit(1.f);
+					SafeMoveNode(sink, GetUpdatedNode().GetOrientation(), true, &sinkHit);
+					if (sinkHit.IsValidBlockingHit())
+					{
+						SlideAlongSurface(sink, 1.f - sinkHit.Time, sinkHit.Normal, sinkHit, true);
+					}
 
 					// Remove any upward velocity so we don't keep fighting the cap.
 					if (GetGravitySpaceY(m_velocity) > 0.0f)
