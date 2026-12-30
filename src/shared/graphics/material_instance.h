@@ -68,6 +68,9 @@ namespace mmo
 		/// @copydoc MaterialInterface::SamplesSceneColor
 		[[nodiscard]] bool SamplesSceneColor() const override { ASSERT(m_parent); return m_parent->SamplesSceneColor(); }
 
+		/// @copydoc MaterialInterface::SamplesWaterWaves
+		[[nodiscard]] bool SamplesWaterWaves() const override { ASSERT(m_parent); return m_parent->SamplesWaterWaves(); }
+
 		[[nodiscard]] bool IsDepthTestEnabled() const override { return m_depthTest; }
 
 		void SetDepthTestEnabled(const bool enable) override { m_depthTest = enable; }

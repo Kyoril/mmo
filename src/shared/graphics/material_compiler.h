@@ -390,6 +390,16 @@ namespace mmo
 		/// @return Index of the scene color expression (float3) or IndexNone in case of an error.
 		virtual ExpressionIndex AddSceneColorLinear(ExpressionIndex screenOffset) { return AddSceneColor(screenOffset); }
 
+		/// @brief Adds the slopes of the simulated waves on lakes and rivers (see water_waves.h).
+		/// @details The deferred renderer binds the waves for the forward pass. In other passes and
+		///          previews they are missing and the slopes are zero.
+		/// @param position World position on the surface in metres (float2: x, z). Scale it down for
+		///        longer waves.
+		/// @return Index of the expression (float4: xy = slope of all waves, zw = slope without the fine
+		///         ripples, both as the x and z of a surface normal whose y is one) or IndexNone in case
+		///         of an error.
+		virtual ExpressionIndex AddWaterWaves(ExpressionIndex position) = 0;
+
 		/// @brief Adds a screen-space reflection expression that ray-marches the opaque scene.
 		///
 		/// @details Uses the same two reserved textures as AddSceneDepth and AddSceneColor, which

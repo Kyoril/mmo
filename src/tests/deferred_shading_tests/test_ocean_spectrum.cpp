@@ -2,6 +2,7 @@
 
 #include "catch.hpp"
 
+#include "deferred_shading/inland_waves.h"
 #include "deferred_shading/ocean_grid.h"
 #include "deferred_shading/ocean_shore_distance.h"
 #include "deferred_shading/ocean_spectrum.h"
@@ -60,7 +61,7 @@ TEST_CASE("Directional spreading integrates to one", "[ocean]")
 TEST_CASE("Cascade bands tile the spectrum without overlap", "[ocean]")
 {
 	const OceanSettings defaults;
-	const auto bands = ComputeCascadeBands(defaults.cascadeSizes);
+	const auto bands = ComputeCascadeBands(defaults.cascadeSizes, defaults.cascadeHandoverCycles);
 
 	CHECK(bands[0].low == 0.0f);
 	for (uint32 i = 1; i < OceanCascadeCount; ++i)
@@ -80,6 +81,22 @@ TEST_CASE("Cascade bands tile the spectrum without overlap", "[ocean]")
 	{
 		CHECK(bands[i].low >= 2.0f * ocean_spectrum::Pi / defaults.cascadeSizes[i]);
 	}
+}
+
+TEST_CASE("Waves of lakes and rivers are short and do not repeat visibly", "[ocean]")
+{
+	const OceanSettings inland = MakeInlandWaveSettings();
+	const JonswapParameters jonswap = ComputeJonswap(inland.windSpeed, inland.fetch);
+	const float peakWaveLength = 2.0f * ocean_spectrum::Pi * Gravity / (jonswap.peakOmega * jonswap.peakOmega);
+	CHECK(peakWaveLength > 1.0f);
+	CHECK(peakWaveLength < 4.0f);
+
+	// The waves one sees lie in the large patch, which has to resolve all of its band. The small patch
+	// repeats often and only holds ripples, and the third cascade does not exist here.
+	const auto bands = ComputeCascadeBands(inland.cascadeSizes, inland.cascadeHandoverCycles);
+	CHECK(2.0f * ocean_spectrum::Pi / bands[0].high < peakWaveLength * 0.5f);
+	CHECK(bands[0].high < ocean_spectrum::Pi * static_cast<float>(OceanFftResolution) / inland.cascadeSizes[0]);
+	CHECK(bands[1].high > ocean_spectrum::Pi * static_cast<float>(OceanFftResolution) / inland.cascadeSizes[1]);
 }
 
 TEST_CASE("Ocean grid is one closed fan of near-square cells", "[ocean]")

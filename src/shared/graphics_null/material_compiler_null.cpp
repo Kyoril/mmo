@@ -172,6 +172,11 @@ namespace mmo
 		return IndexNone;
 	}
 
+	ExpressionIndex MaterialCompilerNull::AddWaterWaves(ExpressionIndex position)
+	{
+		return IndexNone;
+	}
+
 	ExpressionIndex MaterialCompilerNull::AddScreenSpaceReflection(ExpressionIndex worldNormal,
 		ExpressionIndex maxDistance, ExpressionIndex stepCount)
 	{

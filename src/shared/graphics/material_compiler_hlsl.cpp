@@ -13,6 +13,7 @@
 #include "graphics/global_shader_parameters.h"
 #include "graphics/shader_compiler.h"
 #include "log/default_log_levels.h"
+#include "water_waves.h"
 
 namespace mmo
 {
@@ -881,6 +882,29 @@ namespace mmo
 		return AddExpression(outputStream.str(), ExpressionType::Float_3);
 	}
 
+	ExpressionIndex MaterialCompilerHlsl::AddWaterWaves(const ExpressionIndex position)
+	{
+		if (position == IndexNone)
+		{
+			WLOG("Missing position expression for water waves");
+			return IndexNone;
+		}
+
+		if (GetExpressionType(position) != ExpressionType::Float_2)
+		{
+			WLOG("Water waves need a float2 position (x, z)");
+			return IndexNone;
+		}
+
+		m_needsWaterWaves = true;
+
+		std::ostringstream outputStream;
+		outputStream << "SampleWaterWaves(expr_" << position << ")";
+		outputStream.flush();
+
+		return AddExpression(outputStream.str(), ExpressionType::Float_4);
+	}
+
 	ExpressionIndex MaterialCompilerHlsl::AddSceneColorLinear(const ExpressionIndex screenOffset)
 	{
 		m_needsSceneColor = true;
@@ -1282,6 +1306,21 @@ namespace mmo
 			m_pixelShaderStream
 				<< "// Scene depth texture (G-buffer normal alpha)\n"
 				<< "Texture2D sceneDepthTex : register(t" << kSceneDepthTextureSlot << ");\n\n";
+		}
+
+		if (m_needsWaterWaves)
+		{
+			// The texture holds dh/dx and dh/dz; a surface normal leans the other way.
+			m_pixelShaderStream
+				<< "// Slopes of the simulated waves on lakes and rivers\n"
+				<< "Texture2DArray<float4> " << kWaterWavesTextureName << " : register(t" << kWaterWavesTextureSlot << ");\n"
+				<< "SamplerState waterWavesSampler : register(s" << kWaterWavesSamplerSlot << ");\n\n"
+				<< "float4 SampleWaterWaves(float2 xz)\n"
+				<< "{\n"
+				<< "\tfloat2 waves = " << kWaterWavesTextureName << ".Sample(waterWavesSampler, float3(xz / " << std::to_string(water_waves::PatchSizes[0]) << ", 0.0)).xy;\n"
+				<< "\tfloat2 ripples = " << kWaterWavesTextureName << ".Sample(waterWavesSampler, float3(xz / " << std::to_string(water_waves::PatchSizes[1]) << ", 1.0)).xy;\n"
+				<< "\treturn -float4(waves + ripples, waves);\n"
+				<< "}\n\n";
 		}
 
 		if (m_needsSceneColor)

@@ -212,3 +212,19 @@ Measured with `graphics_test --fog-repro --nofog --step=0.004` (sub-centimetre c
 - Debug views are composited before bloom and tone mapping, so they appear tone-mapped.
 - Debug view 3 (density) reads black at quality 0: there is no grid volume to sample, so `DensityVolume` is never bound.
 - Debug view 4 (lights per fog block) shows only the analytic fog at quality 0: there is no froxel volume to cull lights into.
+
+## Waves on lakes and rivers
+
+Lakes and rivers take their waves from the same kind of simulation as the ocean. `WaveSimulation` (split out
+of `OceanPass`) runs a second time in the `DeferredRenderer`, with the light wind and short stretch of water
+from `inland_waves.h` and two cascades instead of three. It only runs while such water is drawn and costs
+about 0.1 ms on an RTX 2080 Ti (`GPU: Inland waves`).
+
+The material node **Water Waves** reads the slopes (`Slope` for all waves, `Broad Slope` without the fine
+ripples, used for the sun's glint). `Water_River.hmat` and `Fountain_Water.hmat` have two parameters for it:
+
+- `WaveSize` makes the waves longer (2 = twice as long).
+- `WaveStrength` makes them steeper. 0 gives flat water, as in fountains, wells and troughs.
+
+The waves only change how the light falls on the surface; the surface itself stays flat. In material previews
+the simulation is missing and the water has no waves.

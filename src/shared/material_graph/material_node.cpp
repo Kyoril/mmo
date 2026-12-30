@@ -2437,6 +2437,44 @@ namespace mmo
 		return m_colorExpression;
 	}
 
+	const uint32 WaterWavesNode::Color = PackNodeColor(0.0f, 0.55f, 0.88f, 0.25f);
+
+	ExpressionIndex WaterWavesNode::Compile(MaterialCompiler& compiler, const Pin* outputPin)
+	{
+		if (m_compiledExpressionId == IndexNone)
+		{
+			ExpressionIndex positionExpression = IndexNone;
+			if (m_position.IsLinked())
+			{
+				positionExpression = m_position.GetLink()->GetNode()->Compile(compiler, m_position.GetLink());
+			}
+
+			m_compiledExpressionId = compiler.AddWaterWaves(positionExpression);
+		}
+
+		if (m_compiledExpressionId == IndexNone)
+		{
+			return IndexNone;
+		}
+
+		if (outputPin == &m_broadSlope)
+		{
+			if (m_broadSlopeExpression == IndexNone)
+			{
+				m_broadSlopeExpression = compiler.AddMask(m_compiledExpressionId, false, false, true, true);
+			}
+
+			return m_broadSlopeExpression;
+		}
+
+		if (m_slopeExpression == IndexNone)
+		{
+			m_slopeExpression = compiler.AddMask(m_compiledExpressionId, true, true, false, false);
+		}
+
+		return m_slopeExpression;
+	}
+
 	ExpressionIndex SceneColorNode::Compile(MaterialCompiler& compiler, const Pin* outputPin)
 	{
 		if (m_compiledExpressionId == IndexNone)
