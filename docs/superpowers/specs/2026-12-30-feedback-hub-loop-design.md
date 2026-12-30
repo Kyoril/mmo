@@ -138,6 +138,8 @@ reason, and the maintainer can still write the text by hand. If Claude is unavai
   decision. The history keeps only its first 1800, which would silently cut a proposal when a refix runs on another
   machine or a request is replayed. The loop's recovery reads this field first and the history only for older reports.
 
+## Loop
+
 - **Bugs first.** An `implement` decision stays pending while a fix is queued or an emergency is due. Ship, refix
   and discard are unchanged. The pending list is read with limit 100 instead of 20, so waiting builds cannot hide a ship.
 - A build that fails, or that a crash or restart interrupts, goes back to `design_request`; the stored proposal makes it
