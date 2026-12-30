@@ -75,6 +75,9 @@ namespace mmo
 
 	typedef inventory_type::Type InventoryType;
 
+	/// Id of the item class of quest items (item_classes in the game data).
+	inline constexpr uint32 QuestItemClass = 9;
+
 
 	namespace inventory_change_failure
 	{
@@ -159,7 +162,12 @@ namespace mmo
 			TooMuchGold = 77,
 			NotDuringArenaMatch = 78,
 			CannotTradeThat = 79,
-			PersonalArenaRatingTooLow = 80
+			PersonalArenaRatingTooLow = 80,
+			/// Realm bags are shared by all characters of an account, so nothing bound goes in.
+			BoundItemInRealmBag = 81,
+			QuestItemInRealmBag = 82,
+
+			Count_
 		};
 	}
 

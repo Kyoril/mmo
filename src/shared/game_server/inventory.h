@@ -157,12 +157,27 @@ namespace mmo
 		/// @returns game::inventory_change_failure::Okay if succeeded.
 		InventoryChangeFailure RemoveItemByGUID(uint64 guid, uint16 stacks = 0);
 
+		/// Gives back an item that was removed but could not be handed over, for example by a mail that was refused.
+		/// It returns to the slot it came from. This matters for an item out of a realm bag, because the character's
+		/// own bags may be full. If the slot can no longer take it, it is stored like any new item.
+		/// @param entry The item entry.
+		/// @param amount The stack count, at most one full stack.
+		/// @param absoluteSlot The slot the item was removed from.
+		/// @returns game::inventory_change_failure::Okay if succeeded.
+		InventoryChangeFailure RestoreItem(const proto::ItemEntry &entry, uint16 amount, uint16 absoluteSlot);
+
 		/// Determines whether a slot is valid for the given item entry and this character.
 		/// This also validates equipment slots and bags.
 		/// @param slot The absolute slot index to check.
 		/// @param entry The item prototype to check.
 		/// @return game::inventory_change_failure::Okay if the slot is valid.
-		InventoryChangeFailure IsValidSlot(uint16 slot, const proto::ItemEntry &entry) const;
+		InventoryChangeFailure IsValidSlot(uint16 slot, const proto::ItemEntry &entry) const override;
+
+		/// Checks what only the item itself can tell: realm bags take no bound items and no quest items.
+		/// @param slot The absolute slot index the item would enter.
+		/// @param item The item to check.
+		/// @return game::inventory_change_failure::Okay if the item may enter the slot.
+		InventoryChangeFailure CanItemEnterSlot(uint16 slot, const GameItemS &item) const override;
 
 		/// Determines whether the specified items can be stored.
 		InventoryChangeFailure CanStoreItems(const proto::ItemEntry &entry, uint16 amount = 1) const;
@@ -207,7 +222,10 @@ namespace mmo
 	std::optional<InventorySlot> FindFreeBagPackSlot() const;
 
 	/// Gets the amount of free slots in the backpack and the equipped bags. The bank and the realm bags do not count.
-	uint16 GetFreeSlotCount() const;
+	uint16 GetFreeSlotCount() const override;
+
+	/// Finds the first free slot in the backpack and the equipped bags, 0 if there is none.
+	uint16 FindEmptySlot() const override;
 
 	/// Returns an item at a specified absolute slot.
 	std::shared_ptr<GameItemS> GetItemAtSlot(uint16 absoluteSlot) const noexcept override;		/// Returns a bag at a specified absolute slot.
@@ -434,9 +452,6 @@ namespace mmo
 		/// Helper method to handle item set effects
 		void HandleItemSetEffects(std::shared_ptr<GameItemS> item, bool equipped);
 
-		/// Helper method to find an empty slot
-		uint16 FindEmptySlot() const;
-
 		/// Helper method to cleanup equipment when removing an item
 		void CleanupRemovedEquipment(std::shared_ptr<GameItemS> item, uint16 absoluteSlot);
 
@@ -444,7 +459,7 @@ namespace mmo
 		uint16 FindOrCreateBuybackSlot();
 
 		/// Lists every slot RemoveItems may take items of an entry from: first what is carried, then the
-		/// bank, then what is worn. Buyback slots and bags that still hold something are left out.
+		/// realm bags, then the bank, then what is worn and the bags in use. Buyback slots and bags that still hold something are left out.
 		/// @param itemId The item entry to look for.
 		/// @returns The absolute slots in the order in which items are taken.
 		[[nodiscard]] std::vector<uint16> GetRemovableSlots(uint32 itemId) const;

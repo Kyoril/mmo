@@ -1482,6 +1482,9 @@ namespace mmo
 			bool active = false;
 			uint32 escrowedMoney = 0;
 			std::vector<MailAttachment> attachments;
+
+			/// The slots the attachments were taken from, in the same order.
+			std::vector<uint16> itemSlots;
 		};
 		PendingMail m_pendingMail;
 

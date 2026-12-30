@@ -26,4 +26,24 @@ namespace mmo
 
 		return subslot >= player_inventory_slots::Start && subslot < player_inventory_slots::End;
 	}
+
+	/// Checks whether an item may be shared by the characters of an account. This is the one rule for everything
+	/// that enters a realm bag slot, or a bag in one.
+	/// @param itemFlags The flags of the item instance (see item_flags).
+	/// @param itemClass The class of the item entry.
+	/// @returns Okay, or the reason why the item has to stay with its character.
+	constexpr InventoryChangeFailure CanItemEnterRealmBag(const uint32 itemFlags, const uint32 itemClass)
+	{
+		if ((itemFlags & item_flags::Bound) != 0)
+		{
+			return inventory_change_failure::BoundItemInRealmBag;
+		}
+
+		if (itemClass == QuestItemClass)
+		{
+			return inventory_change_failure::QuestItemInRealmBag;
+		}
+
+		return inventory_change_failure::Okay;
+	}
 }

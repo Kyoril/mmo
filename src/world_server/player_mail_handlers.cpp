@@ -145,9 +145,9 @@ namespace mmo
 				return;
 			}
 
-			// Only carried items: equipment, the bag bar, the bank and buyback are out.
+			// Only items in the character's bags and in realm bags: equipment, the bag slots, the bank and buyback are out.
 			const InventorySlot inventorySlot = InventorySlot::FromAbsolute(slot);
-			if (!inventorySlot.IsInventory() && !inventorySlot.IsBag())
+			if (!inventorySlot.IsCarried() && !inventorySlot.IsRealmBagContent())
 			{
 				SendMailSendResult(mail_result::InternalError);
 				return;
@@ -209,7 +209,7 @@ namespace mmo
 				{
 					if (const auto* entry = m_project.items.getById(draft.attachments[j].entry))
 					{
-						inventory.CreateItems(*entry, draft.attachments[j].stackCount);
+						inventory.RestoreItem(*entry, draft.attachments[j].stackCount, itemSlots[j]);
 					}
 				}
 
@@ -223,6 +223,7 @@ namespace mmo
 		m_pendingMail.active = true;
 		m_pendingMail.escrowedMoney = totalCost;
 		m_pendingMail.attachments = draft.attachments;
+		m_pendingMail.itemSlots = itemSlots;
 
 		// The realm commits the mail as soon as it arrives, so the sender's side of the escrow must
 		// be in the database first. Otherwise the inventory and money only reached it with the next
@@ -253,11 +254,12 @@ namespace mmo
 			m_character->AddMoney(m_pendingMail.escrowedMoney);
 
 			// Refund the escrowed items
-			for (const auto& attachment : m_pendingMail.attachments)
+			for (size_t i = 0; i < m_pendingMail.attachments.size(); ++i)
 			{
+				const MailAttachment& attachment = m_pendingMail.attachments[i];
 				if (const auto* entry = m_project.items.getById(attachment.entry))
 				{
-					m_character->GetInventory().CreateItems(*entry, attachment.stackCount);
+					m_character->GetInventory().RestoreItem(*entry, attachment.stackCount, m_pendingMail.itemSlots[i]);
 				}
 			}
 

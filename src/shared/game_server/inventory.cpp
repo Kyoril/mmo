@@ -322,7 +322,8 @@ namespace mmo
 			return true;
 		});
 
-		// Then the bank, and what is worn last. All of these are part of GetItemCount.
+		// Then the realm bags, then the bank, and what is worn last. All of these are part of GetItemCount.
+		std::vector<uint16> bankSlots;
 		std::vector<uint16> wornSlots;
 		for (const auto& [absoluteSlot, item] : m_itemsBySlot)
 		{
@@ -338,16 +339,21 @@ namespace mmo
 				continue;
 			}
 
-			if (slot.IsEquipment() || slot.IsBagPack())
+			if (slot.IsRealmBagContent())
+			{
+				slots.push_back(absoluteSlot);
+			}
+			else if (slot.IsEquipment() || slot.IsBagPack() || slot.IsRealmBag())
 			{
 				wornSlots.push_back(absoluteSlot);
 			}
 			else
 			{
-				slots.push_back(absoluteSlot);
+				bankSlots.push_back(absoluteSlot);
 			}
 		}
 
+		slots.insert(slots.end(), bankSlots.begin(), bankSlots.end());
 		slots.insert(slots.end(), wornSlots.begin(), wornSlots.end());
 		return slots;
 	}
@@ -621,6 +627,28 @@ namespace mmo
 		return RemoveItem(slot, stacks);
 	}
 
+	InventoryChangeFailure Inventory::RestoreItem(const proto::ItemEntry &entry, const uint16 amount, const uint16 absoluteSlot)
+	{
+		ASSERT(amount >= 1 && amount <= entry.maxstack());
+
+		const InventorySlot slot = InventorySlot::FromAbsolute(absoluteSlot);
+		if (slot.IsStorage() && !GetItemAtSlot(absoluteSlot) && IsValidSlot(absoluteSlot, entry) == inventory_change_failure::Okay)
+		{
+			const auto item = m_itemFactory->CreateItem(entry, slot, amount);
+			if (CanItemEnterSlot(absoluteSlot, *item) == inventory_change_failure::Okay)
+			{
+				m_itemCounter[entry.id()] += amount;
+				AddItemToSlot(item, absoluteSlot);
+
+				// Quest check
+				m_owner.OnQuestItemAddedCredit(entry, amount);
+				return inventory_change_failure::Okay;
+			}
+		}
+
+		return CreateItems(entry, amount);
+	}
+
 InventoryChangeFailure Inventory::IsValidSlot(uint16 slot, const proto::ItemEntry &entry) const
 {
 	const InventorySlot invSlot = InventorySlot::FromAbsolute(slot);
@@ -749,22 +777,24 @@ InventoryChangeFailure Inventory::IsValidSlot(uint16 slot, const proto::ItemEntr
 
 	if (invSlot.IsRealmBag())
 	{
-		// Quivers belong to one character
-		if (entry.inventorytype() != inventory_type::Bag)
-		{
-			return inventory_change_failure::NotABag;
-		}
-
-		if (!IsBagSlotUnlocked(invSlot.GetSlot(), m_owner.GetExtraBagSlotCount(), m_owner.GetRealmBagSlotCount()))
-		{
-			return inventory_change_failure::MustPurchaseThatBagSlot;
-		}
-
-		return inventory_change_failure::Okay;
+		return m_validator->ValidateSlotPlacement(invSlot, entry).GetError();
 	}
 
 	return inventory_change_failure::InternalBagError;
-}	InventoryChangeFailure Inventory::CanStoreItems(const proto::ItemEntry &entry, uint16 amount) const
+}
+
+	InventoryChangeFailure Inventory::CanItemEnterSlot(const uint16 slot, const GameItemS &item) const
+	{
+		const InventorySlot invSlot = InventorySlot::FromAbsolute(slot);
+		if (!invSlot.IsRealmBag() && !invSlot.IsRealmBagContent())
+		{
+			return inventory_change_failure::Okay;
+		}
+
+		return CanItemEnterRealmBag(item.Get<uint32>(object_fields::ItemFlags), item.GetEntry().itemclass());
+	}
+
+	InventoryChangeFailure Inventory::CanStoreItems(const proto::ItemEntry &entry, uint16 amount) const
 	{
 		// Same checks CreateItems performs, so that a successful answer here means CreateItems cannot fail
 		// for lack of space (stackable items may already fill every stack and slot).
@@ -1650,13 +1680,16 @@ InventoryChangeFailure Inventory::IsValidSlot(uint16 slot, const proto::ItemEntr
 				itemInstanceUpdated(srcItem, slotB);
 			}
 		}
-		else if (invSlotB.IsBagPack())
+
+		// Handle binding for bag pack slots. The bag that comes back in a swap is put on as well.
+		if (invSlotB.IsBagPack() && srcItem->GetEntry().bonding() == item_binding::BindWhenEquipped)
 		{
-			// Handle binding for bag pack slots
-			if (srcItem->GetEntry().bonding() == item_binding::BindWhenEquipped)
-			{
-				srcItem->AddFlag<uint32>(object_fields::ItemFlags, item_flags::Bound);
-			}
+			srcItem->AddFlag<uint32>(object_fields::ItemFlags, item_flags::Bound);
+		}
+
+		if (invSlotA.IsBagPack() && dstItem && dstItem->GetEntry().bonding() == item_binding::BindWhenEquipped)
+		{
+			dstItem->AddFlag<uint32>(object_fields::ItemFlags, item_flags::Bound);
 		}
 	}
 

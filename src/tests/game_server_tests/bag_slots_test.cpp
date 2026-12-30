@@ -1,7 +1,7 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 //
 // The additional bag slots of the character (87 to 90) and the realm bag slots (91 to 94): what they
-// take, what is stored there by itself, and that their content survives a reload.
+// take, what is stored there by itself, what may go into realm bags, and that their content survives a reload.
 
 #include "catch.hpp"
 
@@ -13,6 +13,10 @@ using namespace mmo::bag_tests;
 namespace
 {
 	constexpr uint32 BindingBagId = 910;
+	constexpr uint32 BindingSwordId = 911;
+	constexpr uint32 BindingTwoHanderId = 912;
+	constexpr uint32 ShieldId = 913;
+	constexpr uint32 QuestItemId = 914;
 
 	constexpr uint8 ExtraBag = player_extra_bag_slots::Start;
 	constexpr uint8 RealmBag = player_realm_bag_slots::Start;
@@ -25,6 +29,11 @@ namespace
 			bindingBag->set_containerslots(6);
 			bindingBag->set_bonding(item_binding::BindWhenEquipped);
 			bindingBag->set_armor(50);
+
+			AddItem(BindingSwordId, 1, inventory_type::MainHandWeapon, 2)->set_bonding(item_binding::BindWhenEquipped);
+			AddItem(BindingTwoHanderId, 1, inventory_type::TwoHandedWeapon, 2)->set_bonding(item_binding::BindWhenEquipped);
+			AddItem(ShieldId, 1, inventory_type::Shield, 4);
+			AddItem(QuestItemId, 20, inventory_type::NonEquip, QuestItemClass);
 		}
 
 		void Unlock(const uint32 extraSlots, const uint32 realmSlots) const
@@ -50,6 +59,26 @@ namespace
 			data.slot = slot.GetAbsolute();
 			data.stackCount = count;
 			inventory->AddRealmData(data);
+		}
+
+		void Bind(const InventorySlot slot) const
+		{
+			REQUIRE(At(slot));
+			At(slot)->AddFlag<uint32>(object_fields::ItemFlags, item_flags::Bound);
+		}
+
+		/// Creates items in the backpack and moves them to a slot.
+		void GiveAt(const uint32 id, const uint16 count, const InventorySlot slot)
+		{
+			REQUIRE_FALSE(At(Slot(Main, Pack)));
+			Give(id, count);
+			REQUIRE(Swap(Slot(Main, Pack), slot).IsSuccess());
+		}
+
+		bool Holds(const InventorySlot slot, const uint32 id) const
+		{
+			const auto item = At(slot);
+			return item && item->GetEntry().id() == id;
 		}
 
 		bool IsBound(const InventorySlot slot) const
@@ -274,4 +303,251 @@ TEST_CASE("Repairing everything reaches the additional bags", "[bag_slots]")
 	f.inventory->RepairAllItems();
 
 	CHECK(f.At(Slot(ExtraBag, 0))->Get<uint32>(object_fields::Durability) == 40);
+}
+
+TEST_CASE("A bound item cannot enter a realm bag", "[bag_slots]")
+{
+	BagSlotFixture f;
+	f.PlaceBags();
+	const InventorySlot own = Slot(Main, Pack);
+	const InventorySlot realm = Slot(RealmBag, 0);
+
+	SECTION("When it is moved there")
+	{
+		f.Give(SwordId, 1);
+		f.Bind(own);
+		CHECK(f.Swap(own, realm).GetError() == inventory_change_failure::BoundItemInRealmBag);
+		CHECK(f.Holds(own, SwordId));
+		CHECK_FALSE(f.At(realm));
+	}
+
+	SECTION("When it trades places with an item from there")
+	{
+		f.GiveAt(SwordId, 1, realm);
+		f.Give(ShieldId, 1);
+		f.Bind(own);
+		CHECK(f.Swap(realm, own).GetError() == inventory_change_failure::BoundItemInRealmBag);
+		CHECK(f.Swap(own, realm).GetError() == inventory_change_failure::BoundItemInRealmBag);
+		CHECK(f.Holds(own, ShieldId));
+		CHECK(f.Holds(realm, SwordId));
+	}
+
+	SECTION("When a stack is split")
+	{
+		f.Give(ClothId, 10);
+		f.Bind(own);
+		CHECK(f.Split(own, realm, 4).GetError() == inventory_change_failure::BoundItemInRealmBag);
+		CHECK(f.At(own)->GetStackCount() == 10);
+		CHECK_FALSE(f.At(realm));
+	}
+
+	SECTION("When stacks are merged")
+	{
+		f.GiveAt(ClothId, 5, realm);
+		f.Give(ClothId, 10);
+		f.Bind(own);
+		CHECK(f.Swap(own, realm).GetError() == inventory_change_failure::BoundItemInRealmBag);
+		CHECK(f.At(own)->GetStackCount() == 10);
+		CHECK(f.At(realm)->GetStackCount() == 5);
+		CHECK_FALSE(f.IsBound(realm));
+
+		// The other way round nothing enters the realm bag
+		CHECK(f.Swap(realm, own).IsSuccess());
+		CHECK(f.At(own)->GetStackCount() == 15);
+		CHECK(f.IsBound(own));
+		CHECK_FALSE(f.At(realm));
+	}
+
+	SECTION("When it was worn")
+	{
+		f.GiveAt(BindingSwordId, 1, Slot(Main, player_equipment_slots::Mainhand));
+		CHECK(f.Swap(Slot(Main, player_equipment_slots::Mainhand), realm).GetError() == inventory_change_failure::BoundItemInRealmBag);
+		CHECK(f.Holds(Slot(Main, player_equipment_slots::Mainhand), BindingSwordId));
+	}
+
+	f.CountAndVerify();
+}
+
+TEST_CASE("Quest items, quivers and bound bags stay out", "[bag_slots]")
+{
+	BagSlotFixture f;
+	f.PlaceBags();
+	f.Unlock(1, 2);
+	const InventorySlot own = Slot(Main, Pack);
+	const InventorySlot realm = Slot(RealmBag, 0);
+	const InventorySlot freeRealmBagSlot = Slot(Main, RealmBag + 1);
+
+	SECTION("Quest item")
+	{
+		f.Give(QuestItemId, 2);
+		CHECK(f.Swap(own, realm).GetError() == inventory_change_failure::QuestItemInRealmBag);
+		CHECK(f.Split(own, realm, 1).GetError() == inventory_change_failure::QuestItemInRealmBag);
+		CHECK(f.At(own)->GetStackCount() == 2);
+		CHECK_FALSE(f.At(realm));
+	}
+
+	SECTION("Quiver")
+	{
+		f.Give(QuiverId, 1);
+		CHECK(f.Swap(own, freeRealmBagSlot).GetError() == inventory_change_failure::NotABag);
+		CHECK(f.Holds(own, QuiverId));
+	}
+
+	SECTION("Bound bag")
+	{
+		f.Give(BagId, 1);
+		f.Bind(own);
+		CHECK(f.Swap(own, freeRealmBagSlot).GetError() == inventory_change_failure::BoundItemInRealmBag);
+		CHECK(f.Swap(own, Slot(Main, RealmBag)).GetError() == inventory_change_failure::BoundItemInRealmBag);
+		CHECK(f.Swap(own, realm).GetError() == inventory_change_failure::BoundItemInRealmBag);
+		CHECK(f.Holds(own, BagId));
+		CHECK_FALSE(f.IsBound(Slot(Main, RealmBag)));
+	}
+
+	f.CountAndVerify();
+}
+
+TEST_CASE("A bag that trades places with a worn bag is bound", "[bag_slots]")
+{
+	BagSlotFixture f;
+	f.PlaceBags();
+	const InventorySlot worn = Slot(Main, ExtraBag);
+	const InventorySlot own = Slot(Main, Pack);
+
+	SECTION("With a realm bag")
+	{
+		const InventorySlot realm = Slot(Main, RealmBag);
+		f.Give(BindingBagId, 1);
+		REQUIRE(f.Swap(own, realm).IsSuccess());
+		REQUIRE(f.Holds(own, BagId));
+		REQUIRE_FALSE(f.IsBound(realm));
+
+		// The worn bag is dragged, so the binding one lands in the source slot
+		REQUIRE(f.Swap(worn, realm).IsSuccess());
+		CHECK(f.Holds(worn, BindingBagId));
+		CHECK(f.IsBound(worn));
+		CHECK(f.Holds(realm, BagId));
+		CHECK_FALSE(f.IsBound(realm));
+
+		// Worn once, it is never shared again
+		CHECK(f.Swap(worn, realm).GetError() == inventory_change_failure::BoundItemInRealmBag);
+		CHECK(f.Swap(realm, worn).GetError() == inventory_change_failure::BoundItemInRealmBag);
+	}
+
+	SECTION("With a bag in the backpack")
+	{
+		f.Give(BindingBagId, 1);
+		REQUIRE(f.Swap(worn, own).IsSuccess());
+		CHECK(f.Holds(worn, BindingBagId));
+		CHECK(f.IsBound(worn));
+	}
+
+	f.CountAndVerify();
+}
+
+TEST_CASE("Equipping from a realm bag puts the worn item into the own bags", "[bag_slots]")
+{
+	BagSlotFixture f;
+	f.PlaceBags();
+	const InventorySlot mainHand = Slot(Main, player_equipment_slots::Mainhand);
+	const InventorySlot realm = Slot(RealmBag, 0);
+	f.GiveAt(BindingSwordId, 1, realm);
+	f.GiveAt(BindingSwordId, 1, mainHand);
+	REQUIRE(f.IsBound(mainHand));
+	REQUIRE_FALSE(f.IsBound(realm));
+	const auto worn = f.At(mainHand);
+	const auto stored = f.At(realm);
+
+	REQUIRE(f.Swap(realm, mainHand).IsSuccess());
+	CHECK(f.At(mainHand) == stored);
+	CHECK(f.IsBound(mainHand));
+	CHECK(f.At(Slot(Main, Pack)) == worn);
+	CHECK_FALSE(f.At(realm));
+	f.CountAndVerify();
+}
+
+TEST_CASE("Equipping from a realm bag needs room for everything that comes off", "[bag_slots]")
+{
+	BagSlotFixture f;
+	f.PlaceBags();
+	const InventorySlot mainHand = Slot(Main, player_equipment_slots::Mainhand);
+	const InventorySlot offHand = Slot(Main, player_equipment_slots::Offhand);
+	const InventorySlot realm = Slot(RealmBag, 0);
+	f.GiveAt(BindingTwoHanderId, 1, realm);
+	f.GiveAt(BindingSwordId, 1, mainHand);
+	f.GiveAt(ShieldId, 1, offHand);
+
+	// One slot is left
+	f.Give(SwordId, 21);
+	REQUIRE(f.inventory->GetFreeSlotCount() == 1);
+
+	CHECK(f.Swap(realm, mainHand).GetError() == inventory_change_failure::InventoryFull);
+	CHECK(f.Holds(realm, BindingTwoHanderId));
+	CHECK_FALSE(f.IsBound(realm));
+	CHECK(f.Holds(mainHand, BindingSwordId));
+	CHECK(f.Holds(offHand, ShieldId));
+	CHECK(f.inventory->GetFreeSlotCount() == 1);
+
+	REQUIRE(f.inventory->RemoveItem(Slot(Main, Pack).GetAbsolute()) == inventory_change_failure::Okay);
+	REQUIRE(f.Swap(realm, mainHand).IsSuccess());
+	CHECK(f.Holds(mainHand, BindingTwoHanderId));
+	CHECK_FALSE(f.At(offHand));
+	CHECK_FALSE(f.At(realm));
+	CHECK(f.inventory->GetFreeSlotCount() == 0);
+	CHECK(f.inventory->GetItemCount(BindingSwordId) == 1);
+	CHECK(f.inventory->GetItemCount(ShieldId) == 1);
+	f.CountAndVerify();
+}
+
+TEST_CASE("Items are taken from own bags, then realm bags, then the bank", "[bag_slots]")
+{
+	BagSlotFixture f;
+	f.PlaceBags();
+	const InventorySlot own = Slot(ExtraBag, 0);
+	const InventorySlot realm = Slot(RealmBag, 0);
+
+	// The content of a bank bag has lower slot numbers than that of a realm bag, so the order is not that of the numbers
+	f.player->Set<uint32>(object_fields::BankBagSlotCount, 1);
+	f.GiveAt(BagId, 1, Slot(Main, player_bank_bag_slots::Start));
+	const InventorySlot bank = Slot(player_bank_bag_slots::Start, 0);
+	f.GiveAt(ClothId, 5, bank);
+	f.GiveAt(ClothId, 5, realm);
+	f.GiveAt(ClothId, 5, own);
+
+	REQUIRE(f.inventory->RemoveItems(*f.project.items.getById(ClothId), 7) == inventory_change_failure::Okay);
+	CHECK_FALSE(f.At(own));
+	REQUIRE(f.At(realm));
+	CHECK(f.At(realm)->GetStackCount() == 3);
+	REQUIRE(f.At(bank));
+	CHECK(f.At(bank)->GetStackCount() == 5);
+	f.CountAndVerify();
+}
+
+TEST_CASE("An item that comes back from a refused mail returns to its realm bag", "[bag_slots]")
+{
+	BagSlotFixture f;
+	f.PlaceBags();
+	const InventorySlot realm = Slot(RealmBag, 2);
+	const auto& cloth = *f.project.items.getById(ClothId);
+	f.GiveAt(ClothId, 5, realm);
+	f.Give(SwordId, 22);
+	REQUIRE(f.inventory->GetFreeSlotCount() == 0);
+	REQUIRE(f.inventory->RemoveItem(realm.GetAbsolute()) == inventory_change_failure::Okay);
+
+	SECTION("Even if the own bags are full")
+	{
+		CHECK(f.inventory->RestoreItem(cloth, 5, realm.GetAbsolute()) == inventory_change_failure::Okay);
+		REQUIRE(f.At(realm));
+		CHECK(f.At(realm)->GetStackCount() == 5);
+	}
+
+	SECTION("Or goes to the own bags if the slot is taken")
+	{
+		REQUIRE(f.Swap(Slot(Main, Pack), realm).IsSuccess());
+		CHECK(f.inventory->RestoreItem(cloth, 5, realm.GetAbsolute()) == inventory_change_failure::Okay);
+		CHECK(f.Holds(realm, SwordId));
+		CHECK(f.Holds(Slot(Main, Pack), ClothId));
+	}
+
+	CHECK(f.CountAndVerify()[ClothId] == 5);
 }
