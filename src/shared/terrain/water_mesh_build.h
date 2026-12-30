@@ -7,6 +7,7 @@
 #include "terrain/water_lookup.h"
 
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 namespace mmo
@@ -77,6 +78,32 @@ namespace mmo
 			[[nodiscard]] inline uint32 MakeWaterVertexColor(const uint32 faceAlpha, const float waterHeight, const float terrainHeight)
 			{
 				return (faceAlpha << 24) | 0x00FFFF00u | EncodeShoreDepth(waterHeight, terrainHeight);
+			}
+
+			/// @brief How far the flow coordinates around a vertex can carry a texture.
+			/// @param uPerX Change of the downstream coordinate per world unit along X, relative to the world mapping.
+			/// @param uPerZ The same along Z.
+			/// @param vPerX Change of the coordinate across the flow per world unit along X, relative to the world mapping.
+			/// @param vPerZ The same along Z.
+			/// @return 1 where the mapping is close to a rotation, 0 where it is useless, a ramp between.
+			/// @remark A vertex takes its coordinates from the nearest point of the river's line. Outside of a bend and
+			///			beyond a river's end that is the same point for a whole area: the downstream coordinate stands
+			///			still, and every texture becomes endless straight lines. Between two arms it jumps, which
+			///			squeezes the texture. The flow has to fade out at such places.
+			[[nodiscard]] inline float GetFlowUsability(const float uPerX, const float uPerZ, const float vPerX, const float vPerZ)
+			{
+				// The strongest and the weakest scale of the mapping (its singular values). Arms between two rivers are
+				// stretched or squeezed by up to 2 on purpose.
+				const float u = uPerX * uPerX + uPerZ * uPerZ;
+				const float v = vPerX * vPerX + vPerZ * vPerZ;
+				const float mixed = uPerX * vPerX + uPerZ * vPerZ;
+				const float root = std::sqrt((u - v) * (u - v) + 4.0f * mixed * mixed);
+				const float weakest = std::sqrt(std::max(0.0f, (u + v - root) * 0.5f));
+				const float strongest = std::sqrt((u + v + root) * 0.5f);
+
+				const float stretched = std::clamp((weakest - 0.2f) / 0.25f, 0.0f, 1.0f);
+				const float squeezed = std::clamp((3.2f - strongest) / 1.1f, 0.0f, 1.0f);
+				return stretched * squeezed;
 			}
 
 			/// @brief Decides whether explicit reversed-winding (underside) triangles are emitted.
