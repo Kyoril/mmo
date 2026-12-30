@@ -1,0 +1,16 @@
+{
+	"type": "object",
+	"properties": {
+		"title": {"type": "string"},
+		"description": {"type": "string"},
+		"size": {"type": "string", "enum": ["small", "medium", "large"]},
+		"newArt": {"type": "array", "items": {"type": "string"}},
+		"newDataFields": {"type": "boolean"},
+		"blockedBy": {"type": "array", "items": {"type": "string", "enum": ["database", "network", "login", "other"]}},
+		"existing": {"type": "string"},
+		"concerns": {"type": "string"},
+		"sameAs": {"type": ["string", "null"]}
+	},
+	"required": ["title", "description", "size", "newArt", "newDataFields", "blockedBy", "existing", "concerns", "sameAs"],
+	"additionalProperties": false
+}

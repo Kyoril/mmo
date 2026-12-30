@@ -1,4 +1,4 @@
-# Fix review (bug loop, stage 3)
+# Fix review (feedback loop, stage 3)
 
 You review a candidate fix that an unattended agent produced for a player bug report. You have
 read-only tools (Read, Grep, Glob) on the repository at the fix branch. You do not see the
@@ -41,6 +41,9 @@ Decide:
    `fixes_symptom` and `expected_source_supported` against that block (it is the expected
    behaviour), and leave `design_question` empty unless the diff goes beyond the block. Set
    `guidance_followed` to false if the diff does not implement what the block describes or goes
-   beyond it without a MAINTAINER GUIDANCE block justifying the extra changes.
+   beyond it without a MAINTAINER GUIDANCE block justifying the extra changes. Such a feature may add
+   fields to the game data schema (`src/shared/proto_data/*.proto`). It is blocking when an added field
+   is not used by the diff, when an entry without the field would behave differently from today, or when
+   code that loads, saves, edits or exports this data drops the field.
 10. If a CI FAILURE block is present, the change must fix the named failure at its root: a change
    that weakens, skips or deletes a test, or edits CI configuration, sets `fixes_symptom` to false.

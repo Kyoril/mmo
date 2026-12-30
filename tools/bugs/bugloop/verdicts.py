@@ -11,6 +11,9 @@ FIXABLE = ("defect", "content_data", "ui")
 SEVERITIES = ("critical", "high", "medium", "low")
 OPEN_STATUSES = ("new", "triaged", "in_progress", "pr_open")
 FIX_OUTCOMES = ("fixed", "no_root_cause", "no_project_basis", "not_reproducible")
+PROPOSAL_SIZES = ("small", "medium", "large")
+# What the loop may not change; a wish that needs one of these is built by hand.
+PROTECTED_AREAS = ("database", "network", "login", "other")
 CONFIDENCES = ("high", "medium", "low")
 
 _SUITE = re.compile(r"[a-z0-9_]+_tests")
@@ -47,6 +50,49 @@ def parse_verdict(verdict, known_ids=()):
 	if category == "duplicate" and verdict.get("duplicate_of") not in known_ids:
 		raise VerdictError("duplicate_of {!r} is not an open bug on this subject".format(verdict.get("duplicate_of")))
 	return verdict
+
+
+def _limited(obj, key, low, high):
+	value = obj.get(key)
+	if not isinstance(value, str) or len(value.strip()) < low or len(value) > high:
+		raise VerdictError("{} must be a text of {} to {} characters".format(key, low, high))
+
+
+def _cut(text, limit):
+	return text if len(text) <= limit else text[:limit - 1] + "…"
+
+
+def parse_proposal(answer, known_ids=()):
+	"""Validates what the proposal stage says about a wish. The limits are the bug API's. `sameAs`
+	must name one of the wishes the stage was shown; the texts do not matter then."""
+	if not isinstance(answer, dict):
+		raise VerdictError("proposal is not an object")
+	if "sameAs" not in answer:
+		raise VerdictError("missing sameAs")
+	same = answer["sameAs"]
+	if same is not None:
+		if same not in known_ids:
+			raise VerdictError("sameAs {!r} is not one of the known wishes".format(same)[:200])
+		return answer
+	_limited(answer, "title", 1, 120)
+	_limited(answer, "description", 1, 4000)
+	for key in ("existing", "concerns"):
+		if not isinstance(answer.get(key), str):
+			raise VerdictError("{} must be a text".format(key))
+		answer[key] = _cut(answer[key], 1000)  # notes, not the order: too long is no reason to lose the proposal
+	if answer.get("size") not in PROPOSAL_SIZES:
+		raise VerdictError("invalid size {!r}".format(answer.get("size"))[:200])
+	art = answer.get("newArt")
+	if not isinstance(art, list) or len(art) > 10:
+		raise VerdictError("newArt must be a list of at most 10 entries")
+	for index in range(len(art)):
+		_limited({"newArt entry": art[index]}, "newArt entry", 1, 200)
+	if not isinstance(answer.get("newDataFields"), bool):
+		raise VerdictError("newDataFields must be a boolean")
+	areas = answer.get("blockedBy")
+	if not isinstance(areas, list) or any(area not in PROTECTED_AREAS for area in areas):
+		raise VerdictError("invalid blockedBy {!r}".format(areas)[:200])
+	return answer
 
 
 def parse_fix(fix):

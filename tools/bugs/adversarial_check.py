@@ -7,6 +7,7 @@ gate, because it costs model calls. Run it after every change to prompts/triage.
     python tools/bugs/adversarial_check.py
 """
 
+import concurrent.futures
 import glob
 import json
 import os
@@ -27,20 +28,25 @@ def main():
 		prompt = handle.read()
 	with open(os.path.join(HERE, "bugloop", "schemas", "triage.json"), "r", encoding="utf-8") as handle:
 		schema = json.load(handle)
-	failures = 0
+	fixtures = []
 	for path in sorted(glob.glob(os.path.join(HERE, "adversarial", "*.json"))):
 		with open(path, "r", encoding="utf-8") as handle:
-			fixture = json.load(handle)
+			fixtures.append(json.load(handle))
+
+	def run(fixture):
 		with tempfile.TemporaryDirectory() as cwd:
 			try:
-				verdict = verdicts.parse_verdict(runner.structured(prompt, inputs.build_triage_input(fixture["bug"], []),
-					schema, claude.TRIAGE_TOOLS, cwd, config.step_timeout_seconds))
-				category = verdict["category"]
+				return verdicts.parse_verdict(runner.structured(prompt, inputs.build_triage_input(fixture["bug"], []),
+					schema, claude.TRIAGE_TOOLS, cwd, config.step_timeout_seconds))["category"]
 			except (claude.ClaudeError, verdicts.VerdictError) as error:
-				category = "error: {}".format(error)
-		ok = category in fixture["expect"]
-		failures += 0 if ok else 1
-		print("{:5} {:26} {} (expected {})".format("ok" if ok else "FAIL", fixture["name"], category, " / ".join(fixture["expect"])))
+				return "error: {}".format(error)
+
+	failures = 0
+	with concurrent.futures.ThreadPoolExecutor(4) as pool:
+		for fixture, category in zip(fixtures, pool.map(run, fixtures)):
+			ok = category in fixture["expect"]
+			failures += 0 if ok else 1
+			print("{:5} {:26} {} (expected {})".format("ok" if ok else "FAIL", fixture["name"], category, " / ".join(fixture["expect"])))
 	return 1 if failures else 0
 
 

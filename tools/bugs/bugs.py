@@ -90,7 +90,7 @@ class BugApi:
 			return json.loads(response.read().decode("utf-8"))
 
 	def list(self, status=None, subject=None, since=None, page=1, limit=20, decision_pending=False, awaiting_decision=False,
-			triage_category=None):
+			triage_category=None, proposal_missing=False):
 		query = []
 		if status:
 			query.append(("status", status))
@@ -107,6 +107,8 @@ class BugApi:
 			query.append(("awaitingDecision", "true"))
 		if triage_category:
 			query.append(("triageCategory", triage_category))
+		if proposal_missing:
+			query.append(("proposalMissing", "true"))
 		query.append(("page", str(page)))
 		query.append(("limit", str(limit)))
 		return self._call("GET", "/api/bugs", query=query)
@@ -126,6 +128,20 @@ class BugApi:
 
 	def put_review_diff(self, bug_id, diff, actor="unknown"):
 		return self._call("PUT", "/api/bugs/" + urllib.parse.quote(bug_id) + "/review-diff", body={"diff": diff, "actor": actor})
+
+	def put_proposal(self, bug_id, proposal, actor="unknown"):
+		return self._call("PUT", "/api/bugs/" + urllib.parse.quote(bug_id) + "/proposal", body={"proposal": proposal, "actor": actor})
+
+	def proposals_supported(self):
+		"""Whether this API stores proposals: an empty body to an id nobody has is refused as invalid
+		(400) by an API that knows the route and not found (404) by an older one. Anything else raises."""
+		try:
+			self._call("PUT", "/api/bugs/" + "0" * 24 + "/proposal", body={})
+		except urllib.error.HTTPError as error:
+			if error.code in (400, 404):
+				return error.code == 400
+			raise
+		return True
 
 	def create_system(self, summary, details, commit, run_url, actor="bug-loop"):
 		"""A ticket of the bug loop itself (a red CI run). Returns the open ticket's id when one exists."""

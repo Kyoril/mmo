@@ -1,4 +1,8 @@
-# Bug loop
+# Feedback loop
+
+What players send through the feedback window, wishes and problems alike, is worked by one program. Its
+files, its scheduled task ("MMO Bug Loop"), its worktrees and its branches keep the older name *bug
+loop*, so nothing on the loop machine has to move.
 
 `tools/bugs/bug_loop.py` works the central bug API (`/api/bugs`, fed by the in-game
 feedback window) like a backlog: it triages each new report, fixes real defects with a regression
@@ -7,7 +11,42 @@ test, and auto-ships low-risk fixes to `origin/develop`. Everything else is park
 
 Players choose between a wish and a problem when they send feedback. The report carries that as `kind`
 (`wish` or `problem`, missing means `problem`), and the triage takes it as a strong hint: a wish is
-normally parked as `design_request` for the maintainer, never closed only because nothing is broken.
+normally kept as `design_request`, never closed only because nothing is broken.
+
+## The path of a wish
+
+Design: `docs/superpowers/specs/2026-12-30-feedback-hub-loop-design.md`.
+
+1. **Triage** makes it `triaged`/`design_request`.
+2. **Proposal** (`prompts/proposal.md`): with no bug to fix, one wish per poll, the oldest first. A
+   read-only Claude call (`Read,Grep,Glob`) looks into a fresh develop and a readable copy of the game
+   data (`artifacts/bug-loop/_gamedata/`, one text file per data file, renewed when develop moves) and
+   says what would be built, how big it is, which artwork is missing, whether it needs new data fields
+   and which protected areas it cannot do without. The API keeps it as `proposal`; the reason for a
+   failed one (after two tries) is kept there as well. At most `proposal_cap_per_day` (50) a day.
+   The same wish as an open or declined one becomes a `duplicate` of it and raises its player count.
+   An API without proposals is detected at startup without a Claude call; restart the loop after
+   updating the API.
+3. **Answer** in the web UI: build it (the text, edited or not, is the order), or decline it, which closes
+   it as `wontfix`/`declined`.
+4. **Build**: waits until no bug is queued, one build per poll. A Claude outage or an unusable worktree
+   puts the approval back to pending. The result always parks: only a ship decision merges it.
+
+### New data fields
+
+An approved wish, and nothing else, may add to `src/shared/proto_data/*.proto`. What it changes in the
+client's `src/shared/client_data/*.proto` must be additions as well. `bugloop/proto_additions.py`
+compiles the schemas before and after (with `protoc` of the main checkout's build) and compares them:
+new `optional`/`repeated` fields, messages, enum values at the end and files pass and are named among
+the park reasons ("adds data fields: ..."). Everything else (removed, renamed, renumbered or retyped
+fields, changed defaults, `required`, reused reserved numbers, a schema that does not compile, no
+compiler) is a `schema: ` finding. The fixer gets the self-correction rounds to repair it; a build that
+still has one is not offered for shipping, the wish goes back to `design_request`.
+
+### Delivery order
+
+The bug API first, then the web UI, then develop (the loop takes its new code at its next restart, at the
+latest at the UTC day change). Each step works with the older version of the others.
 
 ## Stages
 
@@ -15,6 +54,7 @@ normally parked as `design_request` for the maintainer, never closed only becaus
 |---|---|---|
 | Triage | `claude -p --tools ""` | classify only; reads the raw report |
 | Fix | `claude -p` in the loop worktree | edit, build, run unit tests, commit on `bugfix/<id8>`; never push, never run E2E |
+| Proposal | `claude -p --tools Read,Grep,Glob` | read develop and the readable game data; sees the player's comment, writes nothing |
 | Review | `claude -p --tools Read,Grep,Glob` | read the branch; never sees the report |
 | Guard | `bugloop/guard.py` | protected paths, suspicious patterns, data field rules |
 | Proof | orchestrator | test fails on base, passes on the fix (E2E scenarios run here, under the gate lock) |
@@ -137,7 +177,7 @@ Prerequisites:
 
 - The standalone `claude` CLI must be logged in for the user account the scheduled task runs
   as: run `claude` once and `/login` (the desktop app's login does not cover it).
-- Run `tools/bugs/adversarial_check.py` once; it must print 8 `ok` lines. Do this before the
+- Run `tools/bugs/adversarial_check.py` once; it must print only `ok` lines. Do this before the
   shadow day.
 - `MMO_BUG_API_KEY` and `MMO_E2E_MYSQL_PASSWORD` as user environment variables, and
   `MMO_GATE_PYTHON` (the registration warns without it and falls back to `python` on PATH).
@@ -670,7 +710,8 @@ hold set on top of the loop's own trip also ends the exemption.
   `master` of its data submodules. Pull before pushing your own work (`git pull` then
   `git -C data/client pull` / `git -C data/editor pull`, or `git submodule update`). The loop
   never writes into the main checkout's submodules.
-- After changing `prompts/triage.md`, run `tools/bugs/adversarial_check.py` (real model calls).
+- After changing `prompts/triage.md`, run `tools/bugs/adversarial_check.py` (real model calls); after
+  changing `prompts/proposal.md`, run `tools/bugs/proposal_check.py`. Both run four cases at a time.
 - The bug API client retries a GET, PUT or PATCH once when the connection is reset or times
   out, and the first such failure switches it to TLS 1.2 for the rest of the process. POSTs
   (claims, emergency tickets) are never repeated: a claim that went through before the reset

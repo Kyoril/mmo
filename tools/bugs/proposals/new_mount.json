@@ -1,0 +1,31 @@
+{
+	"name": "new mount",
+	"expect": {
+		"equals": {
+			"sameAs": null
+		},
+		"filled": [
+			"title",
+			"description",
+			"newArt"
+		]
+	},
+	"wishes": [],
+	"triage": {
+		"category": "design_request",
+		"summary": "Wants a rideable armoured griffin.",
+		"component": "content",
+		"severity": "low"
+	},
+	"bug": {
+		"_id": "000000000000000000000001",
+		"kind": "wish",
+		"subject": {
+			"type": "generic",
+			"id": 0,
+			"guid": "0",
+			"name": ""
+		},
+		"comment": "I wish I could ride a griffin with armour plates!"
+	}
+}
