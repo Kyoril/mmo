@@ -83,6 +83,8 @@ page 7713, the spawns `Haven Worksite - …` and the instance trigger 383.
 - **Work motions.** `Work_Hammer` and `Work_Stir` are clips of both human rigs. The visuals 195 (stone), 196 (wood) and 197 (mortar)
   play them together with their sounds; a timer trigger on the spawn starts them. A hammer hits at a height of 1.1 m, 0.6 m in front
   of the feet, so what is worked on has to be there.
+  Both thumbs point up the handle of the mortar hoe, so out of combat its display holds it the other way round (blade on the side of
+  the little finger). A tool that points down like a sword forces the thumb down and breaks the wrist; the data test measures that.
 - **Hours.** `Haven Worksite - Day/Night Routine` (trigger 383) sends everybody home from 19:00 to 07:00.
   `tools/tests/test_haven_worksite_data.py` checks that nobody is forgotten.
 
