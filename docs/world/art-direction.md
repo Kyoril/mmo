@@ -84,6 +84,8 @@ for models and textures as well as for the ground.
   the player where they are. Far: ranges that fade into blue haze, one behind the other.
 - **A range has a line, not a row of cones.** One main ridge, spurs that run down from it, saddles between the peaks, one
   peak that stands out. Lower hills lead up to it; it never stands on flat land like a heap of sand.
+- **Every range is built in its own way**, so that its outline tells a player which way they look: the Greycrown in the west is a
+  crown of spires, the Greystones in the east are tilted beds of rock, steep to the west and grassy to the east.
 - Mountains need a reason in the world: they divide regions, carry a pass, send down a brook, shelter a village. They stand
   where the [world bible](bible.md) and the map have room for them, not everywhere.
 - Slopes a player can see up close are dressed: wood up to the tree line, meadows on the shoulders, rock models on steep

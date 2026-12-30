@@ -512,6 +512,99 @@ Frame times at 2560 x 1440 (median of three rounds, ms), against the market squa
 A figure walked the path, to the pool and to the tarn in the client with collision and real servers and arrived everywhere
 without getting stuck.
 
+## The rest of the Northwood
+
+Five pieces close the gaps between the forest road, the gorge, the lake mountain and the edge of the ring. Four of them are
+composed forest and come from one set of scripts, the fifth is the second mountain range of the ring.
+
+| Piece | Area (x, z) | What is there |
+|---|---|---|
+| Timber forest (Holzwald) | −1066…−196, −905…−100 | the sawmill at its raft pond, the felled slope above it, the charcoal burners, a plantation, a windthrow |
+| Border forest (Grenzforst) | −1596…−537, −1925…−900 | a hall of giants, a hollow of umbrella mushrooms, the beacon of the forest watch on the Falkenstein, boundary stones along the river |
+| The Greystones | 656…2075, −1385…−10 | the eastern mountains: tilted beds of rock one behind the other, like fallen books |
+| Silent Grove (Stiller Hain) | −343…1062, −1978…−1072 | the four Old Ones at the quiet brook, two root gates, the ridge above the border river, the deer hollow |
+| Eastwood (Ostwald) | 506…972, −1158…−300 | a still pool below the rock wall, a rockfall, a lookout over the valley, a long valley meadow |
+
+### Who lives here
+
+The spruces are felled on the slope at −868 / −748, slide down to the mill and wait in the raft pond. The mill at −840 / −640
+runs on a brook from the Greycrown; a flume on trestles carries its water over the Holzweg to the wheel. The waste goes to the
+charcoal burners at −776 / −768, whose coal goes to Haven. The forest watch walks a round from its clearing through the hall of
+giants to the gorge, and keeps dry wood on the Falkenstein. Nobody cuts, camps or shouts in the Silent Grove.
+
+The models for this (mill, wheel, flume, slide, kilns, hut, rafts, stacks, stumps, beacon, boundary stones, footbridge) are in
+`Models/FalwynRing/Holz` and are made for these places only.
+
+### Ways
+
+| Way | Length | From … to |
+|---|---|---|
+| Köhlerpfad, Uferpfad, Wackelsteinpfad, Windwurfpfad | 140, 317, 604, 303 m | side ways of the Holzweg: charcoal burners, raft pond, rocking stone, quiet clearing |
+| Wachtpfad | 931 m | clearing of the forest watch to the northern rim of the gorge |
+| Falkensteig | 452 m | from the Wachtpfad up to the beacon |
+| Grenzpfad, Lupinenpfad, Zwillingspfad | 1.2 km, 233, 184 m | along the boundary stones and down to them |
+| Kammpfad | 666 m | over the ridge south of the border river |
+| Uferpfad Ost, Bachpfad | 884, 379 m | along the border river, up the quiet brook into the grove |
+| Quellpfad, Talpfad, Hangsteig | 374, 770, 339 m | the valley floor from the Greystoneweg to the grove, and the link up to the Eastwood path |
+| Greystones Rundweg | 1.85 km | from the Eastwood path over the high pasture and the notch at 156 m to the pass |
+
+### The Greystones
+
+The Greycrown in the west is a crown of spires. This range is built differently, so that a player knows from the horizon which
+way is east: beds of rock that all lean the same way, with steep walls to the west and long grassy backs to the east. The summits
+rise to 308 m. The Greystoneweg runs through a gap between two walls at the southern end; the open ground behind it at 931 / 52
+is the plot "Greystone-Pass".
+
+### Lessons
+
+- **Every piece takes over the land that belonged to nobody.** The old sectors left strips of several hectares round the lake
+  mountain without an owner, and no tree grew there. A piece now claims its whole field and fits its outline to its neighbours.
+- **Do not raise land to meet an old step.** The rim of the old Bergsee blockout is a straight step of up to 10 m. New land that
+  joined it at the same height turned it into a wall. The new land runs out flat before it, and the step is a slope now.
+- **The river tool does not know about ways.** It plants trees on its banks and lays grass over them. A path that crosses a brook
+  bends round the trees behind the bridge; roads and paths are painted again after the river.
+- **Earth paint is pebbles on a tile of the brook bed.** Tiles that the river tool will take over get no earth away from the
+  water, or a square of gravel lies in the meadow.
+- **The river's own ground has no trodden earth.** `Greenvale_RiverBed` holds gravel, slabs and silt, and a path painted there
+  is not to be seen. The tiles that a path crosses become `Ring_Bachbett` (`mend.py`, run after all pieces are built).
+- **A path gets its height last.** Cushions of moss and rock bands were added on top of the finished path and made parts of it
+  steeper than 25 %.
+- **Rocks are not in the plant files.** The data test sees trees, not the stones of a site. `wald/walkcheck.py` measures every way
+  against the triangles of all models beside it; it found the ledge that the Wachtpfad touched, and the client confirmed it.
+- **A piece of land must not end in a wall.** The hills of the Holzwald rose right up to the edge of their pages and left a
+  straight drop of 13 m next to the Greycrown's meadow; the shades of the ground ended there as well. `wald/kanten.py` finds cut
+  slopes at page borders, `wald/farbnaht.py` finds colour edges. Run both after every piece. Real rock faces show up in the
+  first one, too: look at each place once.
+- **Building a forest section again gives its ground back as it was before the section.** The brook at the sawmill lost its river bed
+  that way. Compare materials and paint with the state before and put back what is missing.
+- **Look where a new path runs past an old landmark.** The first brook path led straight through one of the four Old Ones. The
+  data test found it, the pictures did not.
+- **World models have no simpler levels for the distance.** The walls of the Greystones brought 13 million triangles into every view
+  of the eastern wood, from more than a kilometre away. `stein/leicht.py` puts a lighter model where nobody comes close: more than
+  15 m from the nearest way, clearing or camp a fifth of the triangles, beyond 160 m 6 %. Same shape, material and collision. The
+  Silent Grove went from 20.1 to 16.4 ms, the hollow from 20.4 to 16.7 ms (GPU, ground drawn tile by tile).
+
+A player walked all 21 ways of the piece in the real client on 2026-12-30.
+
+Frame times at 2560 x 1440 on 2026-12-30, Ultra with grass and fog, in ms: the lowest of one to five rounds, because other programs
+disturbed some. Measured with `--merged-terrain` and one run per view (see [foliage_system.md](foliage_system.md#measuring)), so
+these values are lower than those of the older tables and compare only with each other.
+
+| View | Haven's square | sawmill | charcoal piles | rest place | forest meadow | hall of the giants | mushroom hollow | beacon hill | lake shore | Greystone Pass |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GPU | 12.7 | 8.2 | 10.1 | 9.7 | 12.0 | 10.1 | 7.9 | 11.6 | 7.5 | 7.5 |
+| CPU | 9.8 | 8.4 | 10.8 | 10.6 | 14.7 | 11.7 | 9.8 | 10.7 | 9.6 | 6.1 |
+
+| View | Haven's square | high pasture | west wall | Silent Grove | pine stand | hollow | deer hollow | wood pond | beech hall | valley way | view over the valley |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| GPU | 12.7 | 6.4 | 9.0 | 11.8 | 8.6 | 11.5 | 11.0 | 11.5 | 10.5 | 11.5 | 11.9 |
+| CPU | 9.8 | 5.5 | 9.6 | 11.2 | 9.5 | 11.6 | 12.4 | 9.4 | 9.9 | 12.2 | 11.1 |
+
+What a frame takes is the higher of the two. Every view stays below Haven's square (12.7) except the forest meadow of the Holzwald: its
+CPU time is 2 ms higher. The CPU looks at every group of plants there, each level of detail being a group of its own, and most of
+them draw nothing (`FindVisibleObjects`, 5.7 ms). In the client on Ultra the meadow took
+12.1 ms and Haven 14.1, best values of one visit on a busy machine: a hint, not a measurement.
+
 ## Frame times
 
 GPU time in ms, measured on 2026-12-26 with `mmo_edit --capture-view … --frames 90` at 2560x1440 on an RTX 2080 Ti: the median
