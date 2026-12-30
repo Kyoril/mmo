@@ -25,8 +25,9 @@ namespace mmo
 		, m_device(device)
 		, m_chunkSize(chunkSize > 0.0f ? chunkSize : 1.0f)
 	{
-		m_rootNode = &m_scene.CreateSceneNode("InstancedFoliageRoot");
-		m_scene.GetRootSceneNode().AddChild(*m_rootNode);
+		// No fixed name: a scene can hold several of these (the minimap baker adds its own next to the one of the
+		// open world), and a second node of the same name would destroy the first one.
+		m_rootNode = m_scene.GetRootSceneNode().CreateChildSceneNode();
 	}
 
 	InstancedFoliage::~InstancedFoliage()
