@@ -549,5 +549,30 @@ TEST_CASE("An item that comes back from a refused mail returns to its realm bag"
 		CHECK(f.Holds(Slot(Main, Pack), ClothId));
 	}
 
+	SECTION("Or goes to another realm bag slot if the slot is taken and the own bags are full")
+	{
+		// An own stack has room for a part of it, which must not be filled up on the way
+		REQUIRE(f.inventory->RemoveItem(Slot(Main, Pack).GetAbsolute()) == inventory_change_failure::Okay);
+		f.Give(ClothId, 18);
+		REQUIRE(f.Split(Slot(Main, Pack), realm, 1).IsSuccess());
+		REQUIRE(f.inventory->GetFreeSlotCount() == 0);
+
+		CHECK(f.inventory->RestoreItem(cloth, 5, realm.GetAbsolute()) == inventory_change_failure::Okay);
+		CHECK(f.At(realm)->GetStackCount() == 1);
+		CHECK(f.At(Slot(Main, Pack))->GetStackCount() == 17);
+		REQUIRE(f.At(Slot(RealmBag, 0)));
+		CHECK(f.At(Slot(RealmBag, 0))->GetStackCount() == 5);
+		REQUIRE(f.inventory->RemoveItems(cloth, 18) == inventory_change_failure::Okay);
+	}
+
+	SECTION("Or goes to another realm bag slot if its bag is gone")
+	{
+		f.Unlock(1, 2);
+		REQUIRE(f.Swap(Slot(Main, RealmBag), Slot(Main, RealmBag + 1)).IsSuccess());
+		CHECK(f.inventory->RestoreItem(cloth, 5, realm.GetAbsolute()) == inventory_change_failure::Okay);
+		REQUIRE(f.At(Slot(RealmBag + 1, 0)));
+		CHECK(f.At(Slot(RealmBag + 1, 0))->GetStackCount() == 5);
+	}
+
 	CHECK(f.CountAndVerify()[ClothId] == 5);
 }

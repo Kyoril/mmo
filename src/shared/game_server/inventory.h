@@ -159,7 +159,8 @@ namespace mmo
 
 		/// Gives back an item that was removed but could not be handed over, for example by a mail that was refused.
 		/// It returns to the slot it came from. This matters for an item out of a realm bag, because the character's
-		/// own bags may be full. If the slot can no longer take it, it is stored like any new item.
+		/// own bags may be full. If the slot can no longer take it, it is stored like any new item, and an item out of
+		/// a realm bag that finds no room there goes to any free realm bag slot. Either all of it returns or nothing.
 		/// @param entry The item entry.
 		/// @param amount The stack count, at most one full stack.
 		/// @param absoluteSlot The slot the item was removed from.

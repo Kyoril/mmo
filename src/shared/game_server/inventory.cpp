@@ -631,22 +631,56 @@ namespace mmo
 	{
 		ASSERT(amount >= 1 && amount <= entry.maxstack());
 
-		const InventorySlot slot = InventorySlot::FromAbsolute(absoluteSlot);
-		if (slot.IsStorage() && !GetItemAtSlot(absoluteSlot) && IsValidSlot(absoluteSlot, entry) == inventory_change_failure::Okay)
+		// Puts the whole stack into a slot, or changes nothing
+		const auto placeInSlot = [this, &entry, amount](const InventorySlot slot) -> bool
 		{
-			const auto item = m_itemFactory->CreateItem(entry, slot, amount);
-			if (CanItemEnterSlot(absoluteSlot, *item) == inventory_change_failure::Okay)
+			const uint16 target = slot.GetAbsolute();
+			if (!slot.IsStorage() || GetItemAtSlot(target) || IsValidSlot(target, entry) != inventory_change_failure::Okay)
 			{
-				m_itemCounter[entry.id()] += amount;
-				AddItemToSlot(item, absoluteSlot);
+				return false;
+			}
 
-				// Quest check
-				m_owner.OnQuestItemAddedCredit(entry, amount);
-				return inventory_change_failure::Okay;
+			const auto item = m_itemFactory->CreateItem(entry, slot, amount);
+			if (CanItemEnterSlot(target, *item) != inventory_change_failure::Okay)
+			{
+				return false;
+			}
+
+			m_itemCounter[entry.id()] += amount;
+			AddItemToSlot(item, target);
+
+			// Quest check
+			m_owner.OnQuestItemAddedCredit(entry, amount);
+			return true;
+		};
+
+		const InventorySlot origin = InventorySlot::FromAbsolute(absoluteSlot);
+		if (placeInSlot(origin))
+		{
+			return inventory_change_failure::Okay;
+		}
+
+		// This stores all of it or nothing, so the full amount is still to be placed if it fails
+		const InventoryChangeFailure result = CreateItems(entry, amount);
+		if (result == inventory_change_failure::Okay || !origin.IsRealmBagContent())
+		{
+			return result;
+		}
+
+		for (uint8 bagSlot = player_realm_bag_slots::Start; bagSlot < player_realm_bag_slots::End; ++bagSlot)
+		{
+			const auto bag = GetBagAtSlot(InventorySlot::FromRelative(player_inventory_slots::Bag_0, bagSlot).GetAbsolute());
+			const uint32 slotCount = bag ? bag->GetSlotCount() : 0;
+			for (uint32 slot = 0; slot < slotCount; ++slot)
+			{
+				if (placeInSlot(InventorySlot::FromRelative(bagSlot, static_cast<uint8>(slot))))
+				{
+					return inventory_change_failure::Okay;
+				}
 			}
 		}
 
-		return CreateItems(entry, amount);
+		return result;
 	}
 
 InventoryChangeFailure Inventory::IsValidSlot(uint16 slot, const proto::ItemEntry &entry) const

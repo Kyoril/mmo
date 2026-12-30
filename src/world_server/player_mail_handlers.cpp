@@ -53,6 +53,20 @@ namespace mmo
 		return m_character->GetSquaredDistanceTo(mailbox->GetPosition(), true) <= interactionDistance * interactionDistance;
 	}
 
+	/// Puts an item that was taken for a mail back into the inventory, and leaves a trace if that is not possible.
+	static void RestoreMailAttachment(Inventory& inventory, const proto::Project& project, const MailAttachment& attachment, const uint16 slot)
+	{
+		const auto* entry = project.items.getById(attachment.entry);
+		const InventoryChangeFailure result = entry
+			? inventory.RestoreItem(*entry, attachment.stackCount, slot)
+			: inventory_change_failure::ItemNotFound;
+		if (result != inventory_change_failure::Okay)
+		{
+			ELOG("Could not give " << static_cast<uint32>(attachment.stackCount) << "x item " << attachment.entry
+				<< " of a mail back to player " << log_hex_digit(inventory.GetOwner().GetGuid()) << " (error " << static_cast<uint32>(result) << ") - item lost");
+		}
+	}
+
 	void Player::OnSendMail(uint16 opCode, uint32 size, io::Reader& contentReader)
 	{
 		String recipient, subject, body;
@@ -207,10 +221,7 @@ namespace mmo
 				// Roll back already removed items
 				for (size_t j = 0; j < i; ++j)
 				{
-					if (const auto* entry = m_project.items.getById(draft.attachments[j].entry))
-					{
-						inventory.RestoreItem(*entry, draft.attachments[j].stackCount, itemSlots[j]);
-					}
+					RestoreMailAttachment(inventory, m_project, draft.attachments[j], itemSlots[j]);
 				}
 
 				SendMailSendResult(mail_result::InternalError);
@@ -256,11 +267,7 @@ namespace mmo
 			// Refund the escrowed items
 			for (size_t i = 0; i < m_pendingMail.attachments.size(); ++i)
 			{
-				const MailAttachment& attachment = m_pendingMail.attachments[i];
-				if (const auto* entry = m_project.items.getById(attachment.entry))
-				{
-					m_character->GetInventory().RestoreItem(*entry, attachment.stackCount, m_pendingMail.itemSlots[i]);
-				}
+				RestoreMailAttachment(m_character->GetInventory(), m_project, m_pendingMail.attachments[i], m_pendingMail.itemSlots[i]);
 			}
 
 			// The escrow was saved before the draft went out; save the refund too, or a crash now
