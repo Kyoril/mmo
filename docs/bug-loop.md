@@ -176,7 +176,7 @@ Prerequisites:
 
 - The standalone `claude` CLI must be logged in for the user account the scheduled task runs
   as: run `claude` once and `/login` (the desktop app's login does not cover it).
-- Run `tools/bugs/adversarial_check.py` once; it must print 8 `ok` lines. Do this before the
+- Run `tools/bugs/adversarial_check.py` once; it must print only `ok` lines. Do this before the
   shadow day.
 - `MMO_BUG_API_KEY` and `MMO_E2E_MYSQL_PASSWORD` as user environment variables, and
   `MMO_GATE_PYTHON` (the registration warns without it and falls back to `python` on PATH).
@@ -709,7 +709,8 @@ hold set on top of the loop's own trip also ends the exemption.
   `master` of its data submodules. Pull before pushing your own work (`git pull` then
   `git -C data/client pull` / `git -C data/editor pull`, or `git submodule update`). The loop
   never writes into the main checkout's submodules.
-- After changing `prompts/triage.md`, run `tools/bugs/adversarial_check.py` (real model calls).
+- After changing `prompts/triage.md`, run `tools/bugs/adversarial_check.py` (real model calls); after
+  changing `prompts/proposal.md`, run `tools/bugs/proposal_check.py`. Both run four cases at a time.
 - The bug API client retries a GET, PUT or PATCH once when the connection is reset or times
   out, and the first such failure switches it to TLS 1.2 for the rest of the process. POSTs
   (claims, emergency tickets) are never repeated: a claim that went through before the reset

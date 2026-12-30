@@ -58,6 +58,10 @@ def _limited(obj, key, low, high):
 		raise VerdictError("{} must be a text of {} to {} characters".format(key, low, high))
 
 
+def _cut(text, limit):
+	return text if len(text) <= limit else text[:limit - 1] + "…"
+
+
 def parse_proposal(answer, known_ids=()):
 	"""Validates what the proposal stage says about a wish. The limits are the bug API's. `sameAs`
 	must name one of the wishes the stage was shown; the texts do not matter then."""
@@ -72,8 +76,10 @@ def parse_proposal(answer, known_ids=()):
 		return answer
 	_limited(answer, "title", 1, 120)
 	_limited(answer, "description", 1, 4000)
-	_limited(answer, "existing", 0, 1000)
-	_limited(answer, "concerns", 0, 1000)
+	for key in ("existing", "concerns"):
+		if not isinstance(answer.get(key), str):
+			raise VerdictError("{} must be a text".format(key))
+		answer[key] = _cut(answer[key], 1000)  # notes, not the order: too long is no reason to lose the proposal
 	if answer.get("size") not in PROPOSAL_SIZES:
 		raise VerdictError("invalid size {!r}".format(answer.get("size"))[:200])
 	art = answer.get("newArt")

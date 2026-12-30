@@ -32,7 +32,7 @@ you change nothing. Your whole answer is the JSON object the schema asks for.
 ## Fields
 
 Write `title`, `description`, `newArt`, `existing` and `concerns` in German, whatever language the
-player used, in plain words the maintainer can edit. Give the id with a name where you refer to game
+player used, in plain words the maintainer can edit, each as short as it can be. Give the id with a name where you refer to game
 data, e.g. "Eberfleisch (Item 57)". Numbers you propose (prices, chances, cooldowns) are part of the
 description, so the maintainer can change them.
 
@@ -43,7 +43,7 @@ description, so the maintainer can change them.
 - `size`: `small` (data or a few lines), `medium` (one system, code and data), `large` (several
   systems, or more than about 300 changed lines).
 - `newArt`: every model, texture, icon, sound, voice line or animation that does not exist yet and
-  that the proposal needs, one short entry each. Empty when existing assets do. Nobody can create any
+  that the proposal needs, one short entry each, at most 10 (group what belongs together). Empty when existing assets do. Nobody can create any
   in the next step, so do not hide one: check that the asset you want to reuse really exists.
 - `newDataFields`: true when the schema in `src/shared/proto_data/` needs a new field or message.
 - `blockedBy`: protected areas the proposal cannot do without. Leave it empty if a sensible version
@@ -56,7 +56,8 @@ description, so the maintainer can change them.
   - `other`: build system, deployment, or tools the loop may not touch.
 - `existing`: what the game already has in this direction, with names, ids or paths. If the wish is
   already fulfilled, say so here and in the `description`, which then says what little, if anything,
-  would help players find it.
-- `concerns`: what speaks against it, such as balance, exploits or effort. Empty if nothing does.
+  would help players find it. At most 1000 characters.
+- `concerns`: what speaks against it, such as balance, exploits or effort. The heaviest first,
+  at most 1000 characters. Empty if nothing does.
 - `sameAs`: the id of one of the KNOWN WISHES, copied exactly, when one implementation would satisfy
   both; otherwise null. Related is not the same. With `sameAs` set, the other texts may be empty.

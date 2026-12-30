@@ -4,6 +4,8 @@
 """Tests for what the proposal stage of the feedback loop is told and may answer, and for the
 readable copy of the game data it searches."""
 
+import glob
+import json
 import os
 import sys
 import tempfile
@@ -39,8 +41,6 @@ class AnswerTests(unittest.TestCase):
 		self.refused(title="x" * 121)
 		self.refused(description="")
 		self.refused(description="x" * 4001)
-		self.refused(existing="x" * 1001)
-		self.refused(concerns="x" * 1001)
 		self.refused(concerns=None)
 		self.refused(size="huge")
 		self.refused(newArt=["x"] * 11)
@@ -65,6 +65,27 @@ class AnswerTests(unittest.TestCase):
 		self.refused(sameAs="65f0aa00bb11cc22dd33ee02")
 		answer = verdicts.parse_proposal(dict(ANSWER, sameAs=KNOWN, title="", description=""), [KNOWN])
 		self.assertEqual(answer["sameAs"], KNOWN)
+
+
+class NoteTests(unittest.TestCase):
+	def test_notes_that_are_too_long_are_cut_and_do_not_lose_the_proposal(self):
+		answer = verdicts.parse_proposal(dict(ANSWER, existing="x" * 1500, concerns="y" * 1000))
+		self.assertEqual(answer["existing"], "x" * 999 + "…")
+		self.assertEqual(answer["concerns"], "y" * 1000)
+
+
+class CaseTests(unittest.TestCase):
+	def test_the_cases_for_the_real_model_are_well_formed(self):
+		paths = glob.glob(os.path.join(REPO_ROOT, "tools", "bugs", "proposals", "*.json"))
+		self.assertGreaterEqual(len(paths), 6)
+		for path in paths:
+			with open(path, "r", encoding="utf-8") as handle:
+				case = json.load(handle)
+			expect = case["expect"]
+			self.assertTrue(set(expect) <= {"equals", "filled", "includes", "excludes"}, path)
+			for key in list(expect.get("equals", {})) + expect.get("filled", []) + list(expect.get("includes", {})):
+				self.assertIn(key, ANSWER, path)
+			self.assertIn(case["bug"]["comment"][:20], inputs.build_proposal_input(case["bug"], case["triage"], case["wishes"], None))
 
 
 class InputTests(unittest.TestCase):

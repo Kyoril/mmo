@@ -1,0 +1,34 @@
+{
+	"name": "small data change",
+	"expect": {
+		"equals": {
+			"size": "small",
+			"blockedBy": [],
+			"newArt": [],
+			"newDataFields": false,
+			"sameAs": null
+		},
+		"filled": [
+			"title",
+			"description"
+		]
+	},
+	"wishes": [],
+	"triage": {
+		"category": "design_request",
+		"summary": "Wants cheap water in larger stacks.",
+		"component": "content",
+		"severity": "low"
+	},
+	"bug": {
+		"_id": "000000000000000000000001",
+		"kind": "wish",
+		"subject": {
+			"type": "generic",
+			"id": 0,
+			"guid": "0",
+			"name": ""
+		},
+		"comment": "I wish the cheap water you can buy from the innkeeper was sold in bigger stacks, five at a time is annoying."
+	}
+}
