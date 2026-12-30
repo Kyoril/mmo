@@ -153,6 +153,12 @@ review), a clean review, an empty guard, a passing proof (code fixes), a green
 fast gate, fewer than `autoship_cap_per_day` ships today (`null`, the setting since 2026-12-30: no limit), no
 breaker, and a time outside 21:30–23:59 UTC (fixes ready during the window ship after it).
 
+**A red gate on the merge runs once more** when the fix's own gate was green on the same commit.
+On 2026-12-30 a test that only failed on a busy computer parked a finished fix.
+It happens once per ship, however often develop moves meanwhile, and never after a gate that timed out. Red twice
+is red. `merge-gates.json` keeps every run, and the shipped outcome carries `gate_retried`: such a ship points at a
+test that needs repair, or at a rare fault of the merge.
+
 The reviewer splits what it finds: `blocking_issues` (the diff is wrong, unsafe or breaks a build
 or test) park the fix, `advisory_notes` (follow-ups, other entries with the same gap, nice-to-have
 audits, style) are kept in `review.json` and never park it.
@@ -267,8 +273,14 @@ parked on another machine by hand: `git fetch origin refs/bugloop/bugfix/<id8>:b
 ## What is it doing right now?
 
 ```powershell
+python tools/bugs/bug_loop.py live            # follow it step by step; Ctrl+C ends the view, not the loop
 python tools/bugs/bug_loop.py status          # from the main checkout; --json for the raw file
 ```
+
+`live` shows every step, what Claude says and which files and commands it uses in the loop's worktree, and what
+the gate has built and tested; a step without news reports once a minute that it still runs. It only reads files
+(`status.json`, Claude Code's session transcripts, the gate's logs), so it works on a running loop. Triage and
+proposals run elsewhere and show as a step only. Results of tool calls are never shown.
 
 The loop rewrites `artifacts/bug-loop/status.json` at every stage change (`status-dry.json` in a
 dry run): its pid, the stage and since when (polling, triaging, preparing the worktree, fixing,
@@ -334,7 +346,7 @@ file (`artifacts/bug-loop/replay/<bug id>`) carries nothing itself, so it cannot
 - `tools/gate/reports/bugloop-YYYY-MM-DD.json`: the day's outcomes, ships, parked branches,
   abuse flags, model invocations (`bugloop-dry-*.json` in shadow mode).
 - `artifacts/bug-loop/<bug id>/`: `report.json`, `triage.json`, `FIX.json`, `diff.patch`,
-  `guard.json`, `review.json`, `proof.json`, `gate.json`, `decision.json`, `merge.json` (merge
+  `guard.json`, `review.json`, `proof.json`, `gate.json`, `merge-gates.json`, `decision.json`, `merge.json` (merge
   conflicts with develop the loop resolved). The accepted
   description of a feature is not stored here (the fixer can write this folder) but in
   `artifacts/bug-loop/state.json` under `features`.

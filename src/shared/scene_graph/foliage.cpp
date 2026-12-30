@@ -81,7 +81,10 @@ namespace mmo
 		}
 
 		m_layers.push_back(layer);
-		m_needsRebuild = true;
+
+		// Only the new layer needs chunks. Throwing the others away as well would let all the grass vanish
+		// and grow back over many frames whenever a page with a layer of its own streams in.
+		InvalidateActiveChunks();
 	}
 
 	bool Foliage::RemoveLayer(const String& name)

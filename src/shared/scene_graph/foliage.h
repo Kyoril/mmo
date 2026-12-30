@@ -132,7 +132,7 @@ namespace mmo
 		/// @param callback Function to query terrain height, normal, material and coverage.
 		void SetTerrainSampleCallback(TerrainSampleCallback callback);
 
-		/// @brief Adds a new foliage layer.
+		/// @brief Adds a new foliage layer. The chunks of the existing layers are kept.
 		/// @param layer The layer to add.
 		void AddLayer(const FoliageLayerPtr& layer);
 
@@ -168,7 +168,8 @@ namespace mmo
 		///          new layers get chunks created (and removed ones cleaned up) immediately.
 		void InvalidateActiveChunks();
 
-		/// @brief Rebuilds foliage in a specific world region.
+		/// @brief Rebuilds foliage in a specific world region, for example when its terrain has been loaded.
+		/// @details The chunks keep their old instances until it is their turn, so nothing vanishes meanwhile.
 		/// @param region The AABB region to rebuild.
 		void RebuildRegion(const AABB& region);
 

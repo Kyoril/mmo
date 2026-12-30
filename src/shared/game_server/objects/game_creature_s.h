@@ -327,6 +327,9 @@ namespace mmo
 
 		const String& GetName() const override;
 
+		/// @copydoc GameUnitS::GetLocalizedName
+		[[nodiscard]] const String& GetLocalizedName(LocaleIndex locale) const override;
+
 		/// @brief Makes this creature follow the given unit while idle (escort mode). Follow
 		/// movement takes priority over patrol and random idle movement; combat interrupts it
 		/// and following resumes after the creature resets.

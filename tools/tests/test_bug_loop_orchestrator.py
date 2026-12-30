@@ -440,6 +440,8 @@ class FakeVerifier:
 
 	def gate(self, tier):
 		self.gates.append(tier)
+		if getattr(self, "gate_results", None):
+			return dict({"tier": tier, "timed_out": False}, **self.gate_results.pop(0))
 		return {"ok": self.gate_ok, "tier": tier, "timed_out": getattr(self, "timed_out", False)}
 
 
@@ -1083,6 +1085,64 @@ class LoopTests(unittest.TestCase):
 		self.loop.poll_once()
 		self.assertEqual(self.worktree.shipped_heads, ["head1", "head1"])
 		self.assertEqual(self.api.bugs[BUG_ID]["status"], "resolved")
+
+	RED = {"ok": False}
+	GREEN = {"ok": True}
+
+	def ship_with_gates(self, *results):
+		"""An auto-ship whose gate runs end as given: the first is the fix's own, the others are on the merge."""
+		self.make()
+		self.worktree.gate_on_ship = True
+		self.verifier.gate_results = list(results)
+		self.loop.poll_once()
+
+	def test_a_red_merge_gate_runs_once_more_for_a_fix_that_was_green(self):
+		# On 2026-12-30 a test that failed only on a busy computer parked a finished fix.
+		self.ship_with_gates(self.GREEN, self.RED, self.GREEN)
+		self.assertEqual(len(self.verifier.gates), 3)
+		self.assertEqual(self.api.bugs[BUG_ID]["status"], "resolved")
+		shipped = [entry for entry in self.state.data["outcomes"] if entry["outcome"] == "shipped"]
+		self.assertTrue(shipped[0]["gate_retried"])
+		with open(os.path.join(self.artifacts, BUG_ID, "merge-gates.json"), encoding="utf-8") as handle:
+			self.assertEqual([gate["ok"] for gate in json.load(handle)], [False, True])
+
+	def test_a_merge_gate_that_is_red_twice_parks(self):
+		self.ship_with_gates(self.GREEN, self.RED, self.RED, self.GREEN)
+		self.assertEqual(len(self.verifier.gates), 3)
+		self.assertEqual(self.worktree.shipped, [])
+		self.assertIn("parked", self.outcomes())
+
+	def test_a_timed_out_merge_gate_does_not_run_again_at_once(self):
+		self.ship_with_gates(self.GREEN, dict(self.RED, timed_out=True), self.GREEN)
+		self.assertEqual(len(self.verifier.gates), 2)
+		self.assertEqual(self.worktree.shipped, [])
+
+	def test_a_ship_repeats_only_one_red_gate_over_all_push_races(self):
+		self.make()
+		self.verifier.gate_results = [self.GREEN, self.RED, self.GREEN, self.RED, self.GREEN]
+		verdicts = []
+
+		def ship(branch, head, message, fast_gate):
+			verdicts.extend([fast_gate(), fast_gate()])
+			return gitops.ShipResult(False, "", "the fast gate on the merge is red (x)")
+		self.worktree.ship = ship
+		self.loop.poll_once()
+		self.assertEqual(verdicts, [True, False])
+		self.assertEqual(len(self.verifier.gates), 4)
+
+	def test_a_red_merge_gate_is_final_for_a_fix_that_was_never_green(self):
+		for name, gate in (("skipped", {"ok": None, "head": "head1"}), ("red", {"ok": False, "head": "head1"}),
+				("green for another commit", {"ok": True, "head": "head0"}), ("missing", None)):
+			with self.subTest(name):
+				self.park_with_decision("ship", head="head1", mandate_rounds=0)
+				if gate is not None:
+					with open(os.path.join(self.artifacts, BUG_ID, "gate.json"), "w", encoding="utf-8") as handle:
+						json.dump(gate, handle)
+				self.worktree.gate_on_ship = True
+				self.verifier.gate_results = [self.RED, self.GREEN]
+				self.loop.poll_once()
+				self.assertEqual(len(self.verifier.gates), 1)
+				self.assertEqual(self.worktree.shipped, [])
 
 	def test_a_timed_out_merge_gate_retries_instead_of_reapplying(self):
 		# On 2026-11-26 a gate of more than an hour hit the loop's timeout and parked four ships as "red".

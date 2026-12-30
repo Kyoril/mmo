@@ -2250,7 +2250,7 @@ namespace mmo
 		m_rayQuery->SetQueryMask(1);
 		m_rayQuery->SetDebugHitTestResults(true);
 
-		m_playerController = std::make_unique<PlayerController>(*m_scene, m_realmConnector, m_lootClient, m_vendorClient, m_trainerClient, m_spellCast, m_bankClient);
+		m_playerController = std::make_unique<PlayerController>(*m_scene, m_realmConnector, m_lootClient, m_vendorClient, m_trainerClient, m_spellCast, m_bankClient, m_questClient);
 		s_inputControl = m_playerController.get();
 		s_playerController = m_playerController.get();
 
@@ -2404,8 +2404,10 @@ namespace mmo
 		// A page may be registered more than once. Its previous contribution is released only after the new
 		// one is counted, so that layers used by this page alone are kept instead of being regrown.
 		std::vector<FoliageLayerKey> previous;
+		bool isNewPage = true;
 		if (const auto pageIt = m_pageFoliageKeys.find(pageIndex); pageIt != m_pageFoliageKeys.end())
 		{
+			isNewPage = false;
 			previous = std::move(pageIt->second);
 			m_pageFoliageKeys.erase(pageIt);
 		}
@@ -2499,6 +2501,12 @@ namespace mmo
 		}
 
 		ReleaseFoliageLayers(previous);
+
+		if (isNewPage)
+		{
+			// Chunks which were built before this page was there have no grass on it yet. The others stay.
+			m_foliage->RebuildRegion(page->GetBoundingBox());
+		}
 
 		if (addedAnyLayer)
 		{
