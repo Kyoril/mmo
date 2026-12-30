@@ -165,3 +165,13 @@ TEST_CASE("An area trigger fires once per visit", "[movement_rules]")
 	CHECK(presence.Enter(4));
 	CHECK(presence.Enter(5));
 }
+
+TEST_CASE("A swimmer is measured with its swim speed", "[movement_rules]")
+{
+	// A bonus makes swimming faster than running, which must not count as cheating
+	CHECK(GetFastestMoveSpeed(true, true, 7.0f, 12.0f) == 12.0f);
+	CHECK(GetFastestMoveSpeed(true, true, 7.0f, 4.75f) == 4.75f);
+	CHECK(GetFastestMoveSpeed(false, false, 7.0f, 12.0f) == 7.0f);
+	CHECK(GetFastestMoveSpeed(false, true, 7.0f, 4.75f) == 7.0f);
+	CHECK(GetFastestMoveSpeed(true, false, 7.0f, 12.0f) == 12.0f);
+}

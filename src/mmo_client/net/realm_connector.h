@@ -387,6 +387,9 @@ namespace mmo
 
 		void SetSpeed(float speed);
 
+		/// Sets the base swim speed of the own character (game masters only).
+		void SetSwimSpeed(float speed);
+
 		/// FROM CONSOLE COMMAND: GAME MASTER only. Changes the display model of the selected unit (or the player if nothing is targeted).
 		/// @param displayId The display model id to apply.
 		void Morph(uint32 displayId);

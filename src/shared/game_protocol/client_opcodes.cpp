@@ -224,6 +224,7 @@ namespace mmo
 				{ "GmNodeList", PacketTarget::Realm, gm_level::SeniorGm },
 				{ "GmNodeRetire", PacketTarget::Realm, gm_level::SeniorGm },
 				{ "GmNodeRetireCancel", PacketTarget::Realm, gm_level::SeniorGm },
+				{ "CheatSwimSpeed", PacketTarget::Node, gm_level::Gm },
 			};
 
 			static_assert(std::size(clientOpcodes) == client_realm_packet::Count_, "Every client opcode needs an entry here");

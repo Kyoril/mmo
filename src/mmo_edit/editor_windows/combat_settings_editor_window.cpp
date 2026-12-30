@@ -387,6 +387,49 @@ namespace mmo
 			}
 		}
 
+		// === Breath ===
+		if (const auto section = ScopedEditorSection("Breath", ImGuiTreeNodeFlags_DefaultOpen))
+		{
+			ImGui::TextDisabled("How long characters can stay under water, and what happens when they stay longer.");
+			ImGui::Spacing();
+
+			float breathDurationSeconds = settings.breath_duration_seconds();
+			if (DrawFloatSetting("Duration (seconds)##Breath", breathDurationSeconds, defaults.breath_duration_seconds()))
+			{
+				settings.set_breath_duration_seconds(std::max(breathDurationSeconds, 1.0f));
+			}
+
+			float breathRefillSeconds = settings.breath_refill_seconds();
+			if (DrawFloatSetting("Refill Time (seconds)##Breath", breathRefillSeconds, defaults.breath_refill_seconds()))
+			{
+				settings.set_breath_refill_seconds(std::max(breathRefillSeconds, 0.1f));
+			}
+
+			float drowningDamagePercent = settings.drowning_damage_percent();
+			if (DrawFloatSetting("Drowning Damage % of Max Health##Breath", drowningDamagePercent, defaults.drowning_damage_percent()))
+			{
+				settings.set_drowning_damage_percent(std::max(drowningDamagePercent, 0.0f));
+			}
+
+			uint32 drowningIntervalMs = settings.drowning_interval_ms();
+			if (DrawUint32Setting("Drowning Interval (ms)##Breath", drowningIntervalMs, defaults.drowning_interval_ms()))
+			{
+				settings.set_drowning_interval_ms(std::max<uint32>(drowningIntervalMs, 100));
+			}
+
+			float breathSubmergeDepth = settings.breath_submerge_depth();
+			if (DrawFloatSetting("Under Water from Depth##Breath", breathSubmergeDepth, defaults.breath_submerge_depth()))
+			{
+				settings.set_breath_submerge_depth(breathSubmergeDepth);
+			}
+
+			float breathSurfaceDepth = settings.breath_surface_depth();
+			if (DrawFloatSetting("Breathing again at Depth##Breath", breathSurfaceDepth, defaults.breath_surface_depth()))
+			{
+				settings.set_breath_surface_depth(breathSurfaceDepth);
+			}
+		}
+
 		// === Spell Weapon Damage ===
 		if (const auto section = ScopedEditorSection("Spell Weapon Damage", ImGuiTreeNodeFlags_DefaultOpen))
 		{

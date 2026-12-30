@@ -196,6 +196,10 @@ namespace mmo
 		/// Adds the basepoints (Vigor per second) to the owner's Vigor drain, or takes them away.
 		/// Only players have Vigor; on other units the aura does nothing.
 		void HandleDrainVigor(bool apply) const;
+		/// Changes how long the owner can hold its breath. Only players have breath.
+		void HandleModMaxBreathPct(bool apply) const;
+		/// Switches the breath of the owner off and on. Only players have breath.
+		void HandleWaterBreathing(bool apply) const;
 		/// Stops a creature that follows the unit which claimed it and sends it back to its spawn
 		/// point. Does nothing when the follow belongs to somebody else.
 		void EndClaimFollow() const;

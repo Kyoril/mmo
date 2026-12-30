@@ -949,7 +949,7 @@ namespace mmo
 
 		/// @brief Enables or disables damage immunity (developer/test cheat).
 		/// @param enable True to make this unit immune to all incoming damage.
-		void SetGodmode(bool enable) { m_godmode = enable; }
+		virtual void SetGodmode(bool enable) { m_godmode = enable; }
 
 		/// @brief Whether this unit currently ignores all incoming damage.
 		bool IsGodmode() const { return m_godmode; }

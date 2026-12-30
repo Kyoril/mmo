@@ -12,7 +12,8 @@ namespace mmo
 		return writer
 			<< data.movement
 			<< io::write<uint8>(data.standState)
-			<< io::write<float>(data.vigor);
+			<< io::write<float>(data.vigor)
+			<< io::write<float>(data.breath);
 	}
 
 	io::Reader& operator>>(io::Reader& reader, CharacterTransit& data)
@@ -20,6 +21,7 @@ namespace mmo
 		return reader
 			>> data.movement
 			>> io::read<uint8>(data.standState)
-			>> io::read<float>(data.vigor);
+			>> io::read<float>(data.vigor)
+			>> io::read<float>(data.breath);
 	}
 }

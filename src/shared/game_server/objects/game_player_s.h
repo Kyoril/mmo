@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "game_unit_s.h"
+#include "breath_tracker.h"
 #include "vigor_tracker.h"
 #include "game_server/inventory.h"
 #include "game_server/character_data.h"
@@ -216,6 +217,28 @@ namespace mmo
 		/// Replicates the current Vigor and re-arms the timer for running empty or regenerating to
 		/// full. Call after every change made through GetVigor().
 		void OnVigorTransition();
+
+		/// @return The character's breath.
+		[[nodiscard]] const BreathTracker& GetBreath() const { return m_breath; }
+
+		/// The character enters the world with this much breath instead of full breath.
+		/// @param share Filled share of the breath, from 0 to 1.
+		void SetBreathOnSpawn(float share) { m_breathOnSpawn = share; }
+
+		/// Changes how long the character can hold its breath (a ModMaxBreathPct aura).
+		/// @param percent The change in percent of the normal duration.
+		/// @param apply True to add the change, false to take it back.
+		void ModifyMaxBreath(int32 percent, bool apply);
+
+		/// Adds or removes a WaterBreathing aura.
+		void ModifyWaterBreathing(bool apply);
+
+		/// Tells how much water is above the feet of the character. Called with every movement.
+		/// @param depth The depth in world units, below 0 if there is no water.
+		void ApplyWaterDepth(float depth);
+
+		/// Who takes no damage does not drown either, so godmode switches breath off.
+		void SetGodmode(bool enable) override;
 
 		/// Sets the character customization, including the body height (see character_height).
 		void SetConfiguration(const AvatarConfiguration &configuration);
@@ -921,6 +944,18 @@ namespace mmo
 		/// Applies SetVigorOnSpawn as soon as there is a pool.
 		void ApplyVigorOnSpawn();
 
+		/// Measures the water above the character and applies it.
+		void UpdateBreath();
+
+		/// Applies whether the character is under water and whether it has to breathe at all.
+		void SetBreathState(bool submerged);
+
+		/// Replicates the breath and arms the timer for what happens next.
+		void OnBreathTransition();
+
+		/// The breath timer ended: breath ran out or is full again, or the character is drowning.
+		void OnBreathTimer();
+
 		/// The Vigor timer ended: Vigor ran out or regenerated to full.
 		void OnVigorTimer();
 
@@ -1076,6 +1111,18 @@ namespace mmo
 		scoped_connection m_summonedPetKilled;
 		scoped_connection m_summonedPetDespawned;
 		scoped_connection m_onSpawnedPets;
+
+		/// Breath, which runs down under water.
+		BreathTracker m_breath;
+		/// Ends when breath runs out or is full again, and with each hit while drowning.
+		Countdown m_breathCountdown;
+		scoped_connection m_onBreathTimer;
+		/// Sum of the basepoints of all applied ModMaxBreathPct auras.
+		int32 m_breathAuraPercent = 0;
+		/// Number of applied WaterBreathing auras.
+		uint32 m_waterBreathingAuras = 0;
+		/// Share of the breath the character brought along and has not got yet (SetBreathOnSpawn).
+		std::optional<float> m_breathOnSpawn;
 
 		/// Vigor, the resource spent by gliding and dashing.
 		VigorTracker m_vigor;

@@ -409,8 +409,17 @@ namespace mmo
 			VisibleGlider_0 = VisibleGlider_CREATOR + 2,
 			VisibleGlider_PROPERTIES = VisibleGlider_0 + 12,
 
+			/// @brief float breath left in seconds, as of the last change of the rate (one uint32 slot).
+			Breath = VisibleGlider_PROPERTIES + 1,
+
+			/// @brief float maximum breath in seconds, 0 while the character does not need to breathe (one uint32 slot).
+			MaxBreath,
+
+			/// @brief float change of the breath per second, negative under water (one uint32 slot).
+			BreathRate,
+
 			// Field count
-			PlayerFieldCount = VisibleGlider_PROPERTIES + 1,
+			PlayerFieldCount,
 		};
 
 		enum ItemFields

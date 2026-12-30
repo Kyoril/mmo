@@ -3673,8 +3673,17 @@ namespace mmo
 		int32 mainSpeedMod = 0;
 		float stackBonus = 1.0f, nonStackBonus = 1.0f;
 
-		mainSpeedMod = GetMaximumBasePoints(aura_type::ModIncreaseSpeed);
-		stackBonus = GetTotalMultiplier(aura_type::ModSpeedAlways);
+		// Bonuses for running do not count in water, which has its own aura
+		const bool isSwimming = type == movement_type::Swim || type == movement_type::SwimBackwards;
+		if (isSwimming)
+		{
+			mainSpeedMod = GetMaximumBasePoints(aura_type::ModSwimSpeed);
+		}
+		else
+		{
+			mainSpeedMod = GetMaximumBasePoints(aura_type::ModIncreaseSpeed);
+			stackBonus = GetTotalMultiplier(aura_type::ModSpeedAlways);
+		}
 		nonStackBonus = (100.0f + static_cast<float>(GetMaximumBasePoints(aura_type::ModSpeedNonStacking))) / 100.0f;
 
 		const float bonus = nonStackBonus > stackBonus ? nonStackBonus : stackBonus;
@@ -3684,6 +3693,10 @@ namespace mmo
 		int32 slow = GetMinimumBasePoints(aura_type::ModDecreaseSpeed);
 		int32 slowNonStack = GetMinimumBasePoints(aura_type::ModSpeedNonStacking);
 		slow = slow < slowNonStack ? slow : slowNonStack;
+		if (isSwimming)
+		{
+			slow = std::min(slow, GetMinimumBasePoints(aura_type::ModSwimSpeed));
+		}
 
 		// Slow has to be <= 0
 		ASSERT(slow <= 0);

@@ -408,6 +408,25 @@ namespace mmo
 		m_realmConnector.SetSpeed(speed);
 	}
 
+	void WorldState::Command_SwimSpeed(const std::string &cmd, const std::string &args) const
+	{
+		const auto tokens = ParseCommandArgs(args);
+		if (tokens.empty())
+		{
+			ELOG("Usage: swimspeed <speed>");
+			return;
+		}
+
+		float speed = 0.0f;
+		if (!ParseFloat(tokens[0], speed) || !(speed > 0.0f))
+		{
+			ELOG("Invalid swim speed value: " + tokens[0]);
+			return;
+		}
+
+		m_realmConnector.SetSwimSpeed(std::min(50.0f, speed));
+	}
+
 	void WorldState::Command_Summon(const std::string &cmd, const std::string &args) const
 	{
 		const auto tokens = ParseCommandArgs(args);

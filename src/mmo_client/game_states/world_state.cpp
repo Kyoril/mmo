@@ -2684,6 +2684,9 @@ namespace mmo
 								 { Command_Summon(cmd, args); }, ConsoleCommandCategory::Gm, "Summons the named player to your location if such a player exists.");
 		Console::RegisterCommand("speed", [this](const std::string &cmd, const std::string &args)
 								 { Command_Speed(cmd, args); }, ConsoleCommandCategory::Gm, "Sets your movement speed to the new value in meters per second.");
+
+		Console::RegisterCommand("swimspeed", [this](const std::string &cmd, const std::string &args)
+								 { Command_SwimSpeed(cmd, args); }, ConsoleCommandCategory::Gm, "Sets your swim speed to the new value in meters per second (normal: 4.75).");
 		Console::RegisterCommand("checklos", [this](const std::string &cmd, const std::string &args)
 								 { Command_CheckLineOfSight(cmd, args); }, ConsoleCommandCategory::Gm, "Performs a server-side line of sight check from your position to the selected target and visualizes the result.");
 		Console::RegisterCommand("pos", [this](const std::string &cmd, const std::string &args)
@@ -2754,6 +2757,7 @@ namespace mmo
 		Console::UnregisterCommand("port");
 		Console::UnregisterCommand("summon");
 		Console::UnregisterCommand("speed");
+		Console::UnregisterCommand("swimspeed");
 		Console::UnregisterCommand("checklos");
 		Console::UnregisterCommand("pos");
 		Console::UnregisterCommand("targetinfo");

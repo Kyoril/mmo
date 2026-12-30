@@ -1112,6 +1112,9 @@ namespace mmo
 		case game::client_realm_packet::CheatSpeed:
 			OnCheatSpeed(opCode, buffer.size(), reader);
 			break;
+		case game::client_realm_packet::CheatSwimSpeed:
+			OnCheatSwimSpeed(opCode, buffer.size(), reader);
+			break;
 		case game::client_realm_packet::CheatCheckLineOfSight:
 			OnCheatCheckLineOfSight(opCode, buffer.size(), reader);
 			break;
@@ -3308,9 +3311,11 @@ namespace mmo
 				const bool wasMovingBackward =
 					(info.movementFlags & movement_flags::Backward) != 0 &&
 					(info.movementFlags & movement_flags::Forward) == 0;
-				const float baseSpeed = wasMovingBackward
-					? m_character->GetSpeed(movement_type::Backwards)
-					: m_character->GetSpeed(movement_type::Run);
+				const float baseSpeed = GetFastestMoveSpeed(
+					(m_lastPositionPacketFlags & movement_flags::Swimming) != 0,
+					info.IsSwimming(),
+					m_character->GetSpeed(wasMovingBackward ? movement_type::Backwards : movement_type::Run),
+					m_character->GetSpeed(wasMovingBackward ? movement_type::SwimBackwards : movement_type::Swim));
 				const float maxSpeed = baseSpeed * 1.35f;
 				const float impliedSpeed = dist / elapsed;
 
@@ -4088,6 +4093,13 @@ namespace mmo
 
 				// Calculate the speed rate
 				receivedSpeed /= baseSpeed;
+
+				// The way since the last position was still swum at the old speed. Measured against the
+				// new one it would count as cheating when a bonus ends.
+				if (typeSent == movement_type::Swim || typeSent == movement_type::SwimBackwards)
+				{
+					m_lastPositionPacketTimestamp = 0;
+				}
 				break;
 			}
 		case game::client_realm_packet::MoveRootAck:
@@ -5231,6 +5243,7 @@ namespace mmo
 		{
 			m_character->SetVigorOnSpawn(transit.vigor);
 		}
+		m_character->SetBreathOnSpawn(transit.breath);
 	}
 
 	ShardMoveState Player::GetShardMoveState() const
@@ -5425,6 +5438,8 @@ namespace mmo
 		transit.standState = static_cast<uint8>(m_character->GetStandState());
 		VigorTracker& vigor = m_character->GetVigor();
 		transit.vigor = vigor.GetMax() > 0.0f ? vigor.GetCurrent(GetAsyncTimeMs()) : -1.0f;
+		const BreathTracker& breath = m_character->GetBreath();
+		transit.breath = breath.GetCurrent(GetAsyncTimeMs()) / breath.GetMax();
 
 		LeaveWorldInstance(auth::world_left_reason::ShardChange, [this, guid, &transit]()
 			{

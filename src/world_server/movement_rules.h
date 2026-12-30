@@ -41,6 +41,18 @@ namespace mmo
 		}
 	}
 
+	/// The speed a character may have had between two positions. In water that is its swim speed, on land its
+	/// run speed, and the higher one if it went into the water or came out of it in between.
+	inline float GetFastestMoveSpeed(const bool wasSwimming, const bool isSwimming, const float landSpeed, const float swimSpeed)
+	{
+		if (wasSwimming != isSwimming)
+		{
+			return std::max(landSpeed, swimSpeed);
+		}
+
+		return isSwimming ? swimSpeed : landSpeed;
+	}
+
 	/// The movement a character arrives with after a teleport on its map. It falls until its client has found
 	/// the ground, and does nothing else.
 	///
