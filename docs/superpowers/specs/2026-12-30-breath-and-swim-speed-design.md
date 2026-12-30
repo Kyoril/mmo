@@ -1,6 +1,6 @@
 # Breath under water and swim speed
 
-Status: design, 2026-12-30, waiting for the user's approval.
+Status: design, 2026-12-30, approved by the user with the changes listed under "Decisions".
 
 ## Intent
 
@@ -25,6 +25,14 @@ after surfacing; a swim buff that gets its owner kicked as a speed hacker.
 - The maximum is changeable by game mechanics (buff, debuff); a spell can grant water breathing, without a bar.
 - Empty breath: 10 % of maximum health every 2 seconds. It can kill.
 - Swim speed can be influenced by spells.
+- 30 seconds instead of the proposed 60. No breath value is hard coded: they are game data and editable in the editor.
+- A GM command sets the swim speed on its own, like the speed command does for running.
+- God mode switches breath off.
+- With the right mouse button held, the character takes over the pitch of the camera at once while swimming, as it does with
+  the direction on land.
+- A character must not get stuck when leaving the water at a steep shore.
+- Polish: subtle bubbles and a slightly blurred picture under water; water runs down the lens from top to bottom after
+  surfacing, and rises from bottom to top when going under.
 
 Everything below is a proposal by the author.
 
@@ -32,10 +40,13 @@ Everything below is a proposal by the author.
 
 | Value | Proposal |
 |---|---|
-| Maximum breath | 60 s for every character |
+| Maximum breath | 30 s for every character (user) |
 | Refill | from empty to full in 10 s, proportionally faster or slower for other maximums |
 | First drowning damage | 2 s after breath is empty, then every 2 s |
 | Under water | water surface more than 2.0 above the feet; breathing again at 1.8 or less |
+
+All of them are fields of `CombatSettings` (section "Breath" in the editor's Combat Settings window), the drowning share and
+interval too.
 
 A character floating at the surface has its feet 1.5 below it (`swim::SurfaceMargin`), so floating never starts
 the bar. The two limits keep it from flickering.
@@ -75,7 +86,22 @@ New aura types, appended to `aura_type`:
   after Sprint has ended. A spell that should work in both places gets both effects.
 - The movement check in `world_server/player.cpp` compares swimmers with their swim speed. Today it uses the run speed
   and would count a swim speed above about 9.4 as cheating. Entering and leaving water allows the higher of the two.
-- The GM speed command scales swimming by the same factor as running.
+- The GM speed command stays as it is for running. The new `swimspeed <value>` sets the base swim speed, backwards in proportion.
+
+## Swim controls
+
+Cause: `PlayerController` adds up mouse movement from zero and never looks at the camera, so camera and character drift apart.
+
+- While swimming with the right mouse button held, the pitch is the camera's pitch, limited to 80 degrees. Without it the
+  character keeps its pitch; the left button only turns the camera.
+- At the surface, looking down less than 25 degrees swims along the surface. The camera normally looks down on the character,
+  and without this every stroke at the surface would be a dive.
+- The camera no longer returns to its default pitch on its own while swimming; the next right click would dive.
+
+## Steep shores
+
+Cause, found with random shores (79 of 96 trapped the character, 0 after the fix): the surface cap in `HandleSwimming` set the
+height without a collision test and pressed the body into the ground. It now sweeps down and slides.
 
 ## Client
 
@@ -94,6 +120,13 @@ New aura types, appended to `aura_type`:
 
 - Game protocol version 0x3d to 0x3e (fields, transit data), recorded in `docs/protocol_versions.md`.
 - The spell editor offers the three new aura types.
+
+## Under water picture
+
+The underwater pass (`PS_Underwater.hlsl`) gets a slight blur and sparse rising bubbles. A water film on the lens follows its own
+phase: going under it rises from the bottom, after surfacing it runs off to the bottom within about 1.5 s with a few trails. The
+pass therefore keeps running until the lens is dry, without fog and caustics. One console variable (`gxWaterLens`) turns bubbles,
+blur and film off.
 
 ## Content
 
