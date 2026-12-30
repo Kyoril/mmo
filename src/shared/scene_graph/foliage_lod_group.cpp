@@ -94,18 +94,18 @@ namespace mmo
 		return level == plant.level ? plant.progress : plant.progress - 1.0f;
 	}
 
-	void FoliageLodGroup::Update(const std::vector<Vector3>& viewpoints, const float distanceScale, const float deltaSeconds)
+	bool FoliageLodGroup::Update(const std::vector<Vector3>& viewpoints, const float distanceScale, const float deltaSeconds)
 	{
 		if (viewpoints.empty())
 		{
-			return;
+			return false;
 		}
 
 		// A plant in transition keeps its goal, so once it is there it may be due for another one
 		const bool fadeEnded = AdvanceFades(deltaSeconds);
 		if (!fadeEnded && distanceScale == m_distanceScale && AllWithin(viewpoints, m_viewpoints, m_updateDistance))
 		{
-			return;
+			return false;
 		}
 
 		const bool leap = !AllWithin(viewpoints, m_viewpoints, LeapDistance);
@@ -138,6 +138,7 @@ namespace mmo
 			}
 		}
 		RebuildLists();
+		return true;
 	}
 
 	bool FoliageLodGroup::AdvanceFades(const float deltaSeconds)
