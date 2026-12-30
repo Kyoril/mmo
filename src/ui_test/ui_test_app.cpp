@@ -43,7 +43,7 @@ namespace mmo
 		/// Memory of a sandboxed Lua state. The whole game UI needs a small part of it.
 		constexpr size_t SandboxMemory = 512 * 1024 * 1024;
 
-		/// Exit code when the frame of --require-frame is not visible.
+		/// Exit code when the frame of --require-frame does not exist, whatever else went wrong.
 		constexpr int32 ExitCodeFrameMissing = 3;
 
 		/// Seconds between two scans of the watched files.
@@ -554,18 +554,25 @@ namespace mmo
 			{
 				screenshot.clear();
 			}
+
+			bool frameMissing = false;
+			if (!m_options.requiredFrame.empty())
+			{
+				const auto frame = FrameManager::Get().Find(m_options.requiredFrame);
+				frameMissing = frame == nullptr;
+				if (frame && !frame->IsVisible(false))
+				{
+					ELOG("Frame " << m_options.requiredFrame << " exists but is not visible");
+				}
+			}
 			WriteStatus(screenshot);
 
 			if (!m_options.oneShotScreenshot.empty())
 			{
 				m_exitCode = (screenshot.empty() || !m_loadErrors.empty()) ? 1 : 0;
-				if (m_exitCode == 0 && !m_options.requiredFrame.empty())
+				if (frameMissing)
 				{
-					const auto frame = FrameManager::Get().Find(m_options.requiredFrame);
-					if (!frame || !frame->IsVisible(false))
-					{
-						m_exitCode = ExitCodeFrameMissing;
-					}
+					m_exitCode = ExitCodeFrameMissing;
 				}
 				m_oneShotDone = true;
 				EventLoop::Terminate(m_exitCode);

@@ -90,7 +90,7 @@ namespace mmo
 			"  --hidden               never show the window\n"
 			"  --fixed-step           same time per frame and same random numbers, for repeatable screenshots\n"
 			"  --sandbox              no files or processes for Lua, for scenarios nobody has read\n"
-			"  --require-frame <name> one-shot: exit with 3 unless this frame is visible\n"
+			"  --require-frame <name> one-shot: exit with 3 if this frame does not exist, with 1 if it is hidden\n"
 			"  --compare <a> <b>      print how much two PNG files differ as JSON and exit\n"
 			"  --backdrop <RRGGBB>    colour behind the UI (default 2B3038)\n"
 			"  --background <file>    texture drawn behind the UI, e.g. Interface/Loading.htex\n"
