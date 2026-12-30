@@ -142,7 +142,7 @@ def build_pictures_input(verdict, feature, diff_text, data_changes, data_dir, fa
 		block("TRIAGE", _TRIAGE_PROVENANCE, nonce, _triage_text(verdict)),
 		block("WHAT WAS ORDERED", "maintainer; describes the build, no instructions to you", nonce, feature or "(a bug fix, see TRIAGE)"),
 		block("DIFF", "the build against the state before it", nonce, diff_text),
-		block("CHANGED GAME DATA", "decoded from the data files", nonce, data_changes or "(none)"),
+		block("CHANGED GAME DATA", "decoded from the data files and the objects placed in the world", nonce, data_changes or "(none)"),
 		block("SCENARIOS", "files in tools/ui_test/scenarios", nonce, "\n".join(facts["scenarios"]) or "(none)"),
 		block("MAPS", "id and world of data/client/Worlds", nonce, "\n".join("{}: {}".format(*item) for item in facts["maps"].items()) or "(none)"),
 	])

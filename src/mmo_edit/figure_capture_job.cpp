@@ -109,7 +109,13 @@ namespace mmo
 			}
 			else if (!clip.empty())
 			{
-				ELOG("Figure capture: the model has no animation " << clip);
+				String known;
+				const auto skeleton = figure->GetSkeleton();
+				for (uint16 i = 0; skeleton && i < skeleton->GetNumAnimations(); ++i)
+				{
+					known += (known.empty() ? "" : ", ") + skeleton->GetAnimation(i)->GetName();
+				}
+				ELOG("Figure capture: the model has no animation " << clip << ", only " << known);
 				return capture_target_result::Missing;
 			}
 

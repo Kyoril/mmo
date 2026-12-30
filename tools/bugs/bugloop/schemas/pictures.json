@@ -116,6 +116,61 @@
 							"time"
 						],
 						"additionalProperties": false
+					},
+					{
+						"type": "object",
+						"properties": {
+							"kind": {
+								"type": "string",
+								"enum": [
+									"figure"
+								]
+							},
+							"title": {
+								"type": "string"
+							},
+							"creature": {
+								"type": "integer"
+							},
+							"model": {
+								"type": "integer"
+							},
+							"items": {
+								"type": "array",
+								"items": {
+									"type": "integer"
+								}
+							},
+							"animation": {
+								"type": "string"
+							},
+							"view": {
+								"type": "string",
+								"enum": [
+									"front",
+									"back",
+									"side"
+								]
+							},
+							"crop": {
+								"type": "string",
+								"enum": [
+									"full",
+									"upper"
+								]
+							}
+						},
+						"required": [
+							"kind",
+							"title",
+							"creature",
+							"model",
+							"items",
+							"animation",
+							"view",
+							"crop"
+						],
+						"additionalProperties": false
 					}
 				]
 			}

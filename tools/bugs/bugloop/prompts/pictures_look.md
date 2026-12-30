@@ -12,7 +12,8 @@ For pictures of the build ("side": "after"):
 - `good`: it clearly shows what its title says. Small flaws around it do not matter.
 - `reframe`: it does not (wrong window, hidden, cut off, too small, a script error), and another order would. Put
   the complete new order into `order`, with the fields and rules of the first one. For windows the README, mocks and scenarios
-  are in `tools/ui_test/`; for places turn, move or tilt the camera, or aim at a `point`. Only possible while the input says that corrections are left.
+  are in `tools/ui_test/`; for places turn, move or tilt the camera, or aim at a `point`; for
+  figures change `view` or `crop`, or correct the id that `problem` names. Only possible while the input says that corrections are left.
 - `drop`: no picture can show it, or no corrections are left. Say why in `reason`, one short German sentence for
   the maintainer.
 

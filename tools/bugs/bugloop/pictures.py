@@ -11,6 +11,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 
 from . import data_diff, gamedata_text, inputs, verdicts
@@ -28,19 +29,25 @@ LOCK_WAIT_SECONDS = 120
 PROGRAMS = ("ui_test", "mmo_edit")
 SCENARIOS = "tools/ui_test/scenarios"
 # What the AI may order. Kinds are added here once the tools can take them.
-KINDS = ("window", "place")
+KINDS = ("window", "place", "figure")
 WINDOW_SIZES = ((640, 1920), (360, 1080))
 # Exit code of the tools when what the picture is about does not exist.
 EXIT_MISSING = 3
 # Share of changed pixels up to which a pair counts as the same. ui_test repeats itself exactly.
 # Two runs of the editor differed by at most 0.000035 at water, smoke and grass.
-SAME_UP_TO = {"window": 0.0, "place": 0.0002}
+SAME_UP_TO = {"window": 0.0, "place": 0.0002, "figure": 0.0002}
 TARGETS = ("creature", "object", "areaTrigger", "point")
 PLACE_SIZE = "1280x720"
+# How far around the camera creatures and objects stand in the picture, in metres.
+PLACE_SPAWNS = "120"
+MAX_ITEMS = 12
+EDITOR_DATA = "data/editor/data/"
+CLIENT_DATA = "data/client/ClientDB/"
 
 NO_PICTURE_NEEDED = "Die Änderung betrifft nur Server, Tests, Werkzeuge oder Dokumentation."
 GAVE_UP = "Die Bilder ließen sich in {} Versuchen nicht aufnehmen."
 
+_CLIP = re.compile(r"[A-Za-z0-9_ .|-]{0,100}")
 _FRAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,99}")
 _SERVER_ONLY = ("src/login_server/", "src/realm_server/", "src/world_server/", "src/shared/game_server/", "src/tests/", "src/e2e_client/",
 	"tools/", "docs/", "e2e/", ".github/")
@@ -88,7 +95,27 @@ def check_order(order, facts):
 		return "kind must be one of " + ", ".join(KINDS)
 	if not isinstance(order.get("title"), str) or not order["title"].strip():
 		return "title is empty"
-	return {"window": _check_window, "place": _check_place}[order["kind"]](order, facts)
+	return {"window": _check_window, "place": _check_place, "figure": _check_figure}[order["kind"]](order, facts)
+
+
+def _is_id(value, low=1):
+	return isinstance(value, int) and _number(value, low, 2 ** 31)
+
+
+def _check_figure(order, facts):
+	"""Whether the ids exist is left to the editor, which names the one that does not."""
+	creature, model, items = order.get("creature"), order.get("model"), order.get("items")
+	if not _is_id(creature, 0) or not _is_id(model, 0) or bool(creature) == bool(model):
+		return "give either creature or model, the other is 0"
+	if not isinstance(items, list) or not all(_is_id(item) for item in items) or len(items) > MAX_ITEMS:
+		return "items must be at most {} ids".format(MAX_ITEMS)
+	if creature and items:
+		return "items are for a model; a creature wears what its data says"
+	if not isinstance(order.get("animation"), str) or not _CLIP.fullmatch(order["animation"]):
+		return "animation must be the name of a clip"
+	if order.get("view") not in ("front", "back", "side") or order.get("crop") not in ("full", "upper"):
+		return "view must be front, back or side, crop full or upper"
+	return None
 
 
 def _check_place(order, facts):
@@ -100,7 +127,7 @@ def _check_place(order, facts):
 		point = order.get("point")
 		if not isinstance(point, list) or len(point) not in (2, 3) or not all(_number(value, -20000, 20000) for value in point):
 			return "point must be [x, z] or [x, y, z]"
-	elif not all(isinstance(order.get(key), int) and _number(order[key], 0, 2 ** 31) for key in ("id", "index")):
+	elif not all(_is_id(order.get(key), 0) for key in ("id", "index")):
 		return "id and index must be whole numbers from 0"
 	for key, low, high in (("distance", 1, 150), ("yaw", 0, 360), ("pitch", -80, 30), ("time", 0, 1)):
 		if not _number(order.get(key), low, high):
@@ -116,6 +143,21 @@ def read_maps(decoder, worktree_path):
 		return {entry.id: entry.directory for entry in maps.entry if _FRAME.fullmatch(entry.directory)}
 	except Exception:  # without the data no places can be ordered; the windows still can
 		return {}
+
+
+def data_copies_differ(worktree_path, changes):
+	"""Whether a changed data file is not the same for editor and client. Pictures show the client's looks and the
+	editor's creatures, so with two different copies players may see something else."""
+	for name in {os.path.basename(change.path) for change in changes
+			if change.path.endswith(".data") and change.path.startswith((EDITOR_DATA, CLIENT_DATA))}:
+		copies = []
+		for folder in (EDITOR_DATA, CLIENT_DATA):
+			with contextlib.suppress(FileNotFoundError):
+				with open(os.path.join(worktree_path, *folder.split("/"), name), "rb") as handle:
+					copies.append(handle.read())
+		if len(copies) == 2 and copies[0] != copies[1]:
+			return True
+	return False
 
 
 def _check_window(order, facts):
@@ -136,11 +178,27 @@ def _check_window(order, facts):
 	return None
 
 
+def placed_object(content):
+	"""What a .wobj file places, as "model at [x, y, z]"; "nothing" for a file that does not exist."""
+	if not content:
+		return "nothing"
+	offset = 8 + struct.unpack_from("<I", content, 4)[0] + 8 + 8  # version chunk, header of the entity chunk, unique id
+	length = struct.unpack_from("<H", content, offset)[0]
+	asset = content[offset + 2:offset + 2 + length].decode("utf-8")
+	return "{} at [{}]".format(asset, ", ".join("{:.2f}".format(value) for value in struct.unpack_from("<3f", content, offset + 2 + length)))
+
+
 def data_changes(decoder, worktree, changes, base, head):
-	"""The changed values of the game data as text, one per line."""
+	"""The changed values of the game data and the objects placed in the world as text, one per line."""
 	lines = []
 	for change in changes:
-		if decoder is None or not change.path.startswith("data/editor/data/") or not change.path.endswith(".data"):
+		if change.path.startswith("data/client/Worlds/") and change.path.endswith(".wobj"):
+			with contextlib.suppress(struct.error, UnicodeDecodeError):
+				before, after = [placed_object(worktree.file_bytes(rev, change.path)) for rev in (base, head)]
+				# Same place and model: something else about it changed, for example how it is turned.
+				lines.append("world {}: {}".format(change.path.split("/")[3], after + " changed" if before == after else before + " -> " + after))
+			continue
+		if decoder is None or not change.path.startswith(EDITOR_DATA) or not change.path.endswith(".data"):
 			continue
 		stem = os.path.splitext(os.path.basename(change.path))[0]
 		try:
@@ -181,11 +239,14 @@ class Photographer:
 
 	def take(self, order, scenario_text, name, world="", timeout=SHOT_SECONDS):
 		"""Takes one picture of the commit that is checked out now, to <folder>/<name>.png. `world`: name of the world of a place."""
-		for stale in (self.path(name), os.path.join(self.folder, "status.json"), os.path.join(self.folder, "capture_view.log")):
+		for stale in (self.path(name), os.path.join(self.folder, "status.json"), os.path.join(self.folder, "capture_view.log"),
+				os.path.join(self.folder, name + ".json.log")):
 			if os.path.exists(stale):
 				os.remove(stale)
 		if order["kind"] == "window":
 			return self._take_window(order, scenario_text, name, timeout)
+		if order["kind"] == "figure":
+			return self._take_figure(order, name, timeout)
 		return self._take_place(order, name, world, timeout)
 
 	def _take_window(self, order, scenario_text, name, timeout):
@@ -215,9 +276,18 @@ class Photographer:
 		with open(os.path.join(self.folder, name + ".json"), "w", encoding="utf-8") as handle:
 			json.dump(shot, handle)
 		return self._take_editor(["--capture-view", "Worlds/{0}/{0}.hwld".format(world), "--aim", name + ".json", "--out", name + ".png",
-			"--size", PLACE_SIZE, "--grass", "--foliage-lods", "--fog", "--repeatable", "--warmup", "90"], name, timeout)
+			"--size", PLACE_SIZE, "--grass", "--foliage-lods", "--fog", "--repeatable", "--warmup", "90", "--spawns", PLACE_SPAWNS], "capture_view.log", name, timeout)
 
-	def _take_editor(self, arguments, name, timeout):
+	def _take_figure(self, order, name, timeout):
+		shot = {"creature": order["creature"]} if order["creature"] else {"model": order["model"], "items": order["items"]}
+		if order["animation"]:
+			shot["animation"] = order["animation"]
+		shot.update(view=order["view"], crop=order["crop"], out=name + ".png")
+		with open(os.path.join(self.folder, name + ".json"), "w", encoding="utf-8") as handle:
+			json.dump({"shots": [shot]}, handle)
+		return self._take_editor(["--capture-figures", name + ".json"], name + ".json.log", name, timeout)
+
+	def _take_editor(self, arguments, log, name, timeout):
 		config = os.path.join(self.folder, "config")
 		os.makedirs(config, exist_ok=True)
 		data = os.path.join(self.root, "data").replace(os.sep, "/")
@@ -232,8 +302,9 @@ class Photographer:
 		if completed is None:
 			return Shot(False, False, error)
 		try:
-			with open(os.path.join(self.folder, "capture_view.log"), "r", encoding="utf-8", errors="replace") as handle:
-				last = "; ".join(line.strip() for line in handle.readlines()[-3:])[:600]
+			with open(os.path.join(self.folder, log), "r", encoding="utf-8", errors="replace") as handle:
+				lines = [line.strip() for line in handle]
+			last = "; ".join([line for line in lines if "apture: " in line][-3:] or lines[-3:])[:1000]
 		except OSError:
 			last = ""
 		if completed.returncode == EXIT_MISSING:
@@ -332,7 +403,11 @@ class Session:
 				with self._locked():
 					shots = self._take(orders, scenarios, facts, "after")
 			if accepted:
+				differ = data_copies_differ(self.worktree.path, changes)
 				self._add_before(accepted, scenarios, changes, base)
+				for entry in accepted.values() if differ else ():
+					if entry["order"]["kind"] != "window":
+						entry["note"] = "data-differs"
 		except OutOfTime:
 			self.log("pictures: out of time with {} finished".format(len(accepted)))
 			if not accepted:

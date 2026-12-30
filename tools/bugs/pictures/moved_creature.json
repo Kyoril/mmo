@@ -11,6 +11,10 @@
  "diff": "Binary files a/data/editor/data/maps.data and b/data/editor/data/maps.data differ\n",
  "data_changes": "maps entry[id=0].unitspawns[15].positionx: 295.0 -> 297.0",
  "expect": {
-  "state": "none"
+  "state": "ready",
+  "kinds": [
+   "place"
+  ],
+  "most": 2
  }
 }
