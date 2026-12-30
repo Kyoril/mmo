@@ -105,7 +105,9 @@
  "fords": [
   {"way": "Windmühlen und Höfe", "water": "Kornbach", "at": [-1586.5, 175.3], "radius": 22.0},
   {"way": "Ostwald", "water": "Stiller Bach", "at": [769.5, -1500.9], "radius": 22.0},
-  {"way": "Furt nach Greenvale", "water": "Grenzfluss Greenvale", "at": [-1891.7, 2237.7], "radius": 27.0}
+  {"way": "Furt nach Greenvale", "water": "Grenzfluss Greenvale", "at": [-1891.7, 2237.7], "radius": 27.0},
+  {"way": "Nebelschlucht", "water": "Abfluss des Fallbeckens", "at": [-1068.5, -1083.0], "radius": 11.0},
+  {"way": "Nebelschlucht Suedrand", "water": "Waldbach", "at": [-941.0, -995.0], "radius": 13.0}
  ],
  "plots": {"Windmühlenhügel": {"at": [-1900, 620], "radius": 42, "built": "Site_Kornland_Mitte"}, "Wegkreuz mit Kornspeicher": {"at": [-1600, 1150], "radius": 48, "built": "Site_Kornland_Mitte"}, "Höfe und Weiden": {"at": [-1400, 690], "radius": 50, "built": "Site_Kornland_Hof"}, "Grenzkaserne": {"at": [-2130, 1330], "radius": 55, "built": "Site_Kornland_Kaserne"}, "Verlassener Hof": {"at": [-1700, 170], "radius": 38, "built": "Site_Kornland_Wuestung"}, "Fischerhafen": {"at": [-528, 2690], "radius": 46, "built": "Site_Meres_Hafen"}, "Schilfmoor, Aalwehre": {"at": [-830, 2045], "radius": 26, "built": "Site_Meres_Moor"}, "Pfahlbauten im Schilf": {"at": [-115, 2441], "radius": 38, "built": "Site_Meres_Schilfdorf"}, "Wassermühle": {"at": [-484, 1840], "radius": 28, "built": "Site_Meres_Wassermuehle"}, "Akademie der Magister": {"at": [950, 1780], "radius": 70}, "Gutshof, Obstgärten": {"at": [470, 2380], "radius": 55}, "Zollburg": {"at": [1520, 2330], "radius": 48}, "Greystone-Pass": {"at": [860, -200], "radius": 26}, "Eisenmine, Schmelze": {"at": [960, 680], "radius": 45}, "Reiterposten": {"at": [1560, 960], "radius": 48}, "Festungsruine": {"at": [2030, 130], "radius": 48}, "Altes Schlachtfeld": {"at": [1560, 380], "radius": 65}, "Sägewerk": {"at": [-810, -620], "radius": 45}, "Waldwacht": {"at": [-700, -1480], "radius": 32}, "Grenzbrücke, Herberge": {"at": [-318, -1882], "radius": 38}, "Stiller Hain": {"at": [780, -1500], "radius": 32}, "Nebelschlucht": {"at": [-1150, -1150], "radius": 25}},
  "old_ground": [

@@ -419,6 +419,52 @@ the client (6.2 km). About 80 frames took longer than 33 ms on the way, mostly f
 
 Built plots name their world model in the plan (`"built"`); the test no longer asks for a clearing there.
 
+## The Misty Gorge
+
+The sample piece for the rest of the Nordwald (x −1290…−840, z −1330…−970). The story behind it: the forest brook has cut
+through the plateau. On the northern rim a tarn runs over, its water falls 30 m into the gorge, and long ago a giant fell
+across it. The brook itself has almost no fall here (its level drops by 1.2 m on the whole way), so the big drop comes from the
+side.
+
+| Room | At (x, z) | What to look at |
+|---|---|---|
+| East entrance | −858 / −1037 | the walls close in, the fall is heard before it is seen |
+| Lookout (Kanzel) | −989 / −1064 | a ledge at half height, view of the fall, the pool and the trunk |
+| Fall and pool | −1062 / −1122 | 30 m of water in front of a grotto; a trail leads through behind it |
+| Fallen giant | −1106 / −1083 | the bridge between both rims, 28 m above the brook, 3 to 3.5 m wide |
+| Cauldron and green ground | −1140…−1240 / −1120…−1210 | giants on the floor, tree ferns, butterbur |
+| Tarn on the northern rim | −1050 / −1172 | the water that feeds the fall |
+| Ford of the southern rim | −941 / −995 | stepping stones through the forest brook |
+
+Three ways: along the bottom, the round over both rims and the trunk, and the short climb to the lookout. The walls and the
+trunk are world models (`Site_Gorge_NW`, `_NO`, `_SW`, `_SO`, `_Fall`, `_Stamm`, `_Steine`), the plants come from `gorge(g)` in
+`RingLand` with the controls `GorgeFloor`, `GorgeRock` and `GorgeWater`.
+
+- **Steep faces are rock models, the terrain only fills them from behind.** A rock wall has an open back. The ground is drawn up
+  to the back of every wall, and it is kept under the skin of the rock at the front. Otherwise it shows as dark holes between
+  the stones, because steep terrain in the shade is almost black. The materials of the rock are two-sided for the places
+  where one can look over the edge.
+- **Keep the line of sight free on purpose.** Raised ground and two walls had closed the view from the lookout to the fall. Below
+  a viewpoint stand only low ledges, and two plots keep the trees away.
+- **Water and ground of two levels in one place need a mask.** The tarn is filled by a second import. Without a mask at the edge its
+  quads stood as white slivers over the grotto.
+- **A ford is a flat stretch in the bed.** The height of the ground is held at 0.4 to 0.55 m below the water, 3 to 6 m to each side of
+  the way. Both fords are in `plan.json`, so the test wades through them.
+- **A mask that depends on the water level must end at the bank.** The trail faded out wherever the ground lay below the level of
+  the nearest water, even far away from it. Three gaps in the ways came from that.
+- **Clear the plants of the old brook before you build a new one.** The pages kept 1,200 reeds, stones and black bushes that no
+  generator owned any more.
+- **The names of the ways start with "Ring road / "**, so that the tests for grade, gaps and obstacles follow them.
+
+Frame times at 2560 x 1440 (median of three rounds, ms), against the market square of Haven (18.4 to 20.2 GPU, 18.1 to 20.6 CPU):
+
+| | East entrance | From afar | Lookout | Fall | Pool | Behind the fall | Trunk from below | On the trunk | Cauldron | Green ground | West exit | Tarn |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| GPU | 11.3 | 11.0 | 9.4 | 9.3 | 13.9 | 12.2 | 9.6 | 9.0 | 14.1 | 12.9 | 11.6 | 10.0 |
+| CPU | 13.1 | 14.2 | 12.0 | 11.9 | 18.8 | 14.4 | 12.2 | 10.8 | 17.8 | 15.8 | 12.0 | 12.2 |
+
+A figure walked all ways in the client with collision and real servers (1.3 km) and arrived everywhere without getting stuck.
+
 ## Frame times
 
 GPU time in ms, measured on 2026-12-26 with `mmo_edit --capture-view … --frames 90` at 2560x1440 on an RTX 2080 Ti: the median
