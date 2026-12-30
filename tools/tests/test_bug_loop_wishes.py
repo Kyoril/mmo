@@ -379,6 +379,69 @@ class DataFieldTests(WishCase):
 		self.loop.poll_once()
 		self.assertEqual(self.bug(), ("triaged", "design_request", ""))
 
+	def outage_in_the_repair_round(self):
+		"""A refix breaks the schema and Claude goes down in the repair round; the API only takes back an implement."""
+		self.approved(self.BROKEN, self.ADDED, action="refix", category="feature", status="pr_open", self_correct_rounds=2)
+		self.worktree.branch_heads[base.BRANCH] = "head0"
+
+		def on_fix():
+			head = "head{}".format(self.calls("fix"))
+			self.worktree.head_ = head
+			self.worktree.branch_heads[base.BRANCH] = head
+			if self.calls("fix") == 1:
+				self.runner.down = self.LOGGED_OUT
+				self.state.set_ship_mandate(BUG_ID, [PROTO, base.FIX_PATH, base.TEST_PATH], [], self.now)
+		self.runner.on_fix = on_fix
+		self.api.update_errors.append((lambda _, fields: fields.get("decisionConsumed") is False, http_error(409)))
+		self.loop.poll_once()
+		self.assertEqual(self.bug()[:2], ("triaged", "design_request"))
+
+	def claude_returns(self):
+		self.runner.down = None
+		self.now += base.datetime.timedelta(minutes=self.loop.config.claude_retry_minutes + 1)
+		self.loop.poll_once()
+
+	def test_a_wish_declined_while_its_build_waits_is_not_built(self):
+		self.outage_in_the_repair_round()
+		self.api.bugs[BUG_ID].update(status="wontfix", decision=None, triage={"category": "declined"})
+		self.claude_returns()
+		self.assertEqual(self.calls("fix"), 1)
+		self.assertEqual(self.bug()[:2], ("wontfix", "declined"))
+
+	def test_a_build_that_waits_for_claude_is_made_up_for_without_an_answer(self):
+		self.outage_in_the_repair_round()
+		self.claude_returns()
+		self.assertEqual(self.calls("fix"), 2)
+		self.assertEqual(self.bug()[:2], ("pr_open", "feature"))
+
+	def test_the_wish_stays_claimed_between_the_repair_rounds(self):
+		self.approved(self.BROKEN, self_correct_rounds=2)
+		self.worktree.branch_heads[base.BRANCH] = "head1"
+		seen = []
+		prepare = self.worktree.prepare
+		self.worktree.prepare = lambda: (seen.append((self.api.bugs[BUG_ID]["status"], self.api.bugs[BUG_ID].get("prUrl"))), prepare())[1]
+		self.loop.poll_once()
+		self.assertEqual(seen[1], ("in_progress", ""))
+
+	def test_a_repair_round_that_cannot_start_leaves_an_unanswered_wish(self):
+		self.approved(self.BROKEN, action="refix", category="feature", status="pr_open", self_correct_rounds=2)
+		self.worktree.branch_heads[base.BRANCH] = "head0"
+
+		def on_fix():
+			self.worktree.head_ = self.worktree.branch_heads[base.BRANCH] = "head1"
+			self.worktree.prepare_error = gitops.GitError("no network")
+		self.runner.on_fix = on_fix
+		self.loop.poll_once()
+		self.assertEqual(self.bug(), ("triaged", "design_request", ""))
+
+	def test_the_client_schemas_are_checked_like_the_game_data_schemas(self):
+		self.approved(self.BROKEN)
+		path = "src/shared/client_data/items.proto"
+		self.worktree.changes_ = base.BENIGN_CHANGES + [base.guard.FileChange(path, 1, 0, False)]
+		self.worktree.diff = self.worktree.diff.replace(PROTO, path)
+		self.loop.poll_once()
+		self.assertEqual(self.bug(), ("triaged", "design_request", ""))
+
 	def test_a_bug_fix_may_not_touch_the_schema(self):
 		self.approved(self.ADDED)
 		self.api.bugs[BUG_ID].update(status="new", triage=None, decision=None)

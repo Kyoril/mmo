@@ -660,16 +660,27 @@ class SchemaTests(unittest.TestCase):
 	PATH = "src/shared/proto_data/items.proto"
 
 	def run_schema(self, path=PATH, feature=True, result=(["Item.dye = 9 (optional uint32)"], [])):
-		def check():
+		def check(folder):
+			self.folders.append(folder)
 			if isinstance(result, Exception):
 				raise result
 			return result
 
+		self.folders = []
 		diff = raw_diff(path, (3, 0, 4, 1, [], ["	optional uint32 dye = 9;"]))
 		return guard.evaluate([FileChange(path, 1, 0, False)], diff, feature=feature, check_schema=check)["reasons"]
 
 	def test_an_approved_wish_may_add_fields(self):
 		self.assertEqual(self.run_schema(), ["adds data fields: Item.dye = 9 (optional uint32)"])
+
+	def test_the_client_schemas_are_judged_by_their_own_folder(self):
+		path = "src/shared/client_data/items.proto"
+		self.assertEqual(self.run_schema(path=path, result=([], ["Item.id was removed"])), ["schema: Item.id was removed"])
+		self.assertEqual(self.folders, ["src/shared/client_data/"])
+		self.run_schema()
+		self.assertEqual(self.folders, ["src/shared/proto_data/"])
+		self.run_schema(path=path, feature=False)
+		self.assertEqual(self.folders, [])
 
 	def test_a_violation_is_named(self):
 		self.assertEqual(self.run_schema(result=([], ["Item.id was removed"])), ["schema: Item.id was removed"])

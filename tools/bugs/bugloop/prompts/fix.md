@@ -57,6 +57,7 @@ schema before and after and refuses anything but additions:
 - Never remove, rename, renumber or retype anything, change a default, make a field `required`, add to
   an existing `oneof`, or take a number out of a `reserved` line: every existing data file is stored
   with this schema.
+- The client's own schemas, `src/shared/client_data/*.proto`, follow the same rules and are checked too.
 - An entry without the new field behaves exactly as today, and a test shows it.
 - Follow the field through everything that reads the data: server, client, editor, and the exporters
   and tools under `tools/` that list fields. Prefer an existing field when one fits.

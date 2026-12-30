@@ -34,7 +34,8 @@ Design: `docs/superpowers/specs/2026-12-30-feedback-hub-loop-design.md`.
 
 ### New data fields
 
-An approved wish, and nothing else, may add to `src/shared/proto_data/*.proto`. `bugloop/proto_additions.py`
+An approved wish, and nothing else, may add to `src/shared/proto_data/*.proto`. What it changes in the
+client's `src/shared/client_data/*.proto` must be additions as well. `bugloop/proto_additions.py`
 compiles the schemas before and after (with `protoc` of the main checkout's build) and compares them:
 new `optional`/`repeated` fields, messages, enum values at the end and files pass and are named among
 the park reasons ("adds data fields: ..."). Everything else (removed, renamed, renumbered or retyped

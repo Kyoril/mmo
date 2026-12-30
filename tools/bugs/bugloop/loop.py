@@ -957,8 +957,8 @@ class BugLoop:
 		guard_result = guard.evaluate(changes, diff_text,
 			load_data=lambda path: (self.worktree.file_bytes(base, path), self.worktree.file_bytes(head, path)),
 			decoder=self.decoder, max_lines=self.config.max_changed_lines, max_entries=self.config.max_changed_data_entries,
-			feature=wish, check_schema=lambda: proto_additions.check(self.worktree.schema_sources(base), self.worktree.schema_sources(head),
-				getattr(self.decoder, "protoc", None)))
+			feature=wish, check_schema=lambda folder: proto_additions.check(
+				self.worktree.schema_sources(base, folder), self.worktree.schema_sources(head, folder), getattr(self.decoder, "protoc", None)))
 		self._write(bug_id, "guard.json", guard_result)
 		violations = ["guard: " + reason for reason in guard_result["reasons"] if reason.startswith(guard.SCHEMA_VIOLATION)]
 		if violations:
@@ -1088,9 +1088,15 @@ class BugLoop:
 			"; ".join(reasons)[:500]))
 		note = "self-correcting (round {} of {}): {}".format(round_no, self.config.self_correct_rounds, "; ".join(reasons))[:1800]
 		if rebuild:
-			# Nothing here may be offered for shipping, so an interrupted round leaves an unanswered wish.
-			self._release(bug_id, "triaged", note, triage={"category": "design_request"}, prUrl="")
-			self._fix(bug_id, guidance=guidance, feature=feature, self_correct=True, rebuild=True)
+			# Nothing here may be offered for shipping. The claim is kept, so nobody answers the wish in between;
+			# without a branch an interrupted round leaves it unanswered (_release_stale_claims).
+			self._update(bug_id, note=note, prUrl="")
+			try:
+				self._fix(bug_id, guidance=guidance, feature=feature, self_correct=True, rebuild=True)
+			except Exception:
+				self.log(traceback.format_exc())
+				self._safe_release(bug_id, "the repair of the build failed in the loop; decide again", triage={"category": "design_request"}, prUrl="")
+				self._finish(bug_id, "loop-error")
 			return True
 		# Parked on paper first: an interrupted or failed round leaves a reviewable candidate behind.
 		self._update(bug_id, status="pr_open", prUrl="branch:" + branch, release_claim=True, note=note)
@@ -1217,6 +1223,7 @@ class BugLoop:
 	def _approval_waits(self, bug_id, description, note):
 		"""Puts an approved wish back as approved: the decision is pending again and shows as such. An API
 		that cannot do that gets the build from this loop's own list instead."""
+		self._drop_queued_ship(bug_id)  # an earlier ship decision was about the build that is gone
 		try:
 			bug = self._release(bug_id, "triaged", note, triage={"category": "design_request"}, decisionConsumed=False)
 			decision = bug.get("decision") or {}
@@ -2020,6 +2027,12 @@ class BugLoop:
 			worked = True
 		return worked
 
+	def _still_waits(self, bug):
+		"""Whether a deferred build still has its approval: the wish looks as _approval_waits left it."""
+		if bug.get("status") == "in_progress":
+			return bug.get("claimedBy") == self.config.worker  # that update never arrived
+		return bug.get("status") == "triaged" and (bug.get("triage") or {}).get("category") == "design_request"
+
 	def _replay_deferred(self):
 		"""Runs the refix and implement decisions a Claude outage interrupted, in their order."""
 		deferred = self.state.data.get("deferred_decisions") or []
@@ -2034,9 +2047,13 @@ class BugLoop:
 				if action == "refix":
 					self._refix(bug_id, guidance)
 				elif action == "implement":
-					decision = self.api.show(bug_id).get("decision") or {}
+					bug = self.api.show(bug_id)
+					decision = bug.get("decision") or {}
 					if decision.get("action") == "implement" and not decision.get("consumedAt"):
 						continue  # pending in the API after all: it runs as a decision, once
+					if not self._still_waits(bug):
+						self.log("bug {}: answered or changed meanwhile ({}); not built".format(bug_id, bug.get("status")))
+						continue
 					self._implement(bug_id, guidance)
 			except WorktreeUnavailable:
 				self._defer_decision(bug_id, action, guidance)

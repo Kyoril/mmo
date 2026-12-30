@@ -310,7 +310,7 @@ class FakeWorktree:
 
 	schemas = None
 
-	def schema_sources(self, rev):
+	def schema_sources(self, rev, folder):
 		return dict((self.schemas or {}).get(rev) or {})
 
 	def file_bytes(self, rev, path):

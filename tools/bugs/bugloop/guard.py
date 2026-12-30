@@ -76,8 +76,9 @@ PROTECTED_PREFIXES = (
 	".github/", ".claude/", ".agents/", "deploy/", "cmake/", "deps/",
 	"CLAUDE.md", "compose.yml", ".gitmodules", ".gitignore",
 )
-# The game data schemas: protected, except that an approved wish may add to them (proto_additions.py).
-SCHEMA_FILE = re.compile(r"^src/shared/proto_data/[A-Za-z0-9_]+\.proto$")
+# The schemas of the game data and of the data the client reads. An approved wish may add to them and
+# nothing else (proto_additions.py); for everyone else the first folder is protected.
+SCHEMA_FILE = re.compile(r"^(src/shared/(?:proto_data|client_data)/)[A-Za-z0-9_]+\.proto$")
 # What such a change did wrong; never shippable, so the loop does not park a candidate with it.
 SCHEMA_VIOLATION = "schema: "
 SCHEMA_ADDED = "adds data fields: "
@@ -596,9 +597,9 @@ def is_advisory(reason):
 def evaluate(changes, diff_text, load_data=None, decoder=None, max_lines=150, max_entries=5, max_test_lines=MAX_TEST_LINES,
 		feature=False, check_schema=None):
 	"""`feature`: the maintainer approved this as a wish (the loop's own knowledge, never the fixer's claim);
-	it may add to the game data schema, which `check_schema`, () -> (added, violations), judges."""
+	it may add to the game data schema, which `check_schema`, (folder) -> (added, violations), judges."""
 	reasons = []
-	schema_changed = False
+	schema_folders = set()
 	data = {}
 	changed_lines = 0
 	test_lines = 0
@@ -607,8 +608,9 @@ def evaluate(changes, diff_text, load_data=None, decoder=None, max_lines=150, ma
 	listed = {change.path for change in changes}
 	for change in changes:
 		path = change.path
-		schema = feature and check_schema is not None and SCHEMA_FILE.match(path) is not None
-		schema_changed = schema_changed or schema
+		schema = SCHEMA_FILE.match(path) if feature and check_schema is not None else None
+		if schema:
+			schema_folders.add(schema.group(1))
 		if path in SUBMODULE_ROOTS:
 			reasons.append("{}: submodule pointer changed".format(path))
 		if path.startswith(TOOL_TESTS_PREFIX):
@@ -635,9 +637,9 @@ def evaluate(changes, diff_text, load_data=None, decoder=None, max_lines=150, ma
 			test_lines += change.added + change.removed
 		else:
 			changed_lines += change.added + change.removed
-	if schema_changed:
+	for folder in sorted(schema_folders):
 		try:
-			added, violations = check_schema()
+			added, violations = check_schema(folder)
 		except Exception as error:  # an unknown answer is no permission
 			added, violations = [], ["cannot be checked: {}".format(str(error)[:300])]
 		if added:
