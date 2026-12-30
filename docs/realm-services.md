@@ -261,7 +261,8 @@ An account has one session, and a character one user, on whichever worker they a
 - **Realm bags:** all characters of an account share them, so a character enters the world only by `RealmBagHandover`, which also claims the
   one that had them last (`account_bags.holder`): claim it, which waits until it is written, make the new one the holder, give it back,
   claim the new one and check that it still is the holder. It never has both, so two logins cannot block each other. The holder changes only in
-  the hands of who has it claimed; if another login was faster, it starts again, three times at most. The holder stays set after a logout and
+  the hands of who has it claimed. The database compares the session number for that, like for a save, so a worker that was given up changes
+  nothing when it wakes up. If another login was faster, it starts again, three times at most. The holder stays set after a logout and
   through a change of node or shard. A save of a character that is not the holder is refused. A login that fails here is answered with
   `CharacterBeingSaved`.
 - A worker gives a character back when neither a session nor a world node needs it. The node counts because it saves the character while

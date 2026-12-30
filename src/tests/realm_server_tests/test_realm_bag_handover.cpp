@@ -8,8 +8,11 @@
 
 #include "realm_server/sessions/realm_bag_handover.h"
 
+#include <functional>
 #include <memory>
 #include <set>
+#include <utility>
+#include <vector>
 
 using namespace mmo;
 
@@ -21,6 +24,7 @@ namespace
 	/// Stands for the column with the holder of the realm bags of the account. Answers in the loop of the process that asks.
 	struct HolderColumn
 	{
+		const SessionNumbers& numbers;
 		uint64 holder = 0;
 
 		/// Characters that do not exist, or not on this account. They cannot get the bags.
@@ -31,6 +35,19 @@ namespace
 		/// The request that fails, counted from 1.
 		int32 failing = 0;
 
+		/// Whether changes wait until Release, like those of a process that does not run.
+		bool isHeld = false;
+		std::vector<std::function<void()>> held;
+
+		void Release()
+		{
+			isHeld = false;
+			for (const std::function<void()>& work : std::exchange(held, {}))
+			{
+				work();
+			}
+		}
+
 		[[nodiscard]] uint64 Get() const { return missing.contains(holder) ? 0 : holder; }
 
 		[[nodiscard]] RealmBagHandover::FindHolder GetFind(MessageBusFixture& process)
@@ -38,34 +55,47 @@ namespace
 			return [this, &process](const uint64 account, std::function<void(std::optional<uint64>)> found)
 			{
 				CHECK(account == Account);
-				Work(process, std::move(found), []() {});
+				Work(process, std::move(found), []() { return true; });
 			};
 		}
 
 		[[nodiscard]] RealmBagHandover::ChangeHolder GetChange(MessageBusFixture& process)
 		{
-			return [this, &process](const uint64 account, const uint64 previous, const uint64 next, std::function<void(std::optional<uint64>)> changed)
+			return [this, &process](const uint64 account, const uint64 previous, const uint64 session, const uint64 next, std::function<void(std::optional<uint64>)> changed)
 			{
 				CHECK(account == Account);
-				Work(process, std::move(changed), [this, previous, next]()
+				const auto change = [this, &process, previous, session, next, changed = std::move(changed)]()
 				{
-					if (!missing.contains(next) && (Get() == 0 || holder == previous))
+					Work(process, changed, [this, previous, session, next]()
 					{
-						holder = next;
-					}
-				});
+						if (previous != 0 && numbers.numbers.at(previous) != session)
+						{
+							return false;
+						}
+						if (!missing.contains(next) && (Get() == 0 || holder == previous))
+						{
+							holder = next;
+						}
+						return true;
+					});
+				};
+				if (isHeld)
+				{
+					held.push_back(change);
+					return;
+				}
+				change();
 			};
 		}
 
 	private:
-		void Work(MessageBusFixture& process, std::function<void(std::optional<uint64>)> done, std::function<void()> work)
+		void Work(MessageBusFixture& process, std::function<void(std::optional<uint64>)> done, std::function<bool()> work)
 		{
 			process.queue.push_back([this, &process, done = std::move(done), work = std::move(work)]()
 			{
 				std::optional<uint64> answer;
-				if (++requests != failing)
+				if (++requests != failing && work())
 				{
-					work();
 					answer = Get();
 				}
 				process.queue.push_back([done, answer]() { done(answer); });
@@ -75,7 +105,7 @@ namespace
 
 	struct HandoverFixture : HeldFixture
 	{
-		HolderColumn column;
+		HolderColumn column{ numbers };
 		RealmBagHandover handover{ claims, column.GetFind(first), column.GetChange(first) };
 		RealmBagHandover otherHandover{ otherClaims, column.GetFind(second), column.GetChange(second) };
 
@@ -256,6 +286,35 @@ TEST_CASE_METHOD(HandoverFixture, "Somebody takes the bags before the new holder
 	CHECK(IsGranted(berta));
 	CHECK(column.holder == Berta);
 	CHECK(IsFree(Clara));
+}
+
+TEST_CASE_METHOD(HandoverFixture, "A worker that was given up does not take the bags away when it wakes up", "[realm_bag_handover]")
+{
+	column.holder = Anna;
+	column.isHeld = true;
+	const auto berta = LogIn(handover, Berta);
+	Deliver();
+	REQUIRE(claims.GetSession(Anna));
+	REQUIRE(column.held.size() == 1);
+
+	// The hub takes it for dead, and the player comes back with Anna on the other one.
+	directory.GetClaims().RemoveWorker(First);
+	const auto held = std::exchange(column.held, {});
+	column.isHeld = false;
+	const auto anna = LogIn(otherHandover, Anna);
+	Deliver();
+	REQUIRE(IsGranted(anna));
+
+	column.held = held;
+	column.Release();
+	Deliver();
+	CHECK(*berta == Refused);
+	CHECK(column.holder == Anna);
+	CHECK(claims.IsEmpty());
+	CHECK(otherClaims.GetSession(Anna));
+
+	// It did not try again: once each for finding the holder and the refused change, and twice for Anna.
+	CHECK(column.requests == 4);
 }
 
 TEST_CASE_METHOD(HandoverFixture, "Nothing stays claimed after a failure", "[realm_bag_handover]")

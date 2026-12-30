@@ -65,10 +65,10 @@ namespace mmo
 
 		RealmBagHandover::ChangeHolder MakeChangeHolder(AsyncDatabase& database)
 		{
-			return [&database](const uint64 account, const uint64 previous, const uint64 next, std::function<void(std::optional<uint64>)> changed)
+			return [&database](const uint64 account, const uint64 previous, const uint64 session, const uint64 next, std::function<void(std::optional<uint64>)> changed)
 			{
 				const auto failed = [changed]() { changed(std::nullopt); };
-				database.asyncRequestKeyedOrFail(account, std::move(changed), failed, &IDatabase::ChangeRealmBagHolder, account, previous, next);
+				database.asyncRequestKeyedOrFail(account, std::move(changed), failed, &IDatabase::ChangeRealmBagHolder, account, previous, session, next);
 			};
 		}
 	}

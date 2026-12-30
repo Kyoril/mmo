@@ -27,6 +27,45 @@
 
 namespace mmo
 {
+	namespace
+	{
+		/// While it exists, a connection waits only shortly for the locks of others. They may be those of a machine that is gone, and the
+		/// other characters of this connection have to wait as well. Has to outlive a transaction it is for.
+		class ShortLockWait final : public NonCopyable
+		{
+		public:
+			explicit ShortLockWait(mysql::Connection& connection)
+				: m_connection(connection)
+				, m_isSet(Set("2"))
+			{
+			}
+
+			~ShortLockWait() override
+			{
+				Set("DEFAULT");
+			}
+
+		public:
+			/// Whether the database has accepted it. Without it nothing should be done that may wait.
+			[[nodiscard]] bool IsSet() const { return m_isSet; }
+
+		private:
+			bool Set(const char* seconds) const
+			{
+				if (!m_connection.Execute(String("SET SESSION innodb_lock_wait_timeout = ") + seconds))
+				{
+					ELOG("Could not change how long the realm database waits for locks: " << m_connection.GetErrorMessage());
+					return false;
+				}
+				return true;
+			}
+
+		private:
+			mysql::Connection& m_connection;
+			const bool m_isSet;
+		};
+	}
+
 	MySQLDatabase::MySQLDatabase(mysql::DatabaseInfo connectionInfo, const proto::Project& project)
 		: m_project(project)
 		, m_connectionInfo(std::move(connectionInfo))
@@ -827,20 +866,35 @@ namespace mmo
 		return holder;
 	}
 
-	std::optional<uint64> MySQLDatabase::ChangeRealmBagHolder(const uint64 accountId, const uint64 previous, const uint64 next)
+	std::optional<uint64> MySQLDatabase::ChangeRealmBagHolder(const uint64 accountId, const uint64 previous, const uint64 session, const uint64 next)
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		const ShortLockWait shortWait(m_connection);
+		if (!shortWait.IsSet())
+		{
+			return std::nullopt;
+		}
+
+		// Locked in the order of a save: the character, then the bags.
+		mysql::Transaction transaction(m_connection);
+		if (previous != 0 && CheckSession(previous, session))
+		{
+			return std::nullopt;
+		}
 
 		// One statement, so that nobody gets in between, also if there is no row yet. A client may name any character: one of another
 		// account selects nothing. READ COMMITTED reads the characters without locking them, so a save that has its character and waits
 		// for the bags is not in the way.
-		if (!ExecuteWithShortLockWait(std::format(
+		if (!m_connection.Execute(std::format(
 			"INSERT INTO `account_bags` (`account_id`, `holder`) SELECT n.`account_id`, n.`id` FROM `characters` n WHERE n.`id` = {2} AND n.`account_id` = {0} "
 			"ON DUPLICATE KEY UPDATE `holder` = IF(`account_bags`.`holder` IN (0, {1}) OR NOT EXISTS (SELECT 1 FROM `characters` h WHERE h.`id` = `account_bags`.`holder`), "
 			"{2}, `account_bags`.`holder`);", accountId, previous, next)))
 		{
+			PrintDatabaseError();
 			return std::nullopt;
 		}
+		transaction.Commit();
 		return GetRealmBagHolder(accountId);
 	}
 
@@ -1950,12 +2004,18 @@ namespace mmo
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
 
 		// Waits for the writes that are being done with the old number.
-		const bool isRaised = ExecuteWithShortLockWait(played == 0
+		const ShortLockWait shortWait(m_connection);
+		if (!shortWait.IsSet())
+		{
+			return std::nullopt;
+		}
+		const bool isRaised = m_connection.Execute(played == 0
 			// MySQL assigns from left to right: the second one gets the new number.
 			? std::format("UPDATE `characters` SET `session_number` = `session_number` + 1, `session_played` = `session_number`, `session_node` = 0 WHERE `id` = {0};", characterId)
 			: std::format("UPDATE `characters` SET `session_number` = `session_number` + 1 WHERE `id` = {0} AND `session_played` = {1};", characterId, played));
 		if (!isRaised)
 		{
+			PrintDatabaseError();
 			return std::nullopt;
 		}
 
@@ -3679,25 +3739,6 @@ namespace mmo
 				"INSERT INTO `account_tutorial` (`account_id`, `enabled`) VALUES ({0}, 1) ON DUPLICATE KEY UPDATE `enabled` = 1;"
 				, accountId),
 		});
-	}
-
-	bool MySQLDatabase::ExecuteWithShortLockWait(const String& query)
-	{
-		if (!m_connection.Execute("SET SESSION innodb_lock_wait_timeout = 2;"))
-		{
-			PrintDatabaseError();
-			return false;
-		}
-		const bool isDone = m_connection.Execute(query);
-		if (!isDone)
-		{
-			PrintDatabaseError();
-		}
-		if (!m_connection.Execute("SET SESSION innodb_lock_wait_timeout = DEFAULT;"))
-		{
-			PrintDatabaseError();
-		}
-		return isDone;
 	}
 
 	void MySQLDatabase::ExecuteOrThrow(const String& query)

@@ -26,7 +26,9 @@ namespace mmo
 
 		/// Makes `next` the holder if `previous`, nobody or a character that no longer exists is. Answers with who is it now. Must not
 		/// answer during the call.
-		using ChangeHolder = std::function<void(uint64 account, uint64 previous, uint64 next, std::function<void(std::optional<uint64>)>)>;
+		/// @param session The session number `previous` was claimed with. If it is no longer the last one, nothing is changed and the answer
+		///        is nothing: the hub may have given this worker up and the character to somebody else. Ignored if `previous` is 0.
+		using ChangeHolder = std::function<void(uint64 account, uint64 previous, uint64 session, uint64 next, std::function<void(std::optional<uint64>)>)>;
 
 		/// @param claims Have to live as long as this.
 		explicit RealmBagHandover(CharacterClaims& claims, FindHolder findHolder, ChangeHolder changeHolder);

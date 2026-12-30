@@ -204,8 +204,10 @@ namespace mmo
 
 		/// Makes a character of the account the holder of its realm bags, if `previous`, nobody or a character that no longer exists
 		/// has them. May be called by several connections at once.
-		/// @returns Who has them now, as GetRealmBagHolder.
-		virtual std::optional<uint64> ChangeRealmBagHolder(uint64 accountId, uint64 previous, uint64 next) = 0;
+		/// @param session The session number `previous` was claimed with. Nothing is changed if it is not the last one. Ignored if
+		///        `previous` is 0.
+		/// @returns Who has them now, as GetRealmBagHolder. Also nothing if the session number is outdated.
+		virtual std::optional<uint64> ChangeRealmBagHolder(uint64 accountId, uint64 previous, uint64 session, uint64 next) = 0;
 
 		/// Loads the action buttons for a character's given class (multi-class system: each known
 		/// class keeps its own action bar layout).

@@ -73,7 +73,7 @@ namespace mmo
 				return;
 			}
 
-			m_changeHolder(request->account, previous, request->character, [this, request, previous, claim = *claim](const std::optional<uint64> holder)
+			m_changeHolder(request->account, previous, m_claims.GetSession(previous).value_or(0), request->character, [this, request, previous, claim = *claim](const std::optional<uint64> holder)
 			{
 				m_claims.EndUse(previous, claim);
 				if (!holder)
@@ -103,7 +103,7 @@ namespace mmo
 			}
 
 			// While nobody had the character, another login may have taken the bags away again. This also stores the first holder.
-			m_changeHolder(request->account, 0, request->character, [this, request, claim = *claim](const std::optional<uint64> holder)
+			m_changeHolder(request->account, 0, 0, request->character, [this, request, claim = *claim](const std::optional<uint64> holder)
 			{
 				if (holder == request->character)
 				{
