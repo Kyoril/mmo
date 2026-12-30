@@ -22,6 +22,11 @@ _DEFAULT = {
 	"triage_failures": {},
 	# Wish -> proposals that failed so far; dropped once one is stored.
 	"proposal_failures": {},
+	# Parked builds whose pictures are still to be taken: bug id -> {"branch", "base", "head", "attempts", "since", "ready"}
+	# (ready: the "Feature ready" message waits for them).
+	"pictures": {},
+	# The programs that take them were built once, so a build no longer takes long.
+	"picture_programs": False,
 	"fix_queue": [],
 	"ship_queue": [],
 	"seen_red_reports": [],

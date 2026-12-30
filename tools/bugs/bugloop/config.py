@@ -54,6 +54,11 @@ class LoopConfig:
 	claude_retry_minutes: int = 15
 	# Post a Discord message on every bug status change, not only ships, pings and the summary.
 	notify_status_changes: bool = True
+	# Before/after pictures of a parked build: time per entry once the gate lock is held, attempts, and the Claude calls that
+	# must be left today to start one (an entry needs up to five; the rest is for bugs).
+	picture_minutes: int = 45
+	picture_attempts: int = 3
+	picture_budget_reserve: int = 10
 	# Self-correction: a candidate that would park only for reasons the fixer can repair itself
 	# (review findings, a failed proof, a red gate, medium confidence) gets this many automatic
 	# rounds on its branch before it parks for the maintainer.
