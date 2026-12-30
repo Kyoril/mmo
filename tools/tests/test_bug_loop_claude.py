@@ -104,6 +104,23 @@ class RunnerTests(unittest.TestCase):
 		self.assertEqual(command[command.index("--model") + 1], "opus")
 		self.assertNotIn("--tools", command)
 
+	def test_every_stage_runs_with_the_configured_model_and_effort(self):
+		run = FakeRun(result(structured_output={}))
+		runner = claude.ClaudeRunner("claude", model="opus", effort="high", run=run, environ={})
+		runner.structured("p", "i", {}, claude.TRIAGE_TOOLS, ".", 1)
+		runner.agent("p", "i", ".", 1, 1.0)
+		runner.probe(".")
+		self.assertEqual(len(run.calls), 3)
+		for command, _ in run.calls:
+			self.assertEqual(command[command.index("--model") + 1], "opus")
+			self.assertEqual(command[command.index("--effort") + 1], "high")
+
+	def test_without_model_and_effort_the_user_default_applies(self):
+		run = FakeRun(result(structured_output={}))
+		claude.ClaudeRunner("claude", run=run, environ={}).probe(".")
+		self.assertNotIn("--model", run.calls[0][0])
+		self.assertNotIn("--effort", run.calls[0][0])
+
 	def test_every_stage_runs_without_mcp_servers(self):
 		run = FakeRun(result(structured_output={}))
 		runner = claude.ClaudeRunner("claude", run=run, environ={})
@@ -120,7 +137,7 @@ class RunnerTests(unittest.TestCase):
 		runner.structured("p", "i", {}, claude.TRIAGE_TOOLS, ".", 1)
 		runner.structured("p", "i", {}, claude.REVIEW_TOOLS, ".", 1)
 		for _, kwargs in run.calls:
-			self.assertEqual(kwargs["env"], {"PATH": "p"})
+			self.assertEqual(kwargs["env"], dict({"PATH": "p"}, **claude.PLUGIN_OFF_ENV))
 		self.assertEqual(environ["MMO_BUG_API_KEY"], "k")
 
 	def test_fixer_env_blocks_pushes_and_keeps_only_the_e2e_password(self):
@@ -133,6 +150,8 @@ class RunnerTests(unittest.TestCase):
 		self.assertNotIn("MMO_BUG_API_URL", env)
 		self.assertEqual(env["MMO_E2E_MYSQL_PASSWORD"], "pw")
 		self.assertEqual(env["GIT_TERMINAL_PROMPT"], "0")
+		# Otherwise the plugin's waiting hook holds the finished process open until the timeout.
+		self.assertEqual(env["AGENT_POSTFACH_WAIT_SECONDS"], "0")
 		self.assertEqual(env["GIT_SSH_COMMAND"], "false")
 		config = {env["GIT_CONFIG_KEY_{}".format(index)]: env["GIT_CONFIG_VALUE_{}".format(index)]
 			for index in range(int(env["GIT_CONFIG_COUNT"]))}

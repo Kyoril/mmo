@@ -15,7 +15,7 @@ import urllib.error
 from . import ci_runs, gamedata_text, github, gitops, guard, inputs, notify, pictures, proto_additions, state as loop_state, status as loop_status, verdicts, verification, winlock
 from .claude import PROPOSAL_TOOLS, REVIEW_TOOLS, TRIAGE_TOOLS, ClaudeError, ClaudeUnavailable
 
-CO_AUTHOR = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+CO_AUTHOR = "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
 # watch() returns this at the UTC day boundary; the scheduled task restarts the loop from a
 # fresh origin/develop snapshot (new loop code, new protobuf schemas).
 RESTART_EXIT_CODE = 75

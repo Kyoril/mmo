@@ -25,6 +25,10 @@ SECRET_ENV = ("MMO_BUG_API_KEY", "MMO_BUG_API_URL", "MMO_BUGLOOP_WEBHOOK", "MMO_
 # Passed only to the fixer, which works in the build tree; never to the stages reading player text.
 FIXER_ONLY_ENV = ("MMO_E2E_MYSQL_PASSWORD",)
 FIXER_DISALLOWED_TOOLS = ("Bash(git push:*)", "Bash(git -C * push:*)")
+# The agenten-postfach plugin has no place in the loop, but an organization can force it on. Its hook that
+# waits for messages keeps `claude -p` open for up to 24 h on Windows (from 2026-12-18 every fix timed out).
+# Zero wait and no broker make it inert.
+PLUGIN_OFF_ENV = {"AGENT_POSTFACH_WAIT_SECONDS": "0", "AGENT_POSTFACH_BROKER": "off"}
 BLOCKED_PUSH_URL = "blocked://bug-loop-fixer-cannot-push"
 # Command-scope git config (highest precedence) for the fixer: every push URL is unusable and no
 # credential helper can hand out a token.
@@ -68,6 +72,7 @@ def _parse_json_text(text):
 def stage_env(base, fixer=False):
 	"""The environment of one claude process, derived from `base` (the loop's own environment)."""
 	env = {key: value for key, value in base.items() if key.upper() not in SECRET_ENV}
+	env.update(PLUGIN_OFF_ENV)
 	if not fixer:
 		env = {key: value for key, value in env.items() if key.upper() not in FIXER_ONLY_ENV}
 		return env
@@ -88,9 +93,10 @@ def stage_env(base, fixer=False):
 
 
 class ClaudeRunner:
-	def __init__(self, exe, model="", run=run_with_tree_kill, on_invoke=None, environ=None):
+	def __init__(self, exe, model="", run=run_with_tree_kill, on_invoke=None, environ=None, effort=""):
 		self.exe = exe
 		self.model = model
+		self.effort = effort
 		self.run = run
 		self.on_invoke = on_invoke
 		self.environ = environ
@@ -99,6 +105,8 @@ class ClaudeRunner:
 		command = [self.exe, "-p", "--output-format", "json", "--strict-mcp-config"]
 		if self.model:
 			command += ["--model", self.model]
+		if self.effort:
+			command += ["--effort", self.effort]
 		return command + extra
 
 	def _invoke(self, command, stdin_text, cwd, timeout, fixer=False):

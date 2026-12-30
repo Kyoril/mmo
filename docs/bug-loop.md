@@ -72,6 +72,10 @@ no stage gets `MMO_BUG_API_KEY` or `MMO_BUG_API_URL`; only the fixer gets
 fixer process only; the orchestrator's own git calls are unaffected). Every build, test, gate and
 Claude step that times out is killed with its whole process tree.
 
+The plugin `agenten-postfach` is off in this repository (`.claude/settings.json`). An organization can force it on all
+the same; its waiting hook then holds every `claude -p` open until the step times out ("claude timed out after
+5400 s"). The loop therefore also gives every stage `AGENT_POSTFACH_WAIT_SECONDS=0` and `AGENT_POSTFACH_BROKER=off`.
+
 Proof, gate and ship all judge one commit, the fixer's `HEAD`: the branch must point at it
 (otherwise needs-info, "fixer moved the branch"), the proof and the gate check it out detached,
 and the ship refuses a branch that moved after gating and merges exactly that SHA. If the
@@ -185,6 +189,10 @@ Prerequisites:
 - A configured main build (`<main checkout>/build`) with `protoc` for the game-data decoder.
 - Git push access to origin (ssh) and HTTPS push access to the data submodule repositories on
   GitHub (the URLs in `.gitmodules`; Git Credential Manager must hold a token).
+
+Every Claude stage runs with `model` and `effort` from `tools/bugs/bug_loop.json` (Opus 5.6, high). Empty
+values fall back to the defaults of the user the task runs as. Like every loop change, a new value takes
+effect once it is on `origin/develop` and the loop has restarted.
 
 Where the loop keeps its files is per machine, never in the repository:
 

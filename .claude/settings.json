@@ -1,4 +1,11 @@
 {
+  "enabledPlugins": {
+    "agenten-postfach@ai-tools": false
+  },
+  "env": {
+    "AGENT_POSTFACH_BROKER": "off",
+    "AGENT_POSTFACH_WAIT_SECONDS": "0"
+  },
   "permissions": {
     "allow": [
       "Bash(cmake --build build:*)",

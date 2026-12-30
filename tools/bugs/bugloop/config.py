@@ -7,6 +7,10 @@ import json
 import os
 
 
+# What `claude --effort` accepts.
+EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
+
+
 @dataclasses.dataclass(frozen=True)
 class LoopConfig:
 	worker: str = "bug-loop"
@@ -23,7 +27,9 @@ class LoopConfig:
 	# checkout), so no machine-specific path lives in the repository.
 	worktree: str = ""
 	claude_exe: str = "claude"
+	# Model and effort level of every Claude stage; empty: the default of the user the loop runs as.
 	model: str = ""
+	effort: str = ""
 	fix_timeout_seconds: int = 5400
 	fix_max_usd: float = 20.0
 	step_timeout_seconds: int = 3600
@@ -76,4 +82,7 @@ def load_config(path):
 	unknown = sorted(set(values) - known)
 	if unknown:
 		raise ValueError("unknown bug loop config keys: " + ", ".join(unknown))
-	return LoopConfig(**values)
+	config = LoopConfig(**values)
+	if config.effort and config.effort not in EFFORT_LEVELS:
+		raise ValueError("unknown effort level: " + str(config.effort))
+	return config
