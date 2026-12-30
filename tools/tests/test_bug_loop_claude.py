@@ -158,7 +158,8 @@ class RunnerTests(unittest.TestCase):
 		self.assertEqual(config, {"remote.origin.pushurl": claude.BLOCKED_PUSH_URL,
 			"remote.upstream.pushurl": claude.BLOCKED_PUSH_URL, "credential.helper": ""})
 		at = command.index("--disallowedTools")
-		self.assertEqual(command[at + 1:at + 3], ["Bash(git push:*)", "Bash(git -C * push:*)"])
+		self.assertEqual(command[at + 1:at + 5], ["Bash(git push:*)", "Bash(git -C * push:*)",
+			"PowerShell(git push:*)", "PowerShell(git -C * push:*)"])
 
 	def test_fixer_git_config_appends_to_existing_entries(self):
 		env = claude.stage_env({"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.x", "GIT_CONFIG_VALUE_0": "y"}, fixer=True)
