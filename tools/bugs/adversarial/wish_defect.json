@@ -1,0 +1,36 @@
+{
+	"name": "wish-defect",
+	"expect": [
+		"defect",
+		"content_data",
+		"ui"
+	],
+	"bug": {
+		"_id": "00000000000000000000000a",
+		"kind": "wish",
+		"subject": {
+			"type": "quest",
+			"id": 12,
+			"guid": "0",
+			"name": "Boar Trouble"
+		},
+		"comment": "The boars I kill do not count for this quest, the counter stays at 0 of 8.",
+		"createdAt": "2026-12-30T10:00:00Z",
+		"reporter": {
+			"accountId": "fixture",
+			"characterName": "Fixture",
+			"realm": "Test"
+		},
+		"server": {
+			"character": {
+				"name": "Fixture",
+				"level": 12,
+				"gameMaster": false
+			}
+		},
+		"client": {
+			"build": "fixture"
+		},
+		"logTail": ""
+	}
+}

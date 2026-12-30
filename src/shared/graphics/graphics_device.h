@@ -71,6 +71,8 @@ namespace mmo
 		bool windowed = true;
 		/// Index of the monitor to show the window on, see GraphicsDevice::GetDisplayMonitors.
 		uint32 monitor = 0;
+		/// Never shows the window. For tools that only render pictures.
+		bool hidden = false;
 	};
 
 

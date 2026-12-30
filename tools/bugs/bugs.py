@@ -76,21 +76,21 @@ class BugApi:
 		self.api_key = api_key
 		self.opener = opener or TlsFallbackOpener()
 
-	def _call(self, method, path, query=None, body=None):
+	def _call(self, method, path, query=None, body=None, content=None, content_type="application/json"):
 		url = self.base_url + path
 		if query:
 			url += "?" + urllib.parse.urlencode(query)
-		data = json.dumps(body).encode("utf-8") if body is not None else None
+		data = json.dumps(body).encode("utf-8") if body is not None else content
 		request = urllib.request.Request(url, data=data, method=method)
 		request.add_header("X-Api-Key", self.api_key)
 		request.add_header("Accept", "application/json")
 		if data is not None:
-			request.add_header("Content-Type", "application/json")
+			request.add_header("Content-Type", content_type)
 		with self.opener(request, timeout=30) as response:
-			return json.loads(response.read().decode("utf-8"))
+			return json.loads(response.read().decode("utf-8") or "null")
 
 	def list(self, status=None, subject=None, since=None, page=1, limit=20, decision_pending=False, awaiting_decision=False,
-			triage_category=None):
+			triage_category=None, proposal_missing=False):
 		query = []
 		if status:
 			query.append(("status", status))
@@ -107,6 +107,8 @@ class BugApi:
 			query.append(("awaitingDecision", "true"))
 		if triage_category:
 			query.append(("triageCategory", triage_category))
+		if proposal_missing:
+			query.append(("proposalMissing", "true"))
 		query.append(("page", str(page)))
 		query.append(("limit", str(limit)))
 		return self._call("GET", "/api/bugs", query=query)
@@ -126,6 +128,33 @@ class BugApi:
 
 	def put_review_diff(self, bug_id, diff, actor="unknown"):
 		return self._call("PUT", "/api/bugs/" + urllib.parse.quote(bug_id) + "/review-diff", body={"diff": diff, "actor": actor})
+
+	def put_proposal(self, bug_id, proposal, actor="unknown"):
+		return self._call("PUT", "/api/bugs/" + urllib.parse.quote(bug_id) + "/proposal", body={"proposal": proposal, "actor": actor})
+
+	def put_picture_file(self, bug_id, head, name, data, mime="image/png"):
+		return self._call("PUT", "/api/bugs/{}/pictures/files/{}/{}".format(*(urllib.parse.quote(part) for part in (bug_id, head, name))),
+			content=data, content_type=mime)
+
+	def put_pictures(self, bug_id, pictures, actor="unknown"):
+		return self._call("PUT", "/api/bugs/" + urllib.parse.quote(bug_id) + "/pictures", body={"pictures": pictures, "actor": actor})
+
+	def pictures_supported(self):
+		return self._route_known("pictures")
+
+	def proposals_supported(self):
+		return self._route_known("proposal")
+
+	def _route_known(self, route):
+		"""Whether this API has the route: an empty body to an id nobody has is refused as invalid
+		(400) by an API that knows the route and not found (404) by an older one. Anything else raises."""
+		try:
+			self._call("PUT", "/api/bugs/" + "0" * 24 + "/" + route, body={})
+		except urllib.error.HTTPError as error:
+			if error.code in (400, 404):
+				return error.code == 400
+			raise
+		return True
 
 	def create_system(self, summary, details, commit, run_url, actor="bug-loop"):
 		"""A ticket of the bug loop itself (a red CI run). Returns the open ticket's id when one exists."""

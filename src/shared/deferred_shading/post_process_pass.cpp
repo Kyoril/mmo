@@ -55,9 +55,9 @@ namespace mmo
 			float sunScreenV;
 
 			float surfaceHeight;
-			float padding0;
-			float padding1;
-			float padding2;
+			float lensCoverage;
+			float bubblesEnabled;
+			float padding;
 		};
 	}
 
@@ -162,6 +162,8 @@ namespace mmo
 		// what keeps the surface overhead - and anything seen through it - from being fogged as if
 		// it lay at full scene depth.
 		constants.surfaceHeight = state.surfaceHeight;
+		constants.lensCoverage = state.lensCoverage;
+		constants.bubblesEnabled = state.bubblesEnabled ? 1.0f : 0.0f;
 
 		m_underwaterBuffer->Update(&constants);
 

@@ -1,6 +1,7 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "foliage.h"
+#include "base/render_clock.h"
 #include "camera.h"
 #include "scene.h"
 #include "scene_node.h"
@@ -80,7 +81,10 @@ namespace mmo
 		}
 
 		m_layers.push_back(layer);
-		m_needsRebuild = true;
+
+		// Only the new layer needs chunks. Throwing the others away as well would let all the grass vanish
+		// and grow back over many frames whenever a page with a layer of its own streams in.
+		InvalidateActiveChunks();
 	}
 
 	bool Foliage::RemoveLayer(const String& name)
@@ -226,7 +230,7 @@ namespace mmo
 			GenerateChunkInstances(*chunk, *chunk->GetLayer());
 			chunk->BuildBuffers(m_device);
 
-			if (m_settings.rebuildBudgetMs > 0.0f &&
+			if (!RenderClock::IsFixed() && m_settings.rebuildBudgetMs > 0.0f &&
 				std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count() >= m_settings.rebuildBudgetMs)
 			{
 				break;

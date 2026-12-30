@@ -133,7 +133,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x0000003c;
+		constexpr uint32 ProtocolVersion = 0x0000003e;
 
 		/// Largest payload, in bytes, that a single incoming game packet may announce.
 		/// See mmo::auth::MaxIncomingPacketSize — same reasoning, same value.
@@ -661,6 +661,9 @@ namespace mmo
 				/// GAME MASTER (gm_level::SeniorGm). Takes a retiring world node back into the pool. Handled by
 				/// the realm; available in every build. Payload: uint8-length node name.
 				GmNodeRetireCancel,
+
+				/// GAME MASTER. Sets the base swim speed of the own character. Payload: float units per second.
+				CheatSwimSpeed,
 
 				/// Counter constant
 				Count_,

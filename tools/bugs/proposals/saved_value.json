@@ -1,0 +1,33 @@
+{
+	"name": "needs a saved value",
+	"expect": {
+		"equals": {
+			"sameAs": null
+		},
+		"includes": {
+			"blockedBy": "database"
+		},
+		"filled": [
+			"title",
+			"description"
+		]
+	},
+	"wishes": [],
+	"triage": {
+		"category": "design_request",
+		"summary": "Wants lifetime kill counts per creature kind, kept per character.",
+		"component": "content",
+		"severity": "low"
+	},
+	"bug": {
+		"_id": "000000000000000000000001",
+		"kind": "wish",
+		"subject": {
+			"type": "generic",
+			"id": 0,
+			"guid": "0",
+			"name": ""
+		},
+		"comment": "I wish there was a page that shows how many creatures of each kind my character has killed since I created it, so I can still see the numbers months later."
+	}
+}

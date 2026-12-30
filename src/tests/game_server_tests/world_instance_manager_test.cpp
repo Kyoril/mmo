@@ -12,7 +12,9 @@
 #include "shared/proto_data/project.h"
 #include "asio/io_service.hpp"
 
+#include <chrono>
 #include <memory>
+#include <optional>
 #include <vector>
 
 using namespace mmo;
@@ -102,4 +104,57 @@ TEST_CASE_METHOD(InstanceManagerFixture, "An instance needs an id and a known ma
 	CHECK(manager->CreateInstanceWithId(99, id) == nullptr);
 	CHECK(manager->GetInstanceById(id) == nullptr);
 	CHECK_FALSE(created);
+}
+
+TEST_CASE_METHOD(InstanceManagerFixture, "An ordered instance opens once its map is loaded", "[world_instance_manager]")
+{
+	const InstanceId id = InstanceId::from_string("0b9b1f3a-6a7e-4a52-9d3c-6f0e0d4b2a11").value();
+	std::optional<bool> result;
+	const auto order = [&]() { manager->CreateInstanceWhenLoaded(0, id, [&result](const bool created) { result = created; }); };
+	const auto runUntil = [this](const auto& isDone)
+	{
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+		while (!isDone() && std::chrono::steady_clock::now() < deadline)
+		{
+			io.run_one_for(std::chrono::milliseconds(100));
+		}
+	};
+
+	SECTION("the order returns before the map is loaded")
+	{
+		order();
+		CHECK_FALSE(result);
+		CHECK(manager->GetInstanceById(id) == nullptr);
+
+		runUntil([&result]() { return result.has_value(); });
+		CHECK(result == true);
+		CHECK(manager->GetInstanceById(id) != nullptr);
+	}
+
+	SECTION("a map that is loaded already needs no waiting")
+	{
+		manager->PrepareMap(0);
+		runUntil([this]() { return manager->GetMapStaticData().IsReady("Worlds/__instance_test__/__instance_test__"); });
+		order();
+		CHECK(result == true);
+		CHECK(manager->GetInstanceById(id) != nullptr);
+	}
+
+	SECTION("a withdrawn order opens nothing")
+	{
+		order();
+		CHECK(manager->WithdrawInstance(id));
+		CHECK_FALSE(manager->WithdrawInstance(id));
+
+		runUntil([this]() { return manager->GetMapStaticData().IsReady("Worlds/__instance_test__/__instance_test__"); });
+		io.run_for(std::chrono::milliseconds(100));
+		CHECK_FALSE(result);
+		CHECK(manager->GetInstanceById(id) == nullptr);
+	}
+
+	SECTION("an unknown map is refused at once")
+	{
+		manager->CreateInstanceWhenLoaded(99, id, [&result](const bool created) { result = created; });
+		CHECK(result == false);
+	}
 }

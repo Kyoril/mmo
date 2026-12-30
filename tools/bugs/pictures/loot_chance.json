@@ -1,0 +1,16 @@
+{
+ "name": "loot_chance",
+ "triage": {
+  "category": "feature",
+  "severity": "low",
+  "component": "ui",
+  "observed": "Boars drop too little meat",
+  "expected_claim": "Boar meat drops more often"
+ },
+ "feature": "Eber lassen häufiger Fleisch fallen: 60 statt 35 Prozent.",
+ "diff": "Binary files a/data/editor/data/unit_loot.data and b/data/editor/data/unit_loot.data differ\n",
+ "data_changes": "unit_loot entry[id=12].groups[0].definitions[item=57].dropchance: 35.0 -> 60.0",
+ "expect": {
+  "state": "none"
+ }
+}

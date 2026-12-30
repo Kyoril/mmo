@@ -1,43 +1,26 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
-#include "item_bone_attachment.h"
-
-#include "game/item.h"
-#include "shared/client_data/proto_client/item_display.pb.h"
+#include "outfit_display.h"
 
 namespace mmo
 {
 	namespace
 	{
-		const proto_client::ItemDisplayBoneAttachment* SelectBone(const proto_client::ItemDisplayVariant& variant, const bool drawn)
+		const std::optional<ItemBoneAttachment>& SelectBone(const OutfitVariant& variant, const bool drawn)
 		{
-			if (drawn && variant.has_attached_bone_drawn())
+			const std::optional<ItemBoneAttachment>& wanted = drawn ? variant.boneDrawn : variant.boneSheath;
+			if (wanted)
 			{
-				return &variant.attached_bone_drawn();
+				return wanted;
 			}
 
-			if (!drawn && variant.has_attached_bone_sheath())
+			if (variant.boneDefault)
 			{
-				return &variant.attached_bone_sheath();
-			}
-
-			if (variant.has_attached_bone_default())
-			{
-				return &variant.attached_bone_default();
+				return variant.boneDefault;
 			}
 
 			// No default defined: use whichever state-specific bone exists so the item still attaches.
-			if (variant.has_attached_bone_drawn())
-			{
-				return &variant.attached_bone_drawn();
-			}
-
-			if (variant.has_attached_bone_sheath())
-			{
-				return &variant.attached_bone_sheath();
-			}
-
-			return nullptr;
+			return drawn ? variant.boneSheath : variant.boneDrawn;
 		}
 
 		/// Moves a main hand attachment to the other side of the body. The result mirrors the weapon
@@ -83,23 +66,12 @@ namespace mmo
 		return equipmentSlot == player_equipment_slots::Offhand ? item_hand::Off : item_hand::Main;
 	}
 
-	std::optional<ItemBoneAttachment> ResolveItemBoneAttachment(const proto_client::ItemDisplayVariant& variant, const bool drawn, const ItemHand hand)
+	std::optional<ItemBoneAttachment> ResolveItemBoneAttachment(const OutfitVariant& variant, const bool drawn, const ItemHand hand)
 	{
-		const proto_client::ItemDisplayBoneAttachment* bone = SelectBone(variant, drawn);
-		if (!bone)
+		std::optional<ItemBoneAttachment> attachment = SelectBone(variant, drawn);
+		if (attachment && hand == item_hand::Off)
 		{
-			return std::nullopt;
-		}
-
-		ItemBoneAttachment attachment;
-		attachment.bone = bone->bone_name();
-		attachment.offset = Vector3(bone->offset_x(), bone->offset_y(), bone->offset_z());
-		attachment.rotation = Quaternion(bone->rotation_w(), bone->rotation_x(), bone->rotation_y(), bone->rotation_z());
-		attachment.scale = Vector3(bone->scale_x(), bone->scale_y(), bone->scale_z());
-
-		if (hand == item_hand::Off)
-		{
-			MirrorToOffHand(attachment);
+			MirrorToOffHand(*attachment);
 		}
 
 		return attachment;

@@ -3,6 +3,7 @@
 #pragma once
 
 #include "file_watcher.h"
+#include "lua_sandbox.h"
 #include "ui_test_options.h"
 
 #include "base/non_copyable.h"
@@ -103,7 +104,9 @@ namespace mmo
 
 	private:
 		UiTestOptions m_options;
+		LuaMemoryLimit m_luaMemory;
 		lua_State* m_luaState = nullptr;
+		double m_fixedTime = 0.0;
 		std::unique_ptr<Localization> m_localization;
 		scoped_connection_container m_connections;
 		scoped_connection m_logConnection;

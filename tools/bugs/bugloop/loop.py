@@ -12,10 +12,10 @@ import re
 import traceback
 import urllib.error
 
-from . import ci_runs, github, gitops, guard, inputs, notify, state as loop_state, status as loop_status, verdicts, verification
-from .claude import REVIEW_TOOLS, TRIAGE_TOOLS, ClaudeError, ClaudeUnavailable
+from . import ci_runs, gamedata_text, github, gitops, guard, inputs, notify, pictures, proto_additions, state as loop_state, status as loop_status, verdicts, verification, winlock
+from .claude import PROPOSAL_TOOLS, REVIEW_TOOLS, TRIAGE_TOOLS, ClaudeError, ClaudeUnavailable
 
-CO_AUTHOR = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+CO_AUTHOR = "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
 # watch() returns this at the UTC day boundary; the scheduled task restarts the loop from a
 # fresh origin/develop snapshot (new loop code, new protobuf schemas).
 RESTART_EXIT_CODE = 75
@@ -27,6 +27,10 @@ DATA_ONLY_ROOTS = ("data/editor/data/", "data/client/Locales/", "data/client/Int
 DOC_ROOTS = ("docs/", "e2e/README.md")
 # Statuses of bugs parked for the maintainer.
 PARKED_STATUSES = ("pr_open", "needs_decision")
+# Wishes another wish may be the same as: waiting for an answer, being built, or declined. A shipped
+# wish is not one of them, because a player who still wants it wants something else.
+KNOWN_WISHES = (("triaged", "design_request"), ("in_progress", "feature"), ("pr_open", "feature"), ("needs_decision", "feature"),
+	("wontfix", "declined"))
 # The web UI shows the candidate diff; the API stores at most this much.
 REVIEW_DIFF_LIMIT = 128 * 1024
 TRUNCATION_MARKER = "\n... (diff truncated for the web UI)"
@@ -37,20 +41,22 @@ RESTART_NOTE = ("the earlier fix branch could not be merged with today's develop
 	"today's develop: re-apply the earlier change (earlier_diff) on the current code, adapting it where develop "
 	"changed the same places, together with any guidance.")
 # The guidance of an automatic re-application after a ship conflict nothing could resolve.
-REAPPLY_GUIDANCE = ("From the bug loop, not the maintainer: this fix could not be merged with today's develop ({}). "
+REAPPLY_GUIDANCE = ("From the feedback loop, not the maintainer: this fix could not be merged with today's develop ({}). "
 	"Re-apply the same fix on today's develop: keep its intent and its regression test, adapt it to what develop "
 	"changed in the same places, and change nothing else.")
-GATE_REAPPLY_GUIDANCE = ("From the bug loop, not the maintainer: the maintainer decided to ship this fix, but merged "
+GATE_REAPPLY_GUIDANCE = ("From the feedback loop, not the maintainer: the maintainer decided to ship this fix, but merged "
 	"with today's develop it fails the fast gate ({}). Make the fix pass the fast gate on today's develop: keep its "
 	"intent and its regression test, adapt it to what develop changed, and change nothing else.")
 # The note of a ship decision the loop could not carry out; only then the maintainer decides again.
-MANDATE_GAVE_UP = "the bug loop could not carry out your ship decision"
+MANDATE_GAVE_UP = "the feedback loop could not carry out your ship decision"
 # A maintainer's ship whose merge gate is red while develop is red in CI: develop's breakage, not the fix's.
 WAIT_GREEN_REASON = "the fast gate on the merge is red while develop is red"
 MERGE_GATE_RED = "the fast gate on the merge is red"
 # The gate on the merge ran out of time: nothing is known about the fix (on 2026-11-26 a gate of more than
 # an hour, 37 minutes of it tool tests, parked four ships as "red").
 GATE_TIMEOUT_REASON = "the fast gate on the merge timed out"
+# How often an entry of the picture queue may fail outside its counted attempts (branch gone, API refuses) before it is dropped.
+PICTURE_STUCK_LIMIT = 20
 # How much of the earlier diff a restarted refix sees.
 EARLIER_DIFF_LIMIT = 40000
 # Every feature parks for the maintainer: only a hash-bound "ship" decision merges one.
@@ -79,7 +85,7 @@ CI_NAMES = {"push": "Linux Servers", "nightly": "Nightly Release"}
 # The triage verdict written for an emergency ticket (for the operator; the loop reads its context from state).
 EMERGENCY_VERDICT = {"category": "defect", "severity": "critical", "component": "ci", "observed": "develop is red in CI",
 	"expected_claim": "develop is green in CI", "duplicate_of": None, "abuse_evidence": "",
-	"reasoning": "written by the bug loop from a red CI run"}
+	"reasoning": "written by the feedback loop from a red CI run"}
 
 
 _CI_ACCEPT = {
@@ -131,13 +137,14 @@ def proof_exempt(changes):
 # Park reasons the fixer can repair on its own branch: what the reviewer found, a regression proof
 # that failed or is missing, a red gate, a fixer that was only fairly sure. Everything else (the
 # guard, a design question, a weakened security property, an unusable review) needs the maintainer.
-SELF_CORRECTABLE = ("proof: ", "the fast gate is red", "fixer confidence is medium")
+SELF_CORRECTABLE = ("proof: ", "the fast gate is red", "fixer confidence is medium",
+	"guard: " + guard.SCHEMA_VIOLATION)
 NOT_SELF_CORRECTABLE = ("review: design question", "review: the diff reduces a security")
 
 
 def self_correctable(reasons):
-	"""True when every reason (the feature approval aside) is one a further fix round can repair."""
-	relevant = [reason for reason in reasons if reason != FEATURE_REASON]
+	"""True when every reason (the feature approval and new data fields aside) is one a further fix round can repair."""
+	relevant = [reason for reason in reasons if reason != FEATURE_REASON and not reason.startswith("guard: " + guard.SCHEMA_ADDED)]
 	if not relevant:
 		return False
 	for reason in relevant:
@@ -222,6 +229,24 @@ class DryRunApi:
 		self._journal("review-diff", bug_id, {"length": len(diff), "actor": actor})
 		return {"reviewDiffLength": len(diff)}
 
+	def proposals_supported(self):
+		return self.api.proposals_supported()
+
+	def put_proposal(self, bug_id, proposal, actor="unknown"):
+		self._journal("proposal", bug_id, {"proposal": proposal, "actor": actor})
+		return {"_id": bug_id}
+
+	def pictures_supported(self):
+		return self.api.pictures_supported()
+
+	def put_pictures(self, bug_id, pictures, actor="unknown"):
+		self._journal("pictures", bug_id, {"pictures": pictures, "actor": actor})
+		return {"_id": bug_id}
+
+
+def _no_lock(timeout_seconds=None):
+	return contextlib.nullcontext()
+
 
 def decide(fix, review, guard_result, proof, gate):
 	"""Every reason that forbids auto-ship. Empty means eligible; the breaker, the daily cap
@@ -244,7 +269,7 @@ def decide(fix, review, guard_result, proof, gate):
 
 class BugLoop:
 	def __init__(self, api, runner, worktree, verifier, decoder, config, state, prompts, schemas,
-			artifacts_dir, report_dir, clock=utcnow, lock=contextlib.nullcontext, dry_run=False, log=print, notifier=None,
+			artifacts_dir, report_dir, clock=utcnow, lock=_no_lock, dry_run=False, log=print, notifier=None,
 			github=None, nightly=lambda: (None, None)):
 		self.api = api
 		self.runner = runner
@@ -269,6 +294,14 @@ class BugLoop:
 		# GitHub Actions client of the CI watch; None turns the watch off.
 		self.github = github
 		self._backfilled = False
+		# Whether the API stores proposals; None until it was asked.
+		self._proposals_ok = None
+		# Whether the API stores pictures; None until it was asked.
+		self._pictures_ok = None
+		# Wishes this process is done with, whatever the API says (a dry run writes nothing back).
+		self._proposal_done = set()
+		# The last poll wrote a proposal, so there may be more to write.
+		self._proposing = False
 		# status.json: what the loop does right now, for `bug_loop.py status`.
 		self._status_name = loop_status.DRY_STATUS_FILE if dry_run else loop_status.STATUS_FILE
 		self._started_at = clock().isoformat()
@@ -370,6 +403,8 @@ class BugLoop:
 			name = "holding"
 			reason = self._holding_reason()
 		elif not queue:
+			if self._proposing and (self.state.data.get("mode") or {}).get("name") == "busy":
+				return  # not idle yet: wishes still get their proposals
 			name = "idle"
 		elif not self.state.budget_left(self.config.invocation_budget_per_day, needed=2):
 			name = "paused"
@@ -458,6 +493,7 @@ class BugLoop:
 		worked = self._triage_new() or worked
 		# Before the fix below, which can take an hour: a backlog that just appeared is announced now.
 		self._update_mode()
+		due = False
 		if not self.dry_run and self.github is not None:
 			self._check_pending_ci(now)
 			# The emergency ticket goes before every other bug; the ordinary fix waits for the next poll.
@@ -476,10 +512,13 @@ class BugLoop:
 				except Exception:  # the loop must survive a bad emergency run too
 					self.log(traceback.format_exc())
 					self._delay_emergency_retry()
-					self._safe_release(ticket, "needs-info: the bug loop hit an internal error on the emergency fix; see artifacts/bug-loop/{}{}".format(
+					self._safe_release(ticket, "needs-info: the feedback loop hit an internal error on the emergency fix; see artifacts/bug-loop/{}{}".format(
 						ticket, self._retry_note()))
 					self._finish(ticket, "loop-error")
 				return self._end_poll(True)
+		if not due and self._picture_next(now):
+			# One entry per poll: decisions and queued ships go before the next one.
+			return self._end_poll(True)
 		bug_id = self.state.next_fix()
 		if bug_id is not None and self._claude_ok and not self._worktree_waiting(now) \
 				and self.state.budget_left(self.config.invocation_budget_per_day, needed=2):
@@ -490,10 +529,12 @@ class BugLoop:
 				pass
 			except Exception:  # the loop must survive one bad bug
 				self.log(traceback.format_exc())
-				self._safe_release(bug_id, "needs-info: the bug loop hit an internal error; see artifacts/bug-loop/" + bug_id)
+				self._safe_release(bug_id, "needs-info: the feedback loop hit an internal error; see artifacts/bug-loop/" + bug_id)
 				self._finish(bug_id, "loop-error")
 				worked = True
-		return self._end_poll(worked)
+		# Proposals come last: only with no bug to fix.
+		self._proposing = bug_id is None and not due and self._propose_next(now)
+		return self._end_poll(worked or self._proposing)
 
 	def _end_poll(self, worked):
 		self._update_mode()
@@ -553,7 +594,7 @@ class BugLoop:
 		if self.state.triage_failed(bug_id) < 2:
 			return
 		try:
-			self._update(bug_id, note="the bug loop could not triage this bug (internal error); needs a human")
+			self._update(bug_id, note="the feedback loop could not triage this bug (internal error); needs a human")
 		except Exception:
 			self.log(traceback.format_exc())
 		self._finish(bug_id, "loop-error")
@@ -574,7 +615,7 @@ class BugLoop:
 				parked = (bug.get("prUrl") or "").startswith("branch:")
 				if parked and self.state.ship_mandate(bug_id) is not None and self._resume_mandate(bug_id, bug["prUrl"][len("branch:"):]):
 					continue
-				note = "needs-info: the bug loop was interrupted while fixing; see artifacts/bug-loop/" + bug_id
+				note = "needs-info: the feedback loop was interrupted while fixing; see artifacts/bug-loop/" + bug_id
 				if self.state.is_feature(bug_id) and not parked:
 					# An interrupted first feature run goes back to where `implement` can be chosen again.
 					self._release(bug_id, "triaged", note + "; decide again", triage={"category": "design_request"})
@@ -646,13 +687,299 @@ class BugLoop:
 			self.state.record(bug_id, "queued", severity=verdict["severity"])
 			self._announce(bug_id, "queued", {"severity": verdict["severity"]})
 
+	# ---- proposals
+
+	def _propose_next(self, now):
+		"""Writes the proposal for the oldest wish that has none. True when it worked on one."""
+		if not self._claude_ok or self._worktree_waiting(now) or self.state.data["proposals"] >= self.config.proposal_cap_per_day \
+				or not self.state.budget_left(self.config.invocation_budget_per_day):
+			return False
+		try:
+			if self._proposals_ok is None:
+				self._proposals_ok = self.api.proposals_supported()
+				if not self._proposals_ok:
+					self.log("this bug API stores no proposals; wishes get none until it is updated and the loop restarts")
+			bug_id = self._next_wish() if self._proposals_ok else None
+		except Exception:
+			self.log(traceback.format_exc())
+			return False
+		if bug_id is None:
+			return False
+		try:
+			if self.state.data["proposal_failures"].get(bug_id, 0) >= 2:
+				# Failed for good, but the API could not be told: no further model call.
+				self._store_proposal(bug_id, {"state": "failed", "reason": "the proposal failed twice"})
+				return True
+			return self._propose(bug_id)
+		except WorktreeUnavailable:
+			return False
+		except ClaudeUnavailable as error:
+			self._claude_failed(str(error))
+			return False
+		except Exception as error:  # one bad wish must not stop the others
+			self.log(traceback.format_exc())
+			self._proposal_failed(bug_id, error)
+			return True
+
+	@staticmethod
+	def _awaits_proposal(wish):
+		decision = wish.get("decision") or {}
+		return wish.get("status") == "triaged" and (wish.get("triage") or {}).get("category") == "design_request" \
+			and not (decision.get("action") and not decision.get("consumedAt"))
+
+	def _next_wish(self):
+		listing = self.api.list(proposal_missing=True, limit=100)
+		pages = (listing.get("pagination") or {}).get("pages") or 1
+		if pages > 1:
+			# Newest first: the oldest are on the last page.
+			listing = self.api.list(proposal_missing=True, limit=100, page=pages)
+		wishes = [wish for wish in listing.get("bugs", []) if valid_bug_id(wish.get("_id")) and wish["_id"] not in self._proposal_done
+			and self._awaits_proposal(wish) and not wish.get("proposal")]
+		return min(wishes, key=lambda wish: wish.get("createdAt") or "")["_id"] if wishes else None
+
+	@staticmethod
+	def _is_known_wish(wish):
+		return (wish.get("status"), (wish.get("triage") or {}).get("category")) in KNOWN_WISHES
+
+	def _known_wishes(self, bug_id):
+		wishes = []
+		for status, category in KNOWN_WISHES:
+			wishes.extend(wish for wish in self.api.list(status=status, triage_category=category, limit=100).get("bugs", [])
+				if wish.get("_id") != bug_id and valid_bug_id(wish.get("_id")) and self._is_known_wish(wish))
+		return wishes[:inputs.KNOWN_WISHES_LIMIT]
+
+	def _propose(self, bug_id):
+		self._stage("proposing", bug_id)
+		base = self._prepare_worktree()
+		self._ensure_artifacts(bug_id)
+		bug = self.api.show(bug_id)
+		wishes = self._known_wishes(bug_id)
+		data_dir = gamedata_text.refresh(self.decoder, self.worktree.path, base, os.path.join(self.artifacts_dir, "_gamedata"), self.log)
+		self.state.data["proposals"] += 1
+		raw = self.runner.structured(self.prompts["proposal"],
+			inputs.build_proposal_input(bug, self._read(bug_id, "triage.json"), wishes, data_dir), self.schemas["proposal"],
+			PROPOSAL_TOOLS, self.worktree.path, self.config.step_timeout_seconds, add_dirs=[data_dir] if data_dir else [])
+		answer = verdicts.parse_proposal(raw, [wish["_id"] for wish in wishes])
+		self._write(bug_id, "proposal.json", answer)
+		same = answer["sameAs"]
+		if same is None:
+			proposal = {key: answer[key] for key in ("title", "description", "size", "newArt", "newDataFields", "blockedBy", "existing", "concerns")}
+			self._store_proposal(bug_id, dict(proposal, state="ready"))
+			return True
+		if not self._is_known_wish(self.api.show(same)):
+			raise verdicts.VerdictError("the wish it is the same as ({}) was closed meanwhile".format(same))
+		if not self._awaits_proposal(self.api.show(bug_id)):
+			self.log("bug {}: answered while its proposal was written; nothing stored".format(bug_id))
+			return True
+		self._update(bug_id, status="duplicate", duplicateOf=same, note="the same wish as " + same)
+		self._proposal_settled(bug_id)
+		self._finish(bug_id, "wish-duplicate", of=same)
+		return True
+
+	def _store_proposal(self, bug_id, proposal):
+		try:
+			self.api.put_proposal(bug_id, proposal, actor=self.config.worker)
+		except urllib.error.HTTPError as error:
+			if error.code != 409:
+				raise
+			self.log("bug {}: answered while its proposal was written; nothing stored".format(bug_id))
+			self._proposal_settled(bug_id)
+			return
+		self._proposal_settled(bug_id)
+		if proposal["state"] == "failed":
+			self._finish(bug_id, "proposal-failed", reason=proposal["reason"])
+			return
+		self._finish(bug_id, "proposed", announce=False, title=proposal["title"], size=proposal["size"])
+		if self.config.notify_status_changes:
+			self.notifier.send(notify.proposal_ready_message(self.notifier, bug_id, proposal["title"], proposal["size"]))
+
+	def _proposal_settled(self, bug_id):
+		self.state.data["proposal_failures"].pop(bug_id, None)
+		self._proposal_done.add(bug_id)
+
+	def _proposal_failed(self, bug_id, error):
+		failures = self.state.data["proposal_failures"]
+		failures[bug_id] = failures.get(bug_id, 0) + 1
+		if failures[bug_id] < 2:
+			return
+		try:
+			self._store_proposal(bug_id, {"state": "failed", "reason": (str(error) or type(error).__name__)[:500]})
+		except Exception:
+			self.log(traceback.format_exc())
+			self._proposal_done.add(bug_id)  # tried again after a restart
+
+	# ---- pictures
+
+	def _pictures_supported(self):
+		if self._pictures_ok is None:
+			self._pictures_ok = self.api.pictures_supported()
+			if not self._pictures_ok:
+				self.log("this bug API stores no pictures; none are taken until it is updated and the loop restarts")
+		return self._pictures_ok
+
+	def _queue_pictures(self, bug_id, branch, ready=False):
+		"""Notes that a parked build still gets its pictures. True when the "Feature ready" message (`ready`) waits for them.
+		Whatever fails here must not touch the build, which is parked already."""
+		self.state.data["pictures"].pop(bug_id, None)
+		if bug_id == self.state.emergency_ticket():
+			return False
+		try:
+			if not self._pictures_supported():
+				return False
+			head, base = self.worktree.head(branch), self.worktree.fork_point(branch)
+			known = self.api.show(bug_id).get("pictures") or {}
+			if known.get("head") == head and known.get("state") in ("ready", "none"):
+				return False
+			nothing = pictures.needs_no_picture(self.worktree.changes(base, head))
+			self.api.put_pictures(bug_id, {"head": head, "state": "none" if nothing else "pending", "reason": nothing or "", "items": []},
+				actor=self.config.worker)
+			if nothing or self.dry_run:
+				return False
+		except Exception:
+			self.log(traceback.format_exc())
+			return False
+		self.state.data["pictures"][bug_id] = {"branch": branch, "base": base, "head": head, "attempts": 0, "ready": ready,
+			"since": self.clock().isoformat()}
+		self.state.save()
+		return True
+
+	def _picture_next(self, now):
+		"""Takes the pictures of the build that waits longest for them. True when an entry was finished."""
+		queue = self.state.data["pictures"]
+		if not queue or self.dry_run or not self._claude_ok or self._worktree_waiting(now) \
+				or not self.state.budget_left(self.config.invocation_budget_per_day, needed=self.config.picture_budget_reserve):
+			return False
+		try:
+			if not self._pictures_supported():
+				self._send_owed_messages()
+				queue.clear()
+				return False
+		except Exception:
+			self.log(traceback.format_exc())
+			return False
+		bug_id = min(queue, key=lambda key: queue[key]["since"])
+		item = queue[bug_id]
+		failed = {"head": item["head"], "state": "none", "reason": pictures.GAVE_UP.format(self.config.picture_attempts), "items": []}
+		session, counted = None, False
+		try:
+			self._check_wanted(bug_id, item)
+			if item["attempts"] >= self.config.picture_attempts:
+				# The last attempt was killed, or the API could not be told.
+				self._publish_pictures(bug_id, item, failed, {}, "pictures-failed")
+				return True
+			# Counted first: a loop that dies in here must not try forever.
+			item["attempts"] += 1
+			counted = True
+			self.state.save()
+			self._stage("picturing", bug_id, item["branch"])
+			self._prepare_worktree()
+			session = self._picture_session(bug_id, item)
+			result, files = session.run(self._read(bug_id, "triage.json"), self.state.feature_description(bug_id),
+				self.worktree.unified_diff(item["base"], item["head"]), item["base"], item["head"],
+				self.state.data["picture_programs"], self._picture_programs_ready)
+			self._check_wanted(bug_id, item)
+			self._publish_pictures(bug_id, item, result, files, "pictured")
+			return True
+		except pictures.Answered:
+			self.log("bug {}: answered or changed while its pictures were taken; none stored".format(bug_id))
+			if queue.get(bug_id) is item:
+				del queue[bug_id]
+			self.state.save()
+			return True
+		except (winlock.LockBusy, WorktreeUnavailable) as error:
+			self.log("bug {}: pictures wait: {!r}".format(bug_id, error)[:300])
+			item["attempts"] -= 1
+			return False
+		except ClaudeUnavailable as error:
+			item["attempts"] -= 1
+			self._claude_failed(str(error))
+			return False
+		except Exception as error:  # a picture is never a reason to stop
+			self.log(traceback.format_exc())
+			item["error"] = str(error)[:1000]
+			if session is not None:
+				session.forget_orders()
+			if not counted:
+				return self._picture_stuck(bug_id, item)
+			if item["attempts"] < self.config.picture_attempts:
+				return False
+		try:
+			self._publish_pictures(bug_id, item, failed, {}, "pictures-failed")
+			return True
+		except Exception as error:
+			self.log(traceback.format_exc())
+			item["error"] = str(error)[:1000]
+			return self._picture_stuck(bug_id, item)
+
+	def _picture_stuck(self, bug_id, item):
+		"""An entry that failed outside its attempts goes to the end of the queue, and leaves it when that never ends."""
+		item["stuck"] = item.get("stuck", 0) + 1
+		item["since"] = self.clock().isoformat()
+		if item["stuck"] < PICTURE_STUCK_LIMIT:
+			self.state.save()
+			return False
+		self.state.data["pictures"].pop(bug_id, None)
+		self.state.record(bug_id, "pictures-failed", reason="", error=item.get("error", ""))
+		self.state.save()
+		self.log("bug {}: its pictures are given up: {}".format(bug_id, item.get("error", "")))
+		if item["ready"]:
+			self._send_feature_ready(bug_id, item["branch"])
+		return True
+
+	def _picture_session(self, bug_id, item):
+		return pictures.Session(self._bug_dir(bug_id), os.path.join(self.artifacts_dir, "_gamedata_pictures"), self.runner, self.prompts,
+			self.schemas, self.worktree, self.verifier, self.decoder, self.config, self.lock, self.clock, self.log,
+			lambda: self._check_wanted(bug_id, item))
+
+	def _picture_programs_ready(self):
+		self.state.data["picture_programs"] = True
+		self.state.save()
+
+	def _check_wanted(self, bug_id, item):
+		bug = self.api.show(bug_id)
+		decision = bug.get("decision") or {}
+		if bug.get("status") not in PARKED_STATUSES or (decision.get("action") and not decision.get("consumedAt")):
+			raise pictures.Answered()
+		if self.worktree.head(item["branch"]) != item["head"]:
+			self._queue_pictures(bug_id, item["branch"], item["ready"])
+			raise pictures.Answered()
+
+	def _publish_pictures(self, bug_id, item, result, files, outcome):
+		try:
+			for name, path in files.items():
+				with open(path, "rb") as handle:
+					self.api.put_picture_file(bug_id, item["head"], name, handle.read())
+			self.api.put_pictures(bug_id, result, actor=self.config.worker)
+		except urllib.error.HTTPError as error:
+			if error.code != 409:
+				raise
+			raise pictures.Answered() from error
+		self.state.data["pictures"].pop(bug_id, None)
+		self.state.record(bug_id, outcome, count=len(result["items"]), reason=result["reason"], error=item.get("error", ""))
+		self.state.save()
+		self.log("bug {}: {} ({} picture(s)) {}".format(bug_id, outcome, len(result["items"]), result["reason"]))
+		if item["ready"]:
+			self._send_feature_ready(bug_id, item["branch"])
+
+	def _send_feature_ready(self, bug_id, branch):
+		self.notifier.send(notify.feature_ready_message(self.notifier, bug_id, self._summary(bug_id), branch))
+
+	def _send_owed_messages(self):
+		""""Feature ready" messages still waiting for pictures; at the latest they go out with the daily summary."""
+		for bug_id, item in self.state.data["pictures"].items():
+			if item["ready"]:
+				item["ready"] = False
+				self._send_feature_ready(bug_id, item["branch"])
+
 	# ---- fix
 
-	def _fix(self, bug_id, guidance=None, feature=None, emergency=None, self_correct=False):
+	def _fix(self, bug_id, guidance=None, feature=None, emergency=None, self_correct=False, rebuild=False):
 		"""`emergency` is the CI context of the red phase when bug_id is its emergency ticket: the
 		fixer then sees only the loop's CI task and log, and a locally green fix goes to CI, not develop.
 		`self_correct`: an automatic round on the candidate's branch; the fixer sees the park reasons
-		of the previous round as untrusted findings (PREVIOUS ATTEMPT), never as maintainer guidance."""
+		of the previous round as untrusted findings (PREVIOUS ATTEMPT), never as maintainer guidance.
+		`rebuild`: such a round for a wish whose build must not be parked as it is; without a better
+		one the wish goes back to where `implement` can be chosen, like a failed first build."""
 		if not valid_bug_id(bug_id):
 			self.state.drop_fix(bug_id)
 			self.log("dropping a queued fix with a malformed bug id: {!r}".format(bug_id)[:200])
@@ -678,8 +1005,8 @@ class BugLoop:
 		# a failed feature run goes back to where `implement` can be chosen again; a failed
 		# emergency run goes back to `triaged`, where the loop retries it while attempts remain;
 		# any other failed fix goes to the maintainer's needs-info list (the loop never polls `triaged`).
-		failed_status = "pr_open" if guidance or self_correct else "triaged"
-		fresh_feature = bool(feature) and not guidance and not self_correct
+		failed_status = "pr_open" if (guidance or self_correct) and not rebuild else "triaged"
+		fresh_feature = rebuild or bool(feature) and not guidance and not self_correct
 		if fresh_feature:
 			failed_fields = {"triage": {"category": "design_request"}}
 			again = "; decide again"
@@ -807,10 +1134,20 @@ class BugLoop:
 		changes = self.worktree.changes(base, head)
 		diff_text = self.worktree.unified_diff(base, head)
 		self._write(bug_id, "diff.patch", diff_text)
+		wish = self.state.is_feature(bug_id) and emergency is None
 		guard_result = guard.evaluate(changes, diff_text,
 			load_data=lambda path: (self.worktree.file_bytes(base, path), self.worktree.file_bytes(head, path)),
-			decoder=self.decoder, max_lines=self.config.max_changed_lines, max_entries=self.config.max_changed_data_entries)
+			decoder=self.decoder, max_lines=self.config.max_changed_lines, max_entries=self.config.max_changed_data_entries,
+			feature=wish, check_schema=lambda folder: proto_additions.check(
+				self.worktree.schema_sources(base, folder), self.worktree.schema_sources(head, folder), getattr(self.decoder, "protoc", None)))
 		self._write(bug_id, "guard.json", guard_result)
+		violations = ["guard: " + reason for reason in guard_result["reasons"] if reason.startswith(guard.SCHEMA_VIOLATION)]
+		if violations:
+			# Never parked: shipping it would make existing game data unreadable. No review, no gate either.
+			self._write(bug_id, "decision.json", {"reasons": violations, "head": None})
+			if not self._self_correct(bug_id, branch, violations, guidance, feature, rebuild=True):
+				self._schema_rejected(bug_id, branch, violations)
+			return
 		if len(diff_text) > inputs.DIFF_LIMIT:
 			# The reviewer would only see a truncated diff; nothing that large ships unreviewed.
 			reasons = ["diff too large for review ({} characters, limit {})".format(len(diff_text), inputs.DIFF_LIMIT)]
@@ -855,7 +1192,7 @@ class BugLoop:
 				self.worktree.checkout(head)
 				# E2E needs the local MySQL and runs again in the nightly before anything is deployed.
 				gate = self.verifier.gate("fast")
-				self._write(bug_id, "gate.json", gate)
+				self._write(bug_id, "gate.json", dict(gate, head=head))
 		reasons = decide(fix, review, guard_result, proof, gate)
 		if emergency is not None:
 			self._write(bug_id, "decision.json", {"reasons": reasons, "head": head})
@@ -881,11 +1218,13 @@ class BugLoop:
 		if reasons:
 			ready = green and feature and not guidance
 			# The "Feature ready" ping replaces the status message of this park.
-			self._park(bug_id, branch, reasons, review, announce=not ready)
 			# Pinged once, when a fresh implement run first parks green; guided refixes stay quiet.
-			if ready:
-				self.notifier.send(notify.feature_ready_message(self.notifier, bug_id, self._summary(bug_id), branch))
+			self._park(bug_id, branch, reasons, review, announce=not ready, ready=ready)
 			return
+		question = verdicts.design_question(review)
+		if question:
+			self._update(bug_id, note="design question decided by the loop: {} Answer: {}".format(
+				question[:800], str(review["design_recommendation"]).strip()[:800]))
 		self._try_ship(bug_id, branch, verdict["observed"][:200], head)
 
 	def _carry_out_mandate(self, bug_id, verdict, branch, head, changes, reasons, review, guidance, feature, mandate):
@@ -908,7 +1247,14 @@ class BugLoop:
 		self._park(bug_id, branch, blockers + [MANDATE_GAVE_UP + "; decide again"] + [
 			reason for reason in reasons if reason not in blockers], review)
 
-	def _self_correct(self, bug_id, branch, reasons, guidance, feature):
+	def _schema_rejected(self, bug_id, branch, violations):
+		self._drop_queued_ship(bug_id)
+		self._delete_backup(branch)
+		self._release(bug_id, "triaged", "the build changed the game data schema beyond additions; decide again: " + "; ".join(violations),
+			triage={"category": "design_request"}, prUrl="")
+		self._finish(bug_id, "needs-info", reason="schema change beyond additions")
+
+	def _self_correct(self, bug_id, branch, reasons, guidance, feature, rebuild=False):
 		"""Runs another fix round on the branch instead of parking, when the fixer can repair every
 		reason itself and rounds and budget are left. True when it took over the bug."""
 		if not self_correctable(reasons):
@@ -923,11 +1269,23 @@ class BugLoop:
 		self.state.save()
 		self.log("bug {}: self-correcting, round {} of {}: {}".format(bug_id, round_no, self.config.self_correct_rounds,
 			"; ".join(reasons)[:500]))
+		note = "self-correcting (round {} of {}): {}".format(round_no, self.config.self_correct_rounds, "; ".join(reasons))[:1800]
+		if rebuild:
+			# Nothing here may be offered for shipping. The claim is kept, so nobody answers the wish in between;
+			# without a branch an interrupted round leaves it unanswered (_release_stale_claims).
+			self._update(bug_id, note=note, prUrl="")
+			try:
+				self._fix(bug_id, guidance=guidance, feature=feature, self_correct=True, rebuild=True)
+			except Exception:
+				self.log(traceback.format_exc())
+				self._safe_release(bug_id, "the repair of the build failed in the loop; decide again", triage={"category": "design_request"}, prUrl="")
+				self._finish(bug_id, "loop-error")
+			return True
 		# Parked on paper first: an interrupted or failed round leaves a reviewable candidate behind.
-		self._update(bug_id, status="pr_open", prUrl="branch:" + branch, release_claim=True,
-			note="self-correcting (round {} of {}): {}".format(round_no, self.config.self_correct_rounds, "; ".join(reasons))[:1800])
+		self._update(bug_id, status="pr_open", prUrl="branch:" + branch, release_claim=True, note=note)
 		self._upload_diff(bug_id)
 		self._backup_branch(bug_id, branch)
+		self._queue_pictures(bug_id, branch)
 		self._fix(bug_id, guidance=guidance, feature=feature, self_correct=True)
 		return True
 
@@ -945,10 +1303,8 @@ class BugLoop:
 
 	# ---- park and ship
 
-	def _park(self, bug_id, branch, reasons, review=None, announce=True):
-		question = ""
-		if isinstance(review, dict) and isinstance(review.get("design_question"), str):
-			question = review["design_question"].strip()[:2000]
+	def _park(self, bug_id, branch, reasons, review=None, announce=True, ready=False):
+		question = verdicts.open_design_question(review)[:2000]
 		self._update(bug_id, status="needs_decision" if question else "pr_open", prUrl="branch:" + branch,
 			designQuestion=question, note="parked for review: " + "; ".join(reasons)[:1800], release_claim=True)
 		self._upload_diff(bug_id)
@@ -956,16 +1312,19 @@ class BugLoop:
 		self._finish(bug_id, "parked", announce=announce, branch=branch, reasons=reasons[:10], decision_needed=bool(question))
 		if question:
 			self.notifier.send(notify.design_question_message(self.notifier, bug_id, self._summary(bug_id), question, branch))
+		if not self._queue_pictures(bug_id, branch, ready) and ready:
+			self._send_feature_ready(bug_id, branch)
 
 	# ---- maintainer decisions
 
 	def _handle_decisions(self):
 		try:
-			pending = self.api.list(decision_pending=True, limit=20).get("bugs", [])
+			pending = self.api.list(decision_pending=True, limit=100).get("bugs", [])
 		except Exception:
 			self.log(traceback.format_exc())
 			return False
 		worked = False
+		built = False
 		for summary in pending:
 			bug_id = summary.get("_id")
 			if not valid_bug_id(bug_id):
@@ -981,6 +1340,8 @@ class BugLoop:
 				continue  # stays pending until tomorrow's budget
 			if action in ("refix", "implement") and not self._claude_ok:
 				continue  # stays pending until Claude runs again
+			if action == "implement" and (built or self._build_must_wait()):
+				continue  # bugs go first, and between two builds the loop looks for new ones
 			if action == "refix" and not guidance:
 				# Without guidance a refix would be a fresh fix that resets the branch.
 				try:
@@ -1020,20 +1381,43 @@ class BugLoop:
 				elif action == "refix":
 					self._refix(bug_id, guidance)
 				elif action == "implement":
+					built = True
 					self._implement(bug_id, guidance)
 				else:
 					self.log("unknown decision action {!r} for {}".format(action, bug_id)[:200])
-			except Exception:
+			except Exception as error:
 				self.log(traceback.format_exc())
+				if action == "implement" and isinstance(error, WorktreeUnavailable):
+					self._approval_waits(bug_id, guidance, "waiting: the fix worktree does not work; your approved wish is built once it does")
+					continue
 				if action == "implement":
 					# No branch is parked yet: back to where `implement` can be chosen again.
-					self._safe_release(bug_id, "the bug loop failed to implement the feature; see artifacts/bug-loop/" + bug_id + "; decide again",
+					self._safe_release(bug_id, "the feedback loop failed to implement the feature; see artifacts/bug-loop/" + bug_id + "; decide again",
 						status="triaged", triage={"category": "design_request"})
 				else:
-					self._safe_release(bug_id, "the bug loop failed to carry out the maintainer decision; see artifacts/bug-loop/" + bug_id, status="pr_open")
+					self._safe_release(bug_id, "the feedback loop failed to carry out the maintainer decision; see artifacts/bug-loop/" + bug_id, status="pr_open")
 				self._finish(bug_id, "loop-error")
 			worked = True
 		return worked
+
+	def _build_must_wait(self):
+		return self.state.next_fix() is not None or self._worktree_waiting(self.clock()) \
+			or (self.github is not None and self._emergency_due())
+
+	def _approval_waits(self, bug_id, description, note):
+		"""Puts an approved wish back as approved: the decision is pending again and shows as such. An API
+		that cannot do that gets the build from this loop's own list instead."""
+		self._drop_queued_ship(bug_id)  # an earlier ship decision was about the build that is gone
+		try:
+			bug = self._release(bug_id, "triaged", note, triage={"category": "design_request"}, decisionConsumed=False)
+			decision = bug.get("decision") or {}
+			if decision.get("action") == "implement" and not decision.get("consumedAt"):
+				return
+		except Exception:
+			self.log(traceback.format_exc())
+			self._safe_release(bug_id, note, triage={"category": "design_request"})
+		self._defer_decision(bug_id, "implement", description)
+		self.state.save()
 
 	def _resume_mandate(self, bug_id, branch):
 		"""A run that carried out a ship decision (a re-application) was interrupted: the decision
@@ -1124,8 +1508,8 @@ class BugLoop:
 				"recovered_from_api": True})
 
 	def _recover_feature(self, bug_id):
-		"""A feature's description lives in the state of the loop that accepted it. Elsewhere it is
-		taken from the bug's history: the newest "implement" decision the maintainer key wrote."""
+		"""A feature's description lives in the state of the loop that accepted it. Elsewhere the API
+		has it, or, from before it kept the whole text, the bug's history: the newest "implement" decision the maintainer key wrote."""
 		if self.state.is_feature(bug_id):
 			return
 		try:
@@ -1135,8 +1519,8 @@ class BugLoop:
 			return
 		if (bug.get("triage") or {}).get("category") != "feature":
 			return
-		description = None
-		for entry in bug.get("history") or []:
+		description = bug.get("featureDescription") or None
+		for entry in (bug.get("history") or []) if not description else []:
 			change = entry.get("change") if isinstance(entry, dict) else None
 			if entry.get("actor") == "maintainer" and isinstance(change, str) and change.startswith(IMPLEMENT_HISTORY_PREFIX):
 				description = change[len(IMPLEMENT_HISTORY_PREFIX):].strip()[:4000] or None
@@ -1373,17 +1757,21 @@ class BugLoop:
 					self.log(traceback.format_exc())
 
 	def _send_daily_summary(self, snapshot):
+		self._send_owed_messages()
 		try:
 			waiting = self.api.list(awaiting_decision=True, limit=1).get("pagination", {}).get("total", 0)
+			# Wishes with a proposal wait too, but nothing is parked for them.
+			wishes = self.api.list(triage_category="design_request", awaiting_decision=True, limit=1).get("pagination", {}).get("total", 0)
+			waiting = max(0, waiting - wishes)
 		except Exception:
 			self.log(traceback.format_exc())
-			waiting = None
+			waiting = wishes = None
 		try:
 			needs_info = self.api.list(status="triaged", triage_category=NEEDS_INFO_CATEGORY, limit=1).get("pagination", {}).get("total", 0)
 		except Exception:
 			self.log(traceback.format_exc())
 			needs_info = None
-		self.notifier.send(notify.daily_summary(snapshot, self.config.invocation_budget_per_day, waiting, needs_info))
+		self.notifier.send(notify.daily_summary(snapshot, self.config.invocation_budget_per_day, waiting, needs_info, wishes))
 
 	def _ship_blockers(self, by_maintainer=False):
 		blockers = []
@@ -1465,6 +1853,14 @@ class BugLoop:
 		except Exception:  # the fix is queued; a lost note must not throw it away
 			self.log(traceback.format_exc())
 
+	def _was_green(self, bug_id, head):
+		"""Whether the fix's own gate was green on exactly `head`."""
+		try:
+			gate = self._read(bug_id, "gate.json")
+		except (OSError, ValueError):
+			return False
+		return gate.get("ok") is True and gate.get("head") == head
+
 	def _ship(self, bug_id, branch, summary, head, by_maintainer=False, emergency=False):
 		"""`emergency`: the emergency ticket's fix after a green Linux CI run on exactly `head`; it
 		ships outside the daily cap."""
@@ -1477,12 +1873,25 @@ class BugLoop:
 		message = "Merge {} (bug-loop, {})\n\nBug {}: {}\n\n{}".format(branch, label, bug_id, summary, CO_AUTHOR)
 		self._stage("shipping", bug_id, branch, detail=label)
 		gates = []
+		retries = [True] if self._was_green(bug_id, head) else []
 
 		def fast_gate():
 			gates.append(self.verifier.gate("fast"))
+			if not gates[-1]["ok"] and not gates[-1].get("timed_out") and retries:
+				# The fix alone was green, so this may be a test that only fails on a busy computer
+				# (2026-12-30). Once per ship: a real clash with develop is red again.
+				retries.pop()
+				self.log("bug {}: the gate on the merge is red, running it once more: {}".format(
+					bug_id, gates[-1].get("output_tail", "")[-600:]))
+				self._stage("shipping", bug_id, branch, detail="the gate on the merge was red, running it once more")
+				gates.append(self.verifier.gate("fast"))
 			return gates[-1]["ok"]
+		could_retry = bool(retries)
 		with self.lock():
 			result = self.worktree.ship(branch, head, message, fast_gate)
+		if gates:
+			self._write(bug_id, "merge-gates.json", gates)
+		retried = {"gate_retried": True} if could_retry and not retries else {}
 		if not result.ok and gates and gates[-1].get("timed_out") and result.reason.startswith(MERGE_GATE_RED):
 			result = result._replace(reason=GATE_TIMEOUT_REASON)
 		resolved = self._write_resolutions(bug_id)
@@ -1510,21 +1919,21 @@ class BugLoop:
 			self._delete_backup(branch)
 			if emergency:
 				self._update(bug_id, status="resolved", release_claim=True,
-					note="emergency fix shipped by the bug loop in {} after {} was green on {}; waiting for CI on develop".format(
+					note="emergency fix shipped by the feedback loop in {} after {} was green on {}; waiting for CI on develop".format(
 						result.commit, CI_NAMES["push"], head[:8]))
 			else:
 				self._update(bug_id, status="resolved", release_claim=True,
-					note="shipped by the bug loop{} in {}{}; reaches players with the next nightly deploy".format(
+					note="shipped by the feedback loop{} in {}{}; reaches players with the next nightly deploy".format(
 						" on the maintainer's decision" if by_maintainer else "", result.commit,
 						" (merge conflicts with develop resolved in {})".format(", ".join(resolved[:5])) if resolved else ""))
-			self._finish(bug_id, outcome, branch=branch, commit=result.commit)
+			self._finish(bug_id, outcome, branch=branch, commit=result.commit, **retried)
 			if emergency:
 				self.notifier.send(notify.emergency_shipped_message(self.notifier, bug_id, result.commit))
 			else:
 				self.notifier.send(notify.shipped_message(self.notifier, bug_id, result.commit, by_maintainer))
 		except Exception:
 			self.log(traceback.format_exc())
-			self._finish(bug_id, outcome, branch=branch, commit=result.commit, bookkeeping_failed=True)
+			self._finish(bug_id, outcome, branch=branch, commit=result.commit, bookkeeping_failed=True, **retried)
 
 	def _write_resolutions(self, bug_id):
 		"""Records the merge conflicts the last ship or refix merge resolved (merge.json); returns the files."""
@@ -1764,12 +2173,10 @@ class BugLoop:
 			if phase is not None:
 				phase["attempts"] = max(0, phase.get("attempts", 1) - 1)
 			self._safe_release(bug_id, waiting + "the emergency fix runs once it is back")
-		elif self_correct:
+		elif self_correct and not fresh_feature:
 			self._safe_release(bug_id, waiting + "the candidate on the branch waits for a decision", status="pr_open")
 		elif fresh_feature:
-			self._defer_decision(bug_id, "implement", feature)
-			self._safe_release(bug_id, waiting + "your feature decision runs once it is back",
-				triage={"category": "design_request"})
+			self._approval_waits(bug_id, "\n\n".join(filter(None, (feature, guidance))), waiting + "your approved wish is built once it is back")
 		elif guidance:
 			self.state.data["refix_rounds"][bug_id] = max(0, self.state.refix_count(bug_id) - 1)
 			self._defer_decision(bug_id, "refix", guidance)
@@ -1800,13 +2207,16 @@ class BugLoop:
 			if not valid_bug_id(bug_id):
 				continue
 			action = guidance = None
-			for entry in self.api.show(bug_id).get("history") or []:
+			bug = self.api.show(bug_id)
+			for entry in bug.get("history") or []:
 				change = entry.get("change") if isinstance(entry, dict) else None
 				if not isinstance(change, str) or entry.get("actor") != "maintainer":
 					continue
 				for name, prefix in REPLAY_PREFIXES:
 					if change.startswith(prefix):
 						action, guidance = name, change[len(prefix):].strip()[:4000]
+			if action == "implement":
+				guidance = bug.get("featureDescription") or guidance  # the history shortens it
 			if not action or not guidance:
 				self.log("bug {}: replay requested, but its history has no maintainer refix or implement decision".format(bug_id))
 				continue
@@ -1823,6 +2233,12 @@ class BugLoop:
 			worked = True
 		return worked
 
+	def _still_waits(self, bug):
+		"""Whether a deferred build still has its approval: the wish looks as _approval_waits left it."""
+		if bug.get("status") == "in_progress":
+			return bug.get("claimedBy") == self.config.worker  # that update never arrived
+		return bug.get("status") == "triaged" and (bug.get("triage") or {}).get("category") == "design_request"
+
 	def _replay_deferred(self):
 		"""Runs the refix and implement decisions a Claude outage interrupted, in their order."""
 		deferred = self.state.data.get("deferred_decisions") or []
@@ -1837,6 +2253,13 @@ class BugLoop:
 				if action == "refix":
 					self._refix(bug_id, guidance)
 				elif action == "implement":
+					bug = self.api.show(bug_id)
+					decision = bug.get("decision") or {}
+					if decision.get("action") == "implement" and not decision.get("consumedAt"):
+						continue  # pending in the API after all: it runs as a decision, once
+					if not self._still_waits(bug):
+						self.log("bug {}: answered or changed meanwhile ({}); not built".format(bug_id, bug.get("status")))
+						continue
 					self._implement(bug_id, guidance)
 			except WorktreeUnavailable:
 				self._defer_decision(bug_id, action, guidance)
@@ -1883,10 +2306,10 @@ class BugLoop:
 			return ""
 		attempts, limit = phase.get("attempts", 0), self.config.emergency_attempts
 		if attempts < limit and self._emergency_retry_pending(phase):
-			return "; the bug loop retries at {} UTC (attempt {} of {})".format(
+			return "; the feedback loop retries at {} UTC (attempt {} of {})".format(
 				datetime.datetime.fromisoformat(phase["retry_after"]).strftime("%H:%M"), attempts, limit)
 		if attempts < limit:
-			return "; the bug loop retries (attempt {} of {})".format(attempts, limit)
+			return "; the feedback loop retries (attempt {} of {})".format(attempts, limit)
 		return "; attempt {} of {}, none left".format(attempts, limit)
 
 	def _park_emergency(self, bug_id, reason):

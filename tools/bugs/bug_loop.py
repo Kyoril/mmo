@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
-"""Autonomous bug loop over the central bug API. Operator guide: docs/bug-loop.md.
+"""Autonomous feedback loop over the central bug API. Operator guide: docs/bug-loop.md.
 
     python tools/bugs/bug_loop.py [--repo <main checkout>] watch [--dry-run] [--once]
     python tools/bugs/bug_loop.py [--repo <main checkout>] breaker on|off|status [--reason "..."]
@@ -26,7 +26,7 @@ RUNTIME_ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
 import bugs  # noqa: E402
-from bugloop import ci, claude, config as loop_config, data_diff, github, gitops, loop, merge_resolve, notify, state as loop_state, status as loop_status, verification, winlock  # noqa: E402
+from bugloop import ci, claude, config as loop_config, data_diff, github, gitops, live, loop, merge_resolve, notify, state as loop_state, status as loop_status, verification, winlock  # noqa: E402
 
 
 def _logger(path):
@@ -107,7 +107,7 @@ def main(argv=None):
 	for stream in (sys.stdout, sys.stderr):
 		if hasattr(stream, "reconfigure"):
 			stream.reconfigure(errors="replace")
-	parser = argparse.ArgumentParser(description="Autonomous bug loop over the central bug API")
+	parser = argparse.ArgumentParser(description="Autonomous feedback loop over the central bug API")
 	parser.add_argument("--repo", default=os.path.dirname(os.path.dirname(HERE)), help="main checkout: artifacts, reports, build")
 	sub = parser.add_subparsers(dest="command", required=True)
 	p_watch = sub.add_parser("watch", help="poll and work the backlog")
@@ -119,6 +119,8 @@ def main(argv=None):
 	p_status = sub.add_parser("status", help="what the running loop is doing right now")
 	p_status.add_argument("--json", action="store_true", help="print the raw status.json")
 	p_status.add_argument("--dry-run", action="store_true", help="the shadow loop's status")
+	p_live = sub.add_parser("live", help="follow the running loop step by step (read-only, Ctrl+C ends it)")
+	p_live.add_argument("--seconds", type=float, help="stop after this time")
 	p_replay = sub.add_parser("replay", help="carry out the bug's newest maintainer refix/implement decision again")
 	p_replay.add_argument("bug_id")
 	args = parser.parse_args(argv)
@@ -140,6 +142,10 @@ def main(argv=None):
 		loop.request_replay(artifacts, args.bug_id)
 		print("replay requested for {}; the running loop carries it out at its next poll".format(args.bug_id))
 		return 0
+	if args.command == "live":
+		worktree_path = resolve_worktree(loop_config.load_config(os.path.join(HERE, "bug_loop.json")), repo, os.environ)
+		return live.follow(live.LiveView(artifacts, worktree_path, live.transcript_folder(worktree_path, os.environ),
+			lambda text: print(text, flush=True), loop.utcnow), time.sleep, args.seconds)
 	if args.command == "status":
 		snapshot = loop_status.read(artifacts, loop_status.DRY_STATUS_FILE if args.dry_run else loop_status.STATUS_FILE)
 		if args.json:
@@ -155,7 +161,7 @@ def main(argv=None):
 		return 2
 	instance = winlock.acquire_single_instance("Local\\MMOBugLoop")
 	if instance is None:
-		print("another bug loop is already running", file=sys.stderr)
+		print("another feedback loop is already running", file=sys.stderr)
 		return 3
 
 	config = loop_config.load_config(os.path.join(HERE, "bug_loop.json"))
@@ -165,12 +171,13 @@ def main(argv=None):
 	api = bugs.BugApi(os.environ.get("MMO_BUG_API_URL", bugs.DEFAULT_URL), api_key)
 	if args.dry_run:
 		api = loop.DryRunApi(api, os.path.join(artifacts, "dry-run-journal.jsonl"))
-	runner = claude.ClaudeRunner(shutil.which(config.claude_exe) or config.claude_exe, config.model, on_invoke=state.count_invocation)
+	runner = claude.ClaudeRunner(shutil.which(config.claude_exe) or config.claude_exe, config.model, on_invoke=state.count_invocation,
+		effort=config.effort)
 	worktree = gitops.Worktree(repo, resolve_worktree(config, repo, os.environ))
 	verifier = verification.Verifier(worktree, os.path.join(repo, "build"), timeout=config.step_timeout_seconds)
 	decoder = make_decoder(RUNTIME_ROOT, repo, log)
-	prompts = {name: _read(os.path.join("prompts", name + ".md")) for name in ("triage", "fix", "review", "merge", "merge_review")}
-	schemas = {name: json.loads(_read(os.path.join("schemas", name + ".json"))) for name in ("triage", "review", "merge_review")}
+	prompts = {name: _read(os.path.join("prompts", name + ".md")) for name in ("triage", "fix", "review", "merge", "merge_review", "proposal", "pictures", "pictures_look")}
+	schemas = {name: json.loads(_read(os.path.join("schemas", name + ".json"))) for name in ("triage", "review", "merge_review", "proposal", "pictures", "pictures_look")}
 	worktree.resolver = merge_resolve.ConflictResolver(gitops.run_git, runner, prompts, schemas,
 		budget_ok=lambda: state.budget_left(config.invocation_budget_per_day, needed=2),
 		timeout=config.step_timeout_seconds, max_usd=config.merge_max_usd, log=log, decoder=decoder)
@@ -183,7 +190,7 @@ def main(argv=None):
 	bug_loop = loop.BugLoop(api, runner, worktree, verifier, decoder, config, state, prompts, schemas,
 		artifacts, os.path.join(repo, "tools", "gate", "reports"), lock=winlock.named_mutex, dry_run=args.dry_run, log=log,
 		notifier=make_notifier(os.environ, log), github=gh, nightly=ci.github_nightly(repo))
-	log("bug loop started ({}, {})".format("dry run" if args.dry_run else "live", HERE))
+	log("feedback loop started ({}, {})".format("dry run" if args.dry_run else "live", HERE))
 	if not args.dry_run:
 		for path in worktree.clear_stale_locks():
 			log("removed a stale git lock left by an earlier run: " + path)

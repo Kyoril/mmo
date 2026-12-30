@@ -11,8 +11,50 @@
 
 namespace mmo
 {
+	MapGeometry::MapGeometry() = default;
+	MapGeometry::MapGeometry(MapGeometry&& other) noexcept = default;
+	MapGeometry& MapGeometry::operator=(MapGeometry&& other) noexcept = default;
+	MapGeometry::~MapGeometry() = default;
+
+	MapGeometry MapGeometry::Load(const std::string& directory, const std::atomic<bool>* stop)
+	{
+		const auto start = std::chrono::steady_clock::now();
+		MapGeometry geometry;
+
+		// Load world geometry for accurate 3D LOS. Kept even when empty, so per-instance views
+		// still work for dynamic collision (doors); the empty-map early-out keeps queries cheap.
+		auto collision = std::make_shared<ServerCollisionMap>(directory, stop);
+		if (collision->IsLoaded())
+		{
+			DLOG("MapStaticData: using geometry-based LOS for map '" << directory << "'");
+		}
+		else if (!stop || !*stop)
+		{
+			WLOG("MapStaticData: no static collision geometry for map '"
+				<< directory << "' — only dynamic objects (e.g. doors) will block IsInLineOfSight");
+		}
+		geometry.collision = std::move(collision);
+
+		// Load terrain water data for swim validation. Optional — null when the map has no water.
+		auto water = std::make_unique<ServerWaterMap>(directory, stop);
+		if (water->IsLoaded())
+		{
+			geometry.water = std::move(water);
+		}
+
+		ILOG("Loaded the geometry of map '" << directory << "' in "
+			<< std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count() << " ms");
+		return geometry;
+	}
+
 	MapStaticData::MapStaticData(const std::string& directory)
+		: MapStaticData(directory, MapGeometry::Load(directory))
+	{
+	}
+
+	MapStaticData::MapStaticData(const std::string& directory, MapGeometry geometry)
 		: m_directory(directory)
+		, m_geometry(std::move(geometry))
 	{
 		m_navMap = std::make_unique<nav::Map>(directory);
 
@@ -22,27 +64,6 @@ namespace mmo
 		m_pageStreamer = std::make_unique<nav::PageStreamer>(*m_navMap);
 		m_navStreamStart = std::chrono::steady_clock::now();
 		DLOG("MapStaticData: streaming " << m_pageStreamer->GetPageCount() << " nav page(s) for map '" << directory << "'");
-
-		// Load world geometry for accurate 3D LOS. Kept even when empty, so per-instance views
-		// still work for dynamic collision (doors); the empty-map early-out keeps queries cheap.
-		auto collision = std::make_shared<ServerCollisionMap>(directory);
-		if (collision->IsLoaded())
-		{
-			DLOG("MapStaticData: using geometry-based LOS for map '" << directory << "'");
-		}
-		else
-		{
-			WLOG("MapStaticData: no static collision geometry for map '"
-				<< directory << "' — only dynamic objects (e.g. doors) will block IsInLineOfSight");
-		}
-		m_staticCollision = std::move(collision);
-
-		// Load terrain water data for swim validation. Optional — null when the map has no water.
-		auto waterMap = std::make_unique<ServerWaterMap>(directory);
-		if (waterMap->IsLoaded())
-		{
-			m_waterMap = std::move(waterMap);
-		}
 	}
 
 	MapStaticData::~MapStaticData() = default;
@@ -76,6 +97,69 @@ namespace mmo
 		m_pageStreamer.reset();
 	}
 
+	/// Loads the geometry of one map on a thread of its own.
+	class MapStaticDataRegistry::Preparation final : public NonCopyable
+	{
+	public:
+		explicit Preparation(const std::string& directory)
+			: m_thread([this, directory]()
+			{
+				m_geometry = MapGeometry::Load(directory, &m_stop);
+				m_isDone = true;
+			})
+		{
+		}
+
+		~Preparation() override
+		{
+			m_stop = true;
+			if (m_thread.joinable())
+			{
+				m_thread.join();
+			}
+		}
+
+	public:
+		[[nodiscard]] bool IsDone() const { return m_isDone; }
+
+		/// Waits for the end of the loading.
+		[[nodiscard]] MapGeometry Take()
+		{
+			m_thread.join();
+			return std::move(m_geometry);
+		}
+
+	private:
+		std::atomic<bool> m_stop{ false };
+		std::atomic<bool> m_isDone{ false };
+		MapGeometry m_geometry;
+
+		/// Last, because it uses the others as soon as it exists.
+		std::thread m_thread;
+	};
+
+	MapStaticDataRegistry::MapStaticDataRegistry() = default;
+	MapStaticDataRegistry::~MapStaticDataRegistry() = default;
+
+	void MapStaticDataRegistry::Prepare(const std::string& directory)
+	{
+		if (const auto it = m_maps.find(directory); (it == m_maps.end() || it->second.expired()) && !m_preparations.contains(directory))
+		{
+			m_preparations.emplace(directory, std::make_unique<Preparation>(directory));
+		}
+	}
+
+	bool MapStaticDataRegistry::IsReady(const std::string& directory) const
+	{
+		if (const auto it = m_maps.find(directory); it != m_maps.end() && !it->second.expired())
+		{
+			return true;
+		}
+
+		const auto it = m_preparations.find(directory);
+		return it != m_preparations.end() && it->second->IsDone();
+	}
+
 	std::shared_ptr<MapStaticData> MapStaticDataRegistry::Acquire(const std::string& directory)
 	{
 		auto& slot = m_maps[directory];
@@ -84,7 +168,16 @@ namespace mmo
 			return existing;
 		}
 
-		auto created = std::make_shared<MapStaticData>(directory);
+		std::shared_ptr<MapStaticData> created;
+		if (const auto prepared = m_preparations.find(directory); prepared != m_preparations.end())
+		{
+			created = std::make_shared<MapStaticData>(directory, prepared->second->Take());
+			m_preparations.erase(prepared);
+		}
+		else
+		{
+			created = std::make_shared<MapStaticData>(directory);
+		}
 		slot = created;
 		return created;
 	}

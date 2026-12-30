@@ -115,6 +115,11 @@ threading work. The world server loads nav mesh, static collision and water once
 (`MapStaticData`, handed out by `WorldInstanceManager`'s `MapStaticDataRegistry`) and shares
 them between all instances of that map.
 
+- **Collision and water are loaded in the background.** `MapStaticDataRegistry::Prepare` reads them on
+  a thread of its own, which spreads the files over a few reader threads (`ParallelLoad`). A node prepares
+  its persistent maps when it starts, and a shard the realm orders opens in the first world tick after its
+  map is there (`WorldInstanceManager::CreateInstanceWhenLoaded`). Dungeon instances still load with the
+  first player, but wait for a running preparation. The threads touch only the asset registry and the log.
 - **One `dtNavMeshQuery` per map, shared by every instance.** Nav queries are therefore world
   thread only. Raising the world tier's thread count needs a `dtNavMeshQuery` per thread.
 - **Door state is per instance** in a `nav::InstanceQueryFilter`, which blocks the baked door

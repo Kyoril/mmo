@@ -447,6 +447,7 @@ TEST_CASE("BuildBugReportDocument produces the API contract", "[bug_report]")
 
 	const json document = BuildBugReportDocument(reporter, payload, json{ { "os", "Win" } }, "log", json{ { "x", 1 } }, "world-01");
 	CHECK(document["schemaVersion"] == 1);
+	CHECK(document["kind"] == "problem");
 	CHECK(document["reporter"]["accountId"] == "17");
 	CHECK(document["reporter"]["characterId"] == "18446744073709551600");
 	CHECK(document["reporter"]["characterName"] == "Narith");
@@ -459,6 +460,9 @@ TEST_CASE("BuildBugReportDocument produces the API contract", "[bug_report]")
 	CHECK(document["server"]["x"] == 1);
 	CHECK(document["worldNode"] == "world-01");
 	CHECK(document["serverBuild"].is_string());
+
+	payload.kind = game::bug_report_kind::Wish;
+	CHECK(BuildBugReportDocument(reporter, payload, json::object(), "", json::object(), "world-01")["kind"] == "wish");
 }
 
 TEST_CASE("SerializeBugReportDocument survives invalid UTF-8", "[bug_report]")

@@ -409,6 +409,11 @@ namespace mmo
 
         std::unique_ptr<OceanPass> m_oceanPass;
 
+        /// @brief Waves of lakes and rivers, read by their materials (see water_waves.h).
+        std::unique_ptr<WaveSimulation> m_inlandWaves;
+        SamplerStatePtr m_inlandWavesSampler;
+        bool m_inlandWavesStarted { false };
+
         /// @brief Bloom over the finished linear HDR scene, added by the TonemapPass.
         std::unique_ptr<BloomPass> m_bloomPass;
 

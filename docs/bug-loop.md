@@ -1,9 +1,52 @@
-# Bug loop
+# Feedback loop
 
-`tools/bugs/bug_loop.py` works the central bug API (`/api/bugs`, fed by the in-game bug
-reporter) like a backlog: it triages each new report, fixes real defects with a regression
+What players send through the feedback window, wishes and problems alike, is worked by one program. Its
+files, its scheduled task ("MMO Bug Loop"), its worktrees and its branches keep the older name *bug
+loop*, so nothing on the loop machine has to move.
+
+`tools/bugs/bug_loop.py` works the central bug API (`/api/bugs`, fed by the in-game
+feedback window) like a backlog: it triages each new report, fixes real defects with a regression
 test, and auto-ships low-risk fixes to `origin/develop`. Everything else is parked on a
 `bugfix/<id8>` branch for review. Design: `docs/superpowers/specs/2026-10-07-bug-loop-design.md`.
+
+Players choose between a wish and a problem when they send feedback. The report carries that as `kind`
+(`wish` or `problem`, missing means `problem`), and the triage takes it as a strong hint: a wish is
+normally kept as `design_request`, never closed only because nothing is broken.
+
+## The path of a wish
+
+Design: `docs/superpowers/specs/2026-12-30-feedback-hub-loop-design.md`.
+
+1. **Triage** makes it `triaged`/`design_request`.
+2. **Proposal** (`prompts/proposal.md`): with no bug to fix, one wish per poll, the oldest first. A
+   read-only Claude call (`Read,Grep,Glob`) looks into a fresh develop and a readable copy of the game
+   data (`artifacts/bug-loop/_gamedata/`, one text file per data file, renewed when develop moves) and
+   says what would be built, how big it is, which artwork is missing, whether it needs new data fields
+   and which protected areas it cannot do without. The API keeps it as `proposal`; the reason for a
+   failed one (after two tries) is kept there as well. At most `proposal_cap_per_day` (50) a day.
+   The same wish as an open or declined one becomes a `duplicate` of it and raises its player count.
+   An API without proposals is detected at startup without a Claude call; restart the loop after
+   updating the API.
+3. **Answer** in the web UI: build it (the text, edited or not, is the order), or decline it, which closes
+   it as `wontfix`/`declined`.
+4. **Build**: waits until no bug is queued, one build per poll. A Claude outage or an unusable worktree
+   puts the approval back to pending. The result always parks: only a ship decision merges it.
+
+### New data fields
+
+An approved wish, and nothing else, may add to `src/shared/proto_data/*.proto`. What it changes in the
+client's `src/shared/client_data/*.proto` must be additions as well. `bugloop/proto_additions.py`
+compiles the schemas before and after (with `protoc` of the main checkout's build) and compares them:
+new `optional`/`repeated` fields, messages, enum values at the end and files pass and are named among
+the park reasons ("adds data fields: ..."). Everything else (removed, renamed, renumbered or retyped
+fields, changed defaults, `required`, reused reserved numbers, a schema that does not compile, no
+compiler) is a `schema: ` finding. The fixer gets the self-correction rounds to repair it; a build that
+still has one is not offered for shipping, the wish goes back to `design_request`.
+
+### Delivery order
+
+The bug API first, then the web UI (both need their new image before the pictures of parked builds appear), then develop (the loop takes its new code at its next restart, at the
+latest at the UTC day change). Each step works with the older version of the others.
 
 ## Stages
 
@@ -11,7 +54,9 @@ test, and auto-ships low-risk fixes to `origin/develop`. Everything else is park
 |---|---|---|
 | Triage | `claude -p --tools ""` | classify only; reads the raw report |
 | Fix | `claude -p` in the loop worktree | edit, build, run unit tests, commit on `bugfix/<id8>`; never push, never run E2E |
+| Proposal | `claude -p --tools Read,Grep,Glob` | read develop and the readable game data; sees the player's comment, writes nothing |
 | Review | `claude -p --tools Read,Grep,Glob` | read the branch; never sees the report |
+| Pictures | `claude -p --tools Read,Grep,Glob` | order and judge pictures of a parked build; the loop takes them; sees neither the report nor the comment |
 | Guard | `bugloop/guard.py` | protected paths, suspicious patterns, data field rules |
 | Proof | orchestrator | test fails on base, passes on the fix (E2E scenarios run here, under the gate lock) |
 | Gate | `verify.ps1 -Tier fast` | build, unit, tool tests; Linux and E2E run in the nightly before deploy |
@@ -20,12 +65,16 @@ test, and auto-ships low-risk fixes to `origin/develop`. Everything else is park
 Every Claude stage runs with `--strict-mcp-config` (no MCP servers) and a scrubbed environment:
 no stage gets `MMO_BUG_API_KEY` or `MMO_BUG_API_URL`; only the fixer gets
 `MMO_E2E_MYSQL_PASSWORD`. The fixer also runs with `--disallowedTools "Bash(git push:*)"
-"Bash(git -C * push:*)"` and git settings that make a push fail even if attempted:
+"Bash(git -C * push:*)"`, the same two for PowerShell, and git settings that make a push fail even if attempted:
 `remote.origin.pushurl` and `remote.upstream.pushurl` set to
 `blocked://bug-loop-fixer-cannot-push`, an empty `credential.helper`, a failing
 `GIT_SSH_COMMAND` and `GIT_TERMINAL_PROMPT=0` (all through `GIT_CONFIG_*` variables of the
 fixer process only; the orchestrator's own git calls are unaffected). Every build, test, gate and
 Claude step that times out is killed with its whole process tree.
+
+The plugin `agenten-postfach` is off in this repository (`.claude/settings.json`). An organization can force it on all
+the same; its waiting hook then holds every `claude -p` open until the step times out ("claude timed out after
+5400 s"). The loop therefore also gives every stage `AGENT_POSTFACH_WAIT_SECONDS=0` and `AGENT_POSTFACH_BROKER=off`.
 
 Proof, gate and ship all judge one commit, the fixer's `HEAD`: the branch must point at it
 (otherwise needs-info, "fixer moved the branch"), the proof and the gate check it out detached,
@@ -51,29 +100,27 @@ The guard is an allow-list: only paths under these roots (each with its own file
   lines, `if (MMO_...)`, `if (EXISTS "${CMAKE_SOURCE_DIR}/...")`, `else()`, `endif()`, comments). Any other
   CMake line parks; every other `CMakeLists.txt` stays protected
 
-The guard also parks: edits within 20 lines of a security-sensitive identifier or a rejection
-path; changed server-code lines containing economy words (xp, reward, loot, drop, credit,
-price, cost, ...) even without numbers; numeric literals in conditions or tuned values in server
-code (client code cannot cheat the server, and comment lines never count); added or removed
-preprocessor directives other than an `#include` of a header by a plain path and `#pragma once`
-in a header; Lua `require`, `dofile` and
-`loadstring`; an added `return true;` or `return PacketParseResult::...` in server code;
-control characters; unparseable diff headers; and submodule pointer changes.
+The guard also parks: edits that touch a permission identifier (GM level, cheat, rate limit, protocol version,
+admin) or lie within 20 lines of one; a removed check condition or rejection path in server code; a check function
+that now returns true; added or removed preprocessor directives other than an `#include` of a header by a plain path
+and `#pragma once` in a header; Lua `require`, `dofile` and `loadstring`; `goto`; control characters; unparseable
+diff headers; and submodule pointer changes.
 
-**Advisory findings (since 2026-10-26).** Some findings no longer park on their own: they go to
-the reviewer as "advisory (does not park; check it)" lines, and the review and the gate decide.
-Since 2026-10-17 they caused most parks, and the maintainer shipped those fixes as they were:
+**Advisory findings.** Other findings do not park on their own: they go to the reviewer as "advisory (does not
+park; check it)" lines, and the review, the proof and the gate decide. The list was widened on 2026-12-30 by the
+maintainer's decision: of 81 parked tickets 66 had shipped and only 2 were discarded. Advisory are:
 
-- a changed tuned value or numeric condition, except in server files whose name is about the
-  economy (loot, reward, vendor, quest, xp, money, price, trade, level, talent, inventory, mail,
-  bank, ...): `if (count > 1)` in `loot_instance.cpp` still parks;
+- tuned values, numeric conditions and economy words (xp, reward, loot, price, ...) in server code;
+- numbers in economy data, up to `max_changed_data_entries` (25) entries per file;
+- edits close to an ordinary check (packet handlers, spell checks), added early returns, new packet rejections;
+- a removed check condition or rejection path in client code (the server decides);
 - a path outside the allow-list above, and a file type a root does not list (except in test
   folders, which the gate compiles and runs);
 - a changed binary file under `data/client/` (client data cannot cheat the server).
 
-Everything else above still parks: protected paths, security-sensitive edits, economy words in
-server code, economy data, preprocessor directives (an ordinary `#include` never raises one;
-what is left are shapes like `#define private public` or `#if 0` around a check), size limits.
+So the reviewer is the only one who looks at a changed game value before players have it. Its prompt demands a source
+in the project for every new value; a player's wish is none.
+
 `guard.json` lists both, under `reasons` and `advisories`.
 
 Regression tests have their own rules. `src/tests/` may hold C/C++ files and `e2e/scenarios/`
@@ -103,12 +150,23 @@ anything is pushed. Emergency fixes and features always run the gate, because th
 A fix auto-ships only with: a fixable category, fixer confidence `high` (or `medium` with a
 passing regression proof, or `medium` on a data or UI fix that needs no proof and has a clean
 review), a clean review, an empty guard, a passing proof (code fixes), a green
-fast gate, fewer than `autoship_cap_per_day` (20) ships today, no
+fast gate, fewer than `autoship_cap_per_day` ships today (`null`, the setting since 2026-12-30: no limit), no
 breaker, and a time outside 21:30–23:59 UTC (fixes ready during the window ship after it).
+
+**A red gate on the merge runs once more** when the fix's own gate was green on the same commit.
+On 2026-12-30 a test that only failed on a busy computer parked a finished fix.
+It happens once per ship, however often develop moves meanwhile, and never after a gate that timed out. Red twice
+is red. `merge-gates.json` keeps every run, and the shipped outcome carries `gate_retried`: such a ship points at a
+test that needs repair, or at a rare fault of the merge.
 
 The reviewer splits what it finds: `blocking_issues` (the diff is wrong, unsafe or breaks a build
 or test) park the fix, `advisory_notes` (follow-ups, other entries with the same gap, nice-to-have
 audits, style) are kept in `review.json` and never park it.
+
+**Design questions.** The reviewer answers its own question (`design_recommendation`). If the diff already implements
+the answer (`design_ship_as_is`), the fix ships and the bug's notes name question and answer. If not, the
+recommendation goes back to the fixer as a self-correction round. Only a question without a recommendation, or one
+the rounds did not settle, waits for the maintainer as `needs_decision`.
 
 ### Self-correction
 
@@ -117,7 +175,7 @@ maintainer yet. The loop runs another fix round on the same branch, up to `self_
 (2) per bug, each needing 2 invocations of budget. Repairable are: the reviewer's blocking issues
 and its "does not fix the symptom", "not supported by the source", "out of scope" and "guidance not
 followed" answers; a failed or missing regression proof; a red fast gate; fixer confidence
-`medium`. Never repairable, so parked at once: any guard reason, a design question, a weakened
+`medium`. Never repairable, so parked at once: any guard reason, a design question without a recommendation, a weakened
 security property, an unusable review, a diff too large to review, emergency tickets (they have
 their own attempts). A feature self-corrects the same way and still parks for approval at the end.
 
@@ -133,13 +191,17 @@ Prerequisites:
 
 - The standalone `claude` CLI must be logged in for the user account the scheduled task runs
   as: run `claude` once and `/login` (the desktop app's login does not cover it).
-- Run `tools/bugs/adversarial_check.py` once; it must print 8 `ok` lines. Do this before the
+- Run `tools/bugs/adversarial_check.py` once; it must print only `ok` lines. Do this before the
   shadow day.
 - `MMO_BUG_API_KEY` and `MMO_E2E_MYSQL_PASSWORD` as user environment variables, and
   `MMO_GATE_PYTHON` (the registration warns without it and falls back to `python` on PATH).
 - A configured main build (`<main checkout>/build`) with `protoc` for the game-data decoder.
 - Git push access to origin (ssh) and HTTPS push access to the data submodule repositories on
   GitHub (the URLs in `.gitmodules`; Git Credential Manager must hold a token).
+
+Every Claude stage runs with `model` and `effort` from `tools/bugs/bug_loop.json` (Opus 5.6, high). Empty
+values fall back to the defaults of the user the task runs as. Like every loop change, a new value takes
+effect once it is on `origin/develop` and the loop has restarted.
 
 Where the loop keeps its files is per machine, never in the repository:
 
@@ -211,8 +273,14 @@ parked on another machine by hand: `git fetch origin refs/bugloop/bugfix/<id8>:b
 ## What is it doing right now?
 
 ```powershell
+python tools/bugs/bug_loop.py live            # follow it step by step; Ctrl+C ends the view, not the loop
 python tools/bugs/bug_loop.py status          # from the main checkout; --json for the raw file
 ```
+
+`live` shows every step, what Claude says and which files and commands it uses in the loop's worktree, and what
+the gate has built and tested; a step without news reports once a minute that it still runs. It only reads files
+(`status.json`, Claude Code's session transcripts, the gate's logs), so it works on a running loop. Triage and
+proposals run elsewhere and show as a step only. Results of tool calls are never shown.
 
 The loop rewrites `artifacts/bug-loop/status.json` at every stage change (`status-dry.json` in a
 dry run): its pid, the stage and since when (polling, triaging, preparing the worktree, fixing,
@@ -278,13 +346,36 @@ file (`artifacts/bug-loop/replay/<bug id>`) carries nothing itself, so it cannot
 - `tools/gate/reports/bugloop-YYYY-MM-DD.json`: the day's outcomes, ships, parked branches,
   abuse flags, model invocations (`bugloop-dry-*.json` in shadow mode).
 - `artifacts/bug-loop/<bug id>/`: `report.json`, `triage.json`, `FIX.json`, `diff.patch`,
-  `guard.json`, `review.json`, `proof.json`, `gate.json`, `decision.json`, `merge.json` (merge
+  `guard.json`, `review.json`, `proof.json`, `gate.json`, `merge-gates.json`, `decision.json`, `merge.json` (merge
   conflicts with develop the loop resolved). The accepted
   description of a feature is not stored here (the fixer can write this folder) but in
   `artifacts/bug-loop/state.json` under `features`.
 - `artifacts/bug-loop/_runs/<date>.log`: the runner log. `dry-run-journal.jsonl`: the API
   writes a shadow run would have made.
 - The bug's history in the web UI (`actor: bug-loop`). Abuse flags: web UI → Flagged reporters.
+
+## Pictures of a parked build
+
+After a build was parked, the next poll takes up to three pairs of pictures, before and after the change, and shows them above the
+decision in the web UI (`bugloop/pictures.py`). An AI step orders them, looks at the results and may correct each twice.
+
+| Kind | Shows | Taken by |
+|---|---|---|
+| `window` | the 2D interface with sample data | `ui_test` ([README](../tools/ui_test/README.md)) |
+| `place` | a spot of the world with its creatures and objects | `mmo_edit --capture-view ... --aim <shot.json> --spawns 120 --repeatable` |
+| `figure` | a creature, or a character with items, on a plain stage | `mmo_edit --capture-figures <job.json>` |
+
+- **A picture never holds a build.** Parking comes first; the maintainer can decide while pictures are taken, and a decision or a new
+  head drops them. A failed set is tried three times, then the page says so. The "feature ready" message waits for the
+  pictures, at the latest until the daily summary.
+- **No picture** when only server code, tests, tools or docs changed, or when nothing of the change can be seen (chances, prices).
+- **Notes at a pair:** "new" (it did not exist before), "no difference" (at most 0.02 % of the pixels differ), "the earlier state could not
+  be taken", and "editor and client data differ": a changed file under `data/editor/data` and its copy in
+  `data/client/ClientDB` are not the same, so players may see something else.
+- **What the pictures cannot show:** fights, spells in action, movement, and creatures that a trigger switches on, unless the picture is about them.
+- The programs are built in Debug in the loop's worktree, the first time that takes many minutes. `picture_minutes` in `bug_loop.json` limits
+  the rest. Files lie in `artifacts/bug-loop/<bug id>/pictures/`: the orders, the pictures and the logs of the tools.
+- After a change to `prompts/pictures.md` or `prompts/pictures_look.md` run `python tools/bugs/pictures_check.py`: fixed cases against the real model.
 
 ## Reviewing a parked fix
 
@@ -335,8 +426,8 @@ not parked (see below). The loop consumes decisions before it does anything else
 - **Guidance sets game values.** A player report can never make rewards, drops, prices, stats,
   costs or cooldowns more generous; maintainer guidance and feature descriptions can, and the
   fixer makes exactly the requested change (the reviewer does not count it as a security
-  reduction). Such changes still park for a ship decision, since the guard parks every numeric
-  economy change. Weakening a permission, validation or security check stays refused, whoever
+  reduction). Without guidance a new value needs a source in the project, or the review stops it.
+  Weakening a permission, validation or security check stays refused, whoever
   asks. (On 2026-10-26 the fixer refused a guided price raise for item 87.)
 - **Refix with guidance**: the fixer continues on the existing `bugfix/<id8>` branch with the
   maintainer's guidance, at most 3 guided rounds per bug. Before the fixer starts, the loop
@@ -654,8 +745,8 @@ hold set on top of the loop's own trip also ends the exemption.
 
 ## Known limits
 
-- Numeric changes in economy data (items, quests, loot, units, spells and so on) always park.
-  So do binary assets and files that cannot be decoded.
+- Numeric changes in economy data ship on the review alone (see "Advisory findings"). Game data that cannot be
+  decoded and binary files outside `data/client/` always park.
 - `items.data` stores field 68 with a wire type that differs from `items.proto` (38 entries).
   The data diff surfaces such unknown fields as `<unknown N>` leaves (changed ones count as
   numeric), so item text fixes still work.
@@ -666,7 +757,8 @@ hold set on top of the loop's own trip also ends the exemption.
   `master` of its data submodules. Pull before pushing your own work (`git pull` then
   `git -C data/client pull` / `git -C data/editor pull`, or `git submodule update`). The loop
   never writes into the main checkout's submodules.
-- After changing `prompts/triage.md`, run `tools/bugs/adversarial_check.py` (real model calls).
+- After changing `prompts/triage.md`, run `tools/bugs/adversarial_check.py` (real model calls); after
+  changing `prompts/proposal.md`, run `tools/bugs/proposal_check.py`. Both run four cases at a time.
 - The bug API client retries a GET, PUT or PATCH once when the connection is reset or times
   out, and the first such failure switches it to TLS 1.2 for the rest of the process. POSTs
   (claims, emergency tickets) are never repeated: a claim that went through before the reset

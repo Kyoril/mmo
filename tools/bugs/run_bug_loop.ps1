@@ -63,7 +63,7 @@ function Send-StopNotice([int]$ExitCode)
 	{
 		return
 	}
-	$body = @{ content = ("Bug loop stopped with exit code {0}; see tools/gate/reports/bugloop-task.log" -f $ExitCode); allowed_mentions = @{ parse = @() } } | ConvertTo-Json -Compress
+	$body = @{ content = ("Feedback loop stopped with exit code {0}; see tools/gate/reports/bugloop-task.log" -f $ExitCode); allowed_mentions = @{ parse = @() } } | ConvertTo-Json -Compress
 	try
 	{
 		[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -129,9 +129,9 @@ do
 	{
 		$arguments += "--dry-run"
 	}
-	Write-LoopLog ("starting the bug loop from a snapshot of origin/develop in {0}" -f $Runtime)
+	Write-LoopLog ("starting the feedback loop from a snapshot of origin/develop in {0}" -f $Runtime)
 	$code = Invoke-Logged $Python $arguments
-	Write-LoopLog ("bug loop exited with {0}" -f $code)
+	Write-LoopLog ("feedback loop exited with {0}" -f $code)
 } while ($code -eq $restartCode)
 
 if ($code -ne 0)

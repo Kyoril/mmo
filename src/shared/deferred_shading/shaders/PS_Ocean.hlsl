@@ -32,6 +32,9 @@ struct PixelIn
 
 static const float NO_SCENE_DEPTH = 1.0e6f;
 
+// How many metres of water tint what lies right below the surface over deep water.
+static const float SUBMERGED_TINT = 1.5f;
+
 // Share of the crest glow that does not depend on the view angle, relative to SubsurfaceStrength
 // (WoW Forever's ocean preset uses 4.0 * NdotV^2 + 0.5).
 static const float SUBSURFACE_BASE_FRACTION = 0.125f;
@@ -380,6 +383,15 @@ float4 main(PixelIn input) : SV_Target
     float2 refractOffset = slope * RefractionStrength * min(thickness, 6.0f) / max(viewDistance * 0.08f, 1.0f);
     float2 refractUv = clamp(screenUv + refractOffset, 0.0f, 1.0f);
     float refractDistance = LoadSceneDistance(int2(refractUv * targetSize));
+    if (refractDistance >= viewDistance && refractDistance < sceneDistance)
+    {
+        // The offset belongs to the depth straight behind the surface. When it lands on something
+        // closer, such as a swimmer over deep water, it is too long for that and would show a second
+        // image beside the first one: shorten it to what the closer thing's depth allows.
+        refractOffset *= min(refractDistance - viewDistance, 6.0f) / max(min(thickness, 6.0f), 1e-3f);
+        refractUv = clamp(screenUv + refractOffset, 0.0f, 1.0f);
+        refractDistance = LoadSceneDistance(int2(refractUv * targetSize));
+    }
     if (refractDistance < viewDistance)
     {
         // The offset landed on something in front of the water: use the straight-through pixel.
@@ -388,7 +400,11 @@ float4 main(PixelIn input) : SV_Target
     }
     float pathLength = max(refractDistance - viewDistance, 0.0f);
     float3 refracted = LoadSceneColor(refractUv);
-    float3 transmittance = exp(-Absorption * min(pathLength, 1000.0f));
+
+    // Over deep water something close to the surface, such as a swimmer, is lit through the water around
+    // it as well: it takes the water's colour as if it were SUBMERGED_TINT metres further down.
+    float openWater = saturate((input.waterDepth - 1.5f) / 1.5f);
+    float3 transmittance = exp(-Absorption * min(pathLength + openWater * SUBMERGED_TINT, 1000.0f));
 
     if (fromBelow)
     {
@@ -503,7 +519,10 @@ float4 main(PixelIn input) : SV_Target
     float shoreZone = 1.0f - saturate(shoreDistance / max(ShoreFoamWidth, 0.01f));
     float shorePhase = shoreDistance / SHORE_WAVE_SPACING + OceanTime / SHORE_WAVE_PERIOD;
     float shoreLines = smoothstep(0.72f, 0.97f, 0.5f + 0.5f * sin(2.0f * OCEAN_PI * shorePhase));
-    float rim = max(smoothstep(0.6f, 0.05f, seabedDepth), smoothstep(4.5f, 0.5f, shoreDistance) * 0.9f);
+    // Over deep water what lies just below the surface is a swimmer, a rock or a post, not the beach:
+    // it only gets a thin, narrow edge where it breaks the surface, or a swimmer would be all white.
+    float depthRim = smoothstep(lerp(0.6f, 0.12f, openWater), 0.05f, seabedDepth) * lerp(1.0f, 0.35f, openWater);
+    float rim = max(depthRim, smoothstep(4.5f, 0.5f, shoreDistance) * 0.9f);
     float shore = ShoreFoamStrength * (shoreLines * shoreZone * shoreZone * 0.45f + rim * 1.1f);
 
     // Coverage decides how much of the lace turns white: little coverage leaves thin strands,

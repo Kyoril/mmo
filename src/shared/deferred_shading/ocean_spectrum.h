@@ -97,12 +97,9 @@ namespace mmo
 			float high;
 		};
 
-		/// @brief Number of whole waves a patch must hold before it takes over a band from the
-		///        larger cascade. Fewer would leave the smaller patch's longest waves too coarse.
-		constexpr float CascadeHandoverCycles = 4.0f;
-
 		/// @brief Splits the wave-number axis between cascades of the given sizes (largest first).
-		inline std::array<CascadeBand, OceanCascadeCount> ComputeCascadeBands(const std::array<float, OceanCascadeCount>& sizes)
+		/// @param handoverCycles See OceanSettings::cascadeHandoverCycles.
+		inline std::array<CascadeBand, OceanCascadeCount> ComputeCascadeBands(const std::array<float, OceanCascadeCount>& sizes, const float handoverCycles)
 		{
 			std::array<CascadeBand, OceanCascadeCount> bands {};
 			float low = 0.0f;
@@ -111,7 +108,7 @@ namespace mmo
 				bands[i].low = low;
 				if (i + 1 < OceanCascadeCount)
 				{
-					const float handover = 2.0f * Pi / std::max(sizes[i + 1], 0.01f) * CascadeHandoverCycles;
+					const float handover = 2.0f * Pi / std::max(sizes[i + 1], 0.01f) * handoverCycles;
 					bands[i].high = std::max(handover, low);
 				}
 				else

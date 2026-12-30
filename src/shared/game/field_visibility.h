@@ -149,6 +149,9 @@ namespace mmo
 		{ object_fields::MaxVigor, 1, field_audience::Owner },
 		{ object_fields::GliderSlot, 2, field_audience::Owner },
 		{ object_fields::VisibleGlider_CREATOR, VisibleItemFieldStride, field_audience::Everyone },
+		{ object_fields::Breath, 1, field_audience::Owner },
+		{ object_fields::MaxBreath, 1, field_audience::Owner },
+		{ object_fields::BreathRate, 1, field_audience::Owner },
 	};
 
 	/// Audience of each field of a player, by field index. The first UnitFieldCount ones apply to creatures too.

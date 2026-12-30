@@ -17,12 +17,18 @@ from .procs import run_with_tree_kill
 
 TRIAGE_TOOLS = ""
 REVIEW_TOOLS = "Read,Grep,Glob"
+# The proposal stage reads player text and the project; it can write and run nothing.
+PROPOSAL_TOOLS = REVIEW_TOOLS
 
 # Never passed to any stage.
 SECRET_ENV = ("MMO_BUG_API_KEY", "MMO_BUG_API_URL", "MMO_BUGLOOP_WEBHOOK", "MMO_BUGLOOP_UI_URL")
 # Passed only to the fixer, which works in the build tree; never to the stages reading player text.
 FIXER_ONLY_ENV = ("MMO_E2E_MYSQL_PASSWORD",)
-FIXER_DISALLOWED_TOOLS = ("Bash(git push:*)", "Bash(git -C * push:*)")
+FIXER_DISALLOWED_TOOLS = ("Bash(git push:*)", "Bash(git -C * push:*)", "PowerShell(git push:*)", "PowerShell(git -C * push:*)")
+# The agenten-postfach plugin has no place in the loop, but an organization can force it on. Its hook that
+# waits for messages keeps `claude -p` open for up to 24 h on Windows (from 2026-12-18 every fix timed out).
+# Zero wait and no broker make it inert.
+PLUGIN_OFF_ENV = {"AGENT_POSTFACH_WAIT_SECONDS": "0", "AGENT_POSTFACH_BROKER": "off"}
 BLOCKED_PUSH_URL = "blocked://bug-loop-fixer-cannot-push"
 # Command-scope git config (highest precedence) for the fixer: every push URL is unusable and no
 # credential helper can hand out a token.
@@ -66,6 +72,7 @@ def _parse_json_text(text):
 def stage_env(base, fixer=False):
 	"""The environment of one claude process, derived from `base` (the loop's own environment)."""
 	env = {key: value for key, value in base.items() if key.upper() not in SECRET_ENV}
+	env.update(PLUGIN_OFF_ENV)
 	if not fixer:
 		env = {key: value for key, value in env.items() if key.upper() not in FIXER_ONLY_ENV}
 		return env
@@ -86,9 +93,10 @@ def stage_env(base, fixer=False):
 
 
 class ClaudeRunner:
-	def __init__(self, exe, model="", run=run_with_tree_kill, on_invoke=None, environ=None):
+	def __init__(self, exe, model="", run=run_with_tree_kill, on_invoke=None, environ=None, effort=""):
 		self.exe = exe
 		self.model = model
+		self.effort = effort
 		self.run = run
 		self.on_invoke = on_invoke
 		self.environ = environ
@@ -97,6 +105,8 @@ class ClaudeRunner:
 		command = [self.exe, "-p", "--output-format", "json", "--strict-mcp-config"]
 		if self.model:
 			command += ["--model", self.model]
+		if self.effort:
+			command += ["--effort", self.effort]
 		return command + extra
 
 	def _invoke(self, command, stdin_text, cwd, timeout, fixer=False):
@@ -129,9 +139,11 @@ class ClaudeRunner:
 			raise ClaudeError("claude reported an error: " + str(result.get("result"))[:2000])
 		return result
 
-	def structured(self, prompt, input_text, schema, tools, cwd, timeout):
-		"""One answer validated against `schema`, with only `tools` available ("" = none)."""
-		command = self._command(["--tools", tools, "--json-schema", json.dumps(schema)])
+	def structured(self, prompt, input_text, schema, tools, cwd, timeout, add_dirs=()):
+		"""One answer validated against `schema`, with only `tools` available ("" = none).
+		`add_dirs`: folders outside cwd the tools may read."""
+		extra = [argument for folder in add_dirs for argument in ("--add-dir", folder)]
+		command = self._command(["--tools", tools, "--json-schema", json.dumps(schema)] + extra)
 		result = self._invoke(command, prompt + "\n\n" + input_text, cwd, timeout)
 		value = result.get("structured_output")
 		if value is None:

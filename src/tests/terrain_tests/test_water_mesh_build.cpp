@@ -183,3 +183,25 @@ TEST_CASE("WaterMeshBuild_Face_Alpha_Tags_Differ", "[water_mesh]")
 	CHECK(TopFaceVertexAlpha > 0x80u);
 	CHECK(BottomFaceVertexAlpha < 0x80u);
 }
+
+TEST_CASE("River flow fades out where its coordinates cannot carry a texture", "[water_mesh]")
+{
+	using terrain::water_mesh::GetFlowUsability;
+
+	// The world mapping, turned by any angle, is the normal case
+	CHECK(GetFlowUsability(1.0f, 0.0f, 0.0f, 1.0f) == Approx(1.0f));
+	CHECK(GetFlowUsability(0.6f, 0.8f, -0.8f, 0.6f) == Approx(1.0f));
+
+	// Arms between two rivers are stretched or squeezed by up to 2 on purpose
+	CHECK(GetFlowUsability(0.5f, 0.0f, 0.0f, 1.0f) == Approx(1.0f));
+	CHECK(GetFlowUsability(2.0f, 0.0f, 0.0f, 1.0f) == Approx(1.0f));
+
+	// Beyond a river's end the downstream coordinate stands still: endless straight lines
+	CHECK(GetFlowUsability(0.0f, 0.0f, 0.0f, 1.0f) == 0.0f);
+
+	// Both coordinates change in the same direction only
+	CHECK(GetFlowUsability(0.7f, 0.7f, 0.7f, 0.7f) == Approx(0.0f).margin(0.001f));
+
+	// Between two arms the coordinate jumps
+	CHECK(GetFlowUsability(6.0f, 0.0f, 0.0f, 1.0f) == 0.0f);
+}

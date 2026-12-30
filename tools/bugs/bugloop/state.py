@@ -15,9 +15,18 @@ _DEFAULT = {
 	"day": "",
 	"invocations": 0,
 	"autoships": 0,
+	# Claude calls for proposals today.
+	"proposals": 0,
 	"outcomes": [],
 	"attempts": {},
 	"triage_failures": {},
+	# Wish -> proposals that failed so far; dropped once one is stored.
+	"proposal_failures": {},
+	# Parked builds whose pictures are still to be taken: bug id -> {"branch", "base", "head", "attempts", "since", "ready"}
+	# (ready: the "Feature ready" message waits for them).
+	"pictures": {},
+	# The programs that take them were built once, so a build no longer takes long.
+	"picture_programs": False,
 	"fix_queue": [],
 	"ship_queue": [],
 	"seen_red_reports": [],
@@ -80,6 +89,7 @@ class LoopState:
 			self.data["day"] = today
 			self.data["invocations"] = 0
 			self.data["autoships"] = 0
+			self.data["proposals"] = 0
 			self.data["outcomes"] = []
 
 	def save(self):
@@ -96,7 +106,8 @@ class LoopState:
 		self.data["invocations"] += 1
 
 	def autoship_left(self, cap):
-		return self.data["autoships"] < cap
+		"""`cap` None: no daily limit."""
+		return cap is None or self.data["autoships"] < cap
 
 	def count_autoship(self):
 		self.data["autoships"] += 1
@@ -111,6 +122,7 @@ class LoopState:
 		"""A bug the user set back to `new` gets a fresh attempt."""
 		self.data["attempts"].pop(bug_id, None)
 		self.data["triage_failures"].pop(bug_id, None)
+		self.data["proposal_failures"].pop(bug_id, None)
 
 	def triage_failed(self, bug_id):
 		count = self.data["triage_failures"].get(bug_id, 0) + 1

@@ -33,6 +33,7 @@
 #include "terrain/terrain.h"
 #include "terrain_lod_baker.h"
 #include "terrain/far_terrain.h"
+#include "capture_target.h"
 #include "editor_viewpoint.h"
 #include <algorithm>
 #include <filesystem>
@@ -992,6 +993,15 @@ namespace mmo
 		/// @return True if the image was written.
 		bool CaptureViewpoint(const EditorViewpoint& viewpoint, uint32 width, uint32 height, const std::filesystem::path& path, bool showGrass, uint32 warmupFrames = 24);
 
+		/// @brief Finds the camera for a shot that names its target (see CaptureShot): waits for the pages around the
+		///        target and keeps the camera above the ground and in front of walls.
+		/// @return The viewpoint, or nothing if the target has no height and there is no terrain below it.
+		[[nodiscard]] std::optional<EditorViewpoint> AimViewpoint(const CaptureShot& shot);
+
+		/// @brief Moves the camera to a viewpoint, loads what is around it and draws it once. World models only have
+		///        their collision once they were drawn.
+		void LoadSurroundings(const EditorViewpoint& viewpoint);
+
 		/// @brief Sets how many pages around the camera the distant terrain covers (0 turns it off).
 		void SetFarTerrainRadius(uint32 radius) { m_farTerrainRadius = std::min<uint32>(radius, 16); }
 
@@ -1016,6 +1026,9 @@ namespace mmo
 		/// @brief Draws the ground in merged pieces, like the client does, instead of tile by tile. The ground cannot
 		///        be edited then. Only for pages which are loaded afterwards.
 		void SetMergedTerrain(bool enabled);
+
+		/// @brief Makes CaptureViewpoint advance these animations with every frame it draws.
+		void SetCaptureAnimations(std::vector<AnimationState*> animations) { m_captureAnimations = std::move(animations); }
 
 		/// @brief Gets how many pages around the camera the distant terrain covers.
 		[[nodiscard]] uint32 GetFarTerrainRadius() const { return m_farTerrainRadius; }
@@ -1322,6 +1335,7 @@ namespace mmo
 		bool m_captureFoliageLods = false;
 		/// How far captures draw placed plants, 0 = unlimited (see SetCapturePlantDistance).
 		float m_capturePlantDistance = 0.0f;
+		std::vector<AnimationState*> m_captureAnimations;
 
 		/// Number of frames captures measure (see SetCaptureTimedFrames).
 		uint32 m_captureTimedFrames = 0;

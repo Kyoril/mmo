@@ -282,7 +282,7 @@ TEST_CASE("pet opcodes are appended at the end of the opcode lists", "[pets][pro
 	CHECK(client_realm_packet::GmNodeList == client_realm_packet::GmShardDrain + 1);
 	CHECK(client_realm_packet::GmNodeRetire == client_realm_packet::GmNodeList + 1);
 	CHECK(client_realm_packet::GmNodeRetireCancel == client_realm_packet::GmNodeRetire + 1);
-	CHECK(client_realm_packet::Count_ == client_realm_packet::GmNodeRetireCancel + 1);
+	CHECK(client_realm_packet::Count_ == client_realm_packet::CheatSwimSpeed + 1);
 	CHECK(realm_client_packet::CutsceneStart == realm_client_packet::GuildMemberPositions + 1);
 	CHECK(realm_client_packet::CutsceneEnd == realm_client_packet::CutsceneStart + 1);
 	CHECK(realm_client_packet::MoveStartGlide == realm_client_packet::CutsceneEnd + 1);

@@ -52,8 +52,9 @@ class Verifier:
 		command = ". '{0}'; Invoke-GateConfigure -Source '{1}' -MainBuild '{2}'".format(script, self.worktree.path, self.main_build)
 		return self._run([self.powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command])
 
-	def build(self, targets):
-		return self._run(["cmake", "--build", "build", "--config", self.config, "-t"] + list(targets))
+	def build(self, targets, timeout=None, parallel=False):
+		command = ["cmake", "--build", "build", "--config", self.config] + (["-j", "12"] if parallel else []) + ["-t"] + list(targets)
+		return self._run(command + (["--", "/p:CL_MPCount=12"] if parallel else []), timeout)
 
 	def _test(self, spec):
 		if spec["kind"] == "unit":

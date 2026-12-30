@@ -21,6 +21,7 @@
 #include "game_server/spells/cast_spell_mods.h"
 #include "game_server/unit_mover.h"
 #include "base/countdown.h"
+#include "base/localization.h"
 #include "game/chat_type.h"
 #include "game/damage_school.h"
 #include "game/movement_ability.h"
@@ -949,7 +950,7 @@ namespace mmo
 
 		/// @brief Enables or disables damage immunity (developer/test cheat).
 		/// @param enable True to make this unit immune to all incoming damage.
-		void SetGodmode(bool enable) { m_godmode = enable; }
+		virtual void SetGodmode(bool enable) { m_godmode = enable; }
 
 		/// @brief Whether this unit currently ignores all incoming damage.
 		bool IsGodmode() const { return m_godmode; }
@@ -1281,6 +1282,11 @@ namespace mmo
 		/// How far an emote chat message carries.
 		static constexpr float EmoteRange = 50.0f;
 
+		/// Gets the name of the unit as a client of the given language shows it.
+		/// @param locale The language of the client.
+		/// @returns The translated name, or GetName() if the unit has none for that language.
+		[[nodiscard]] virtual const String& GetLocalizedName(LocaleIndex locale) const { return GetName(); }
+
 		/// Sends a chat message of type "say" from the unit.
 		/// @param message The base (English) message to send.
 		/// @param localizedText Optional per-locale overrides for @p message. When provided, each
@@ -1487,8 +1493,8 @@ namespace mmo
 		/// @param type The type of chat message.
 		/// @param message The base (English) message to send.
 		/// @param localizedText Optional per-locale overrides for @p message. When non-null and
-		///        non-empty, the packet is built per recipient locale; otherwise a single shared
-		///        packet is broadcast to everyone.
+		///        non-empty, or when the packet names its speaker (unit chat), the packet is built per
+		///        recipient locale; otherwise a single shared packet is broadcast to everyone.
 		virtual void DoLocalChatMessage(ChatType type, const String &message, const google::protobuf::RepeatedPtrField<proto::LocalizedString>* localizedText = nullptr);
 
 	protected:

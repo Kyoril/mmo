@@ -797,6 +797,30 @@ namespace mmo
 			return player->GetMaxVigor();
 		}
 
+		/// Seconds of breath the own character has left. Unknown for others.
+		float Script_UnitBreath(const std::string &unitName)
+		{
+			const std::shared_ptr<GamePlayerC> player = ObjectMgr::GetActivePlayer();
+			if (!player || Script_GetUnitByName(unitName) != player)
+			{
+				return 0.0f;
+			}
+
+			return player->GetBreathPredictor().GetCurrent(GetAsyncTimeMs());
+		}
+
+		/// Seconds the own character can hold its breath, 0 while it does not need to breathe.
+		float Script_UnitBreathMax(const std::string &unitName)
+		{
+			const std::shared_ptr<GamePlayerC> player = ObjectMgr::GetActivePlayer();
+			if (!player || Script_GetUnitByName(unitName) != player)
+			{
+				return 0.0f;
+			}
+
+			return player->GetBreathPredictor().GetMax();
+		}
+
 		int32 Script_PlayerNextLevelXp()
 		{
 			if (auto unit = Script_GetUnitByName("player"))
@@ -1811,6 +1835,8 @@ namespace mmo
 					   luabind::def("PlayerNextLevelXp", &Script_PlayerNextLevelXp),
 					   luabind::def("UnitVigor", &Script_UnitVigor),
 					   luabind::def("UnitVigorMax", &Script_UnitVigorMax),
+					   luabind::def("UnitBreath", &Script_UnitBreath),
+					   luabind::def("UnitBreathMax", &Script_UnitBreathMax),
 					   luabind::def<std::function<void()>>("ToggleDash", [this]()
 														   {
 				// Dash is a toggle: a second press ends the aura instead of casting again.

@@ -189,6 +189,16 @@ namespace mmo
 		IdGenerator<uint64> objectIdGenerator(0x01);
 		WorldInstanceManager worldInstanceManager{ ioService, universe, project, objectIdGenerator, triggerHandler, conditionMgr };
 
+		// The shards of these maps open when the first player comes, who should not have to wait for the loading.
+		for (const uint64 mapId : config.hostedMaps)
+		{
+			const proto::MapEntry* map = project.maps.getById(static_cast<uint32>(mapId));
+			if (map && map->instancetype() == proto::MapEntry_MapInstanceType_GLOBAL)
+			{
+				worldInstanceManager.PrepareMap(map->id());
+			}
+		}
+
 		/////////////////////////////////////////////////////////////////////////////////////////////////
 		// Lua scripting setup
 		/////////////////////////////////////////////////////////////////////////////////////////////////

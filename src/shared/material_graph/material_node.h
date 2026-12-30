@@ -2789,6 +2789,58 @@ namespace mmo
 		Pin* m_outputPins[2] = { &m_color, &m_hitMask };
 	};
 
+	/// @brief A node that outputs the simulated waves of lakes and rivers as slopes: the same kind of
+	///        waves the ocean has, shaped for inland water (see water_waves.h).
+	/// @remark Only the world shows them. In material previews the water is flat.
+	class WaterWavesNode final : public GraphNode
+	{
+	public:
+		static const uint32 Color;
+
+	public:
+		MAT_NODE(WaterWavesNode, "Water Waves")
+
+		WaterWavesNode(MaterialGraph& material)
+			: GraphNode(material)
+		{
+		}
+
+		std::span<Pin*> GetInputPins() override { return m_inputPins; }
+
+		std::span<Pin*> GetOutputPins() override { return m_outputPins; }
+
+		[[nodiscard]] uint32 GetColor() override { return Color; }
+
+		ExpressionIndex Compile(MaterialCompiler& compiler, const Pin* outputPin) override;
+
+		/// @copydoc GraphNode::NotifyCompilationStarted
+		void NotifyCompilationStarted() override
+		{
+			GraphNode::NotifyCompilationStarted();
+			m_slopeExpression = IndexNone;
+			m_broadSlopeExpression = IndexNone;
+		}
+
+	private:
+		/// @brief Position on the surface in metres (float2: world x and z). Divide it for longer waves.
+		MaterialPin m_position = { this, "Position (XZ)" };
+
+		/// @brief Slope of all waves (float2: x and z of a surface normal whose y is one).
+		MaterialPin m_slope = { this, "Slope" };
+
+		/// @brief The same slope without the fine ripples, for smooth shapes such as the sun's glint.
+		MaterialPin m_broadSlope = { this, "Broad Slope" };
+
+		/// @brief Cached mask expression for the Slope output.
+		ExpressionIndex m_slopeExpression { IndexNone };
+
+		/// @brief Cached mask expression for the Broad Slope output.
+		ExpressionIndex m_broadSlopeExpression { IndexNone };
+
+		Pin* m_inputPins[1] = { &m_position };
+		Pin* m_outputPins[2] = { &m_slope, &m_broadSlope };
+	};
+
 	/// @brief A node that outputs the screen-space pixel coordinates of the current pixel.
 	class ScreenPositionNode final : public GraphNode
 	{

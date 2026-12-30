@@ -93,6 +93,8 @@ namespace mmo
 		case AuraType::ModMaxHealthPct:
 		case AuraType::ModRageGenerationPct:
 		case AuraType::ModPeriodicDamageDonePct:
+		case AuraType::ModMaxBreathPct:
+		case AuraType::ModSwimSpeed:
 			return true;
 		default:
 			return false;
@@ -182,6 +184,9 @@ namespace mmo
 			{ AuraType::ModMaxHealthPct,    [](AuraEffect& self, bool apply){ self.HandleModMaxHealthPct(apply); } },
 			{ AuraType::ModRageGenerationPct, [](AuraEffect& self, bool apply){ self.HandleModRageGenerationPct(apply); } },
 			{ AuraType::ModPeriodicDamageDonePct, [](AuraEffect& self, bool apply){ self.HandleModPeriodicDamageDonePct(apply); } },
+			{ AuraType::ModMaxBreathPct,    [](AuraEffect& self, bool apply){ self.HandleModMaxBreathPct(apply); } },
+			{ AuraType::WaterBreathing,     [](AuraEffect& self, bool apply){ self.HandleWaterBreathing(apply); } },
+			{ AuraType::ModSwimSpeed,       [](AuraEffect& self, bool apply){ self.HandleSwimSpeedModifier(apply); } },
 			{ AuraType::PeriodicTriggerSpell,  [](AuraEffect& self, bool apply){ if (apply) self.HandlePeriodicBase(); } },
 			{ AuraType::PeriodicHeal,          [](AuraEffect& self, bool apply){ if (apply) self.HandlePeriodicBase(); } },
 			{ AuraType::PeriodicEnergize,      [](AuraEffect& self, bool apply){ if (apply) self.HandlePeriodicBase(); } },
@@ -380,6 +385,7 @@ namespace mmo
 	void AuraEffect::HandleSwimSpeedModifier(bool apply) const
 	{
 		m_container.GetOwner().NotifySpeedChanged(movement_type::Swim);
+		m_container.GetOwner().NotifySpeedChanged(movement_type::SwimBackwards);
 	}
 
 	void AuraEffect::HandleFlySpeedModifier(bool apply) const
@@ -800,6 +806,22 @@ namespace mmo
 		if (!apply)
 		{
 			EndClaimFollow();
+		}
+	}
+
+	void AuraEffect::HandleModMaxBreathPct(const bool apply) const
+	{
+		if (GameUnitS& owner = m_container.GetOwner(); owner.IsPlayer())
+		{
+			owner.AsPlayer().ModifyMaxBreath(GetBasePoints(), apply);
+		}
+	}
+
+	void AuraEffect::HandleWaterBreathing(const bool apply) const
+	{
+		if (GameUnitS& owner = m_container.GetOwner(); owner.IsPlayer())
+		{
+			owner.AsPlayer().ModifyWaterBreathing(apply);
 		}
 	}
 

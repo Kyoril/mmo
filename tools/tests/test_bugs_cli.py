@@ -115,6 +115,45 @@ class BugApiTests(unittest.TestCase):
 		api.list()
 		self.assertNotIn("awaitingDecision", opener.requests[1].full_url)
 
+	def test_put_proposal(self):
+		api, opener = self.make({})
+		api.put_proposal("abc", {"state": "failed", "reason": "x"}, actor="bug-loop")
+		request = opener.requests[0]
+		self.assertEqual((request.get_method(), request.full_url), ("PUT", "https://example.test/api/bugs/abc/proposal"))
+		self.assertEqual(json.loads(request.data), {"proposal": {"state": "failed", "reason": "x"}, "actor": "bug-loop"})
+
+	def test_list_can_ask_for_wishes_without_a_proposal(self):
+		api, opener = self.make({})
+		api.list(proposal_missing=True)
+		self.assertIn("proposalMissing=true", opener.requests[0].full_url)
+
+	def test_proposal_support_is_probed_with_an_empty_body(self):
+		for code, supported in ((400, True), (404, False)):
+			requests = []
+
+			def refuse(request, timeout=None, code=code):
+				requests.append(request)
+				raise urllib.error.HTTPError(request.full_url, code, "x", {}, None)
+
+			self.assertIs(bugs.BugApi("https://example.test", "k", opener=refuse).proposals_supported(), supported)
+			self.assertEqual(json.loads(requests[0].data), {})
+
+		def fail(request, timeout=None):
+			raise urllib.error.HTTPError(request.full_url, 502, "x", {}, None)
+
+		with self.assertRaises(urllib.error.HTTPError):
+			bugs.BugApi("https://example.test", "k", opener=fail).proposals_supported()
+
+	def test_a_picture_is_sent_as_it_is(self):
+		api, opener = self.make({})
+		api.put_picture_file("abc", "f" * 40, "1-after", b"\x89PNG")
+		request = opener.requests[0]
+		self.assertEqual((request.get_method(), request.full_url),
+			("PUT", "https://example.test/api/bugs/abc/pictures/files/{}/1-after".format("f" * 40)))
+		self.assertEqual((request.data, request.get_header("Content-type")), (b"\x89PNG", "image/png"))
+		api.put_pictures("abc", {"state": "pending"}, actor="bug-loop")
+		self.assertEqual(json.loads(opener.requests[1].data), {"pictures": {"state": "pending"}, "actor": "bug-loop"})
+
 	def test_put_review_diff(self):
 		api, opener = self.make({"reviewDiffLength": 3})
 		api.put_review_diff("abc", "+x\n", actor="bug-loop")

@@ -29,6 +29,7 @@ namespace
 		data.movement.facing = Radian(1.25f);
 		data.standState = 3;
 		data.vigor = 0.37f;
+		data.breath = 0.62f;
 		return data;
 	}
 }
@@ -49,6 +50,7 @@ TEST_CASE("A character's transit state survives the way to the other node", "[ch
 	CHECK(read.movement.facing.GetValueRadians() == Approx(1.25f));
 	CHECK(read.standState == 3);
 	CHECK(read.vigor == Approx(0.37f));
+	CHECK(read.breath == Approx(0.62f));
 }
 
 TEST_CASE("A truncated transit state cannot be read", "[character_transit]")

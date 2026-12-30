@@ -38,6 +38,14 @@ class ConfigTests(unittest.TestCase):
 			with self.assertRaises(ValueError):
 				loop_config.load_config(path)
 
+	def test_unknown_effort_is_an_error(self):
+		with tempfile.TemporaryDirectory() as folder:
+			path = os.path.join(folder, "config.json")
+			with open(path, "w", encoding="utf-8") as handle:
+				json.dump({"effort": "hihg"}, handle)
+			with self.assertRaises(ValueError):
+				loop_config.load_config(path)
+
 	def test_checked_in_config_loads(self):
 		config = loop_config.load_config(os.path.join(REPO_ROOT, "tools", "bugs", "bug_loop.json"))
 		# Machine paths never live in the repository; the worktree is resolved at startup.
@@ -78,6 +86,7 @@ class StateTests(unittest.TestCase):
 		self.assertTrue(state.autoship_left(1))
 		state.count_autoship()
 		self.assertFalse(state.autoship_left(1))
+		self.assertTrue(state.autoship_left(None))
 
 	def test_fix_queue_orders_by_severity_then_age(self):
 		state = loop_state.LoopState(self.path, "2026-10-07")

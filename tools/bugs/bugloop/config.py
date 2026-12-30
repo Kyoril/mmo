@@ -5,14 +5,22 @@
 import dataclasses
 import json
 import os
+from typing import Optional
+
+
+# What `claude --effort` accepts.
+EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
 
 
 @dataclasses.dataclass(frozen=True)
 class LoopConfig:
 	worker: str = "bug-loop"
 	poll_seconds: int = 1800
-	autoship_cap_per_day: int = 5
+	# None (null in the JSON file): no limit; 0: nothing ships without the maintainer.
+	autoship_cap_per_day: Optional[int] = 5
 	invocation_budget_per_day: int = 40
+	# Wishes the loop writes a proposal for per UTC day; each costs one Claude call.
+	proposal_cap_per_day: int = 50
 	freeze_start_utc: str = "21:30"
 	freeze_end_utc: str = "23:59"
 	max_changed_lines: int = 150
@@ -21,7 +29,9 @@ class LoopConfig:
 	# checkout), so no machine-specific path lives in the repository.
 	worktree: str = ""
 	claude_exe: str = "claude"
+	# Model and effort level of every Claude stage; empty: the default of the user the loop runs as.
 	model: str = ""
+	effort: str = ""
 	fix_timeout_seconds: int = 5400
 	fix_max_usd: float = 20.0
 	step_timeout_seconds: int = 3600
@@ -52,6 +62,11 @@ class LoopConfig:
 	claude_retry_minutes: int = 15
 	# Post a Discord message on every bug status change, not only ships, pings and the summary.
 	notify_status_changes: bool = True
+	# Before/after pictures of a parked build: time per entry once the gate lock is held, attempts, and the Claude calls that
+	# must be left today to start one (an entry needs up to five; the rest is for bugs).
+	picture_minutes: int = 45
+	picture_attempts: int = 3
+	picture_budget_reserve: int = 10
 	# Self-correction: a candidate that would park only for reasons the fixer can repair itself
 	# (review findings, a failed proof, a red gate, medium confidence) gets this many automatic
 	# rounds on its branch before it parks for the maintainer.
@@ -69,4 +84,7 @@ def load_config(path):
 	unknown = sorted(set(values) - known)
 	if unknown:
 		raise ValueError("unknown bug loop config keys: " + ", ".join(unknown))
-	return LoopConfig(**values)
+	config = LoopConfig(**values)
+	if config.effort and config.effort not in EFFORT_LEVELS:
+		raise ValueError("unknown effort level: " + str(config.effort))
+	return config

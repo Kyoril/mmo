@@ -1,6 +1,6 @@
 -- In-game bug reports and the generic subsystem status, end to end:
 --
---   client BugReport (subject, comment, zlib compressed client JSON)
+--   client BugReport (kind, subject, comment, zlib compressed client JSON)
 --     -> realm: availability of the node's BUG_REPORT subsystem, per-character rate limit,
 --        identity attached, forwarded to the world node
 --     -> world: client JSON inflated and sanitized, server snapshot attached, queued for the
@@ -27,7 +27,7 @@ Assert(WaitUntil(function() return IsSubsystemAvailable("BUG_REPORT") end, 10000
 -- 1. An item report is accepted and uploaded with the server snapshot.
 local function SubmitItemReport()
 	ClearLastBugReportResult()
-	SubmitBugReport("item", BOAR_MEAT, "0", "Chunk of Boar Meat", COMMENT,
+	SubmitBugReport("wish", "item", BOAR_MEAT, "0", "Chunk of Boar Meat", COMMENT,
 		'{"version":"e2e","os":"e2e-os","evil":"dropped","logTail":"e2e log line"}')
 	Assert(WaitUntil(function() return LastBugReportResult() ~= "" end, 10000, "bug report result"),
 		"the server should answer the bug report")
@@ -49,6 +49,7 @@ Assert(WaitUntil(function()
 end, 10000, "uploaded bug report document"), "the world node should upload the report")
 
 Assert(contains(document, '"schemaVersion":1'), "document carries the schema version")
+Assert(contains(document, '"kind":"wish"'), "document carries what the player chose: a wish")
 Assert(contains(document, '"type":"item"'), "document carries the subject type")
 Assert(contains(document, '"id":' .. BOAR_MEAT), "document carries the subject id")
 Assert(string.find(document, '"characterName":"[^"]+"') ~= nil, "document carries the reporting character")
@@ -63,7 +64,7 @@ Log("Bug report uploaded: " .. #document .. " bytes")
 
 -- 2. A second report right away is rate limited by the realm.
 ClearLastBugReportResult()
-SubmitBugReport("generic", 0, "0", "", "E2E: second report", '{}')
+SubmitBugReport("problem", "generic", 0, "0", "", "E2E: second report", '{}')
 Assert(WaitUntil(function() return LastBugReportResult() ~= "" end, 10000, "rate limited result"),
 	"the realm should answer the second report")
 Assert(LastBugReportResult() == "RATE_LIMITED", "the second report should be rate limited, got " .. LastBugReportResult())
@@ -75,7 +76,7 @@ Assert(WaitUntil(function() return SubsystemStatusCount() > statusPackets and no
 	"BUG_REPORT unavailable"), "switching the subsystem off should reach the client")
 
 ClearLastBugReportResult()
-SubmitBugReport("generic", 0, "0", "", "E2E: while disabled", '{}')
+SubmitBugReport("problem", "generic", 0, "0", "", "E2E: while disabled", '{}')
 Assert(WaitUntil(function() return LastBugReportResult() ~= "" end, 10000, "disabled result"),
 	"the realm should answer a report while the subsystem is off")
 Assert(LastBugReportResult() == "DISABLED", "reports should be refused while disabled, got " .. LastBugReportResult())

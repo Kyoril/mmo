@@ -221,19 +221,15 @@ namespace mmo
 
 	void InstancedFoliage::DestroyCellChunks(Cell& cell)
 	{
-		for (auto& entry : cell.chunks)
+		for (const PlantGroup& group : cell.groups)
 		{
-			if (entry.chunk)
+			for (const ChunkEntry& entry : group.chunks)
 			{
 				entry.chunk->DetachFromParent();
-			}
-			if (entry.node)
-			{
 				m_scene.DestroySceneNode(*entry.node);
 			}
 		}
-		cell.chunks.clear();
-		cell.lodGroups.clear();
+		cell.groups.clear();
 
 		for (auto& entry : cell.collisions)
 		{
@@ -319,7 +315,7 @@ namespace mmo
 			// which of them.
 			std::vector<std::pair<String, MeshPtr>> levels = GetLodMeshes(meshName);
 			levels.emplace(levels.begin(), meshName, mesh);
-			std::shared_ptr<FoliageLodGroup> lodGroup;
+			PlantGroup group;
 
 			for (uint8 level = 0; level < levels.size(); ++level)
 			{
@@ -346,29 +342,28 @@ namespace mmo
 
 					chunk->BuildBuffers(m_device);
 
-					if (!lodGroup)
+					if (!group.lodGroup)
 					{
-						lodGroup = std::make_shared<FoliageLodGroup>(chunk->GetInstanceSpheres(), static_cast<uint8>(levels.size()));
-						lodGroup->Update(m_lodViewpoints, m_lodDistanceScale, 0.0f);
-						cell.lodGroups.push_back(lodGroup);
+						group.lodGroup = std::make_shared<FoliageLodGroup>(chunk->GetInstanceSpheres(), static_cast<uint8>(levels.size()));
+						group.lodGroup->Update(m_lodViewpoints, m_lodDistanceScale, 0.0f);
 					}
-					chunk->SetLodGroup(lodGroup, level);
+					chunk->SetLodGroup(group.lodGroup, level);
 
-					SceneNode* chunkNode = cell.node->CreateChildSceneNode();
-					chunkNode->AttachObject(*chunk);
+					SceneNode& chunkNode = m_scene.CreateSceneNode();
+					chunkNode.AttachObject(*chunk);
 					chunk->SetScene(&m_scene);
-					// Respect both the global visibility flag and the cell's current distance-cull state,
-					// so rebuilding a cell that is currently culled does not pop it back into view.
-					chunk->SetVisible(m_visible && cell.visibleByDistance);
 
 					// Render chunks carry no collision geometry of their own - collision is provided by a
 					// dedicated InstancedMeshCollision proxy (built below). Exclude render chunks from
 					// scene queries entirely so movement/camera queries don't waste time on them.
 					chunk->SetQueryFlags(0);
 
-					cell.chunks.push_back(ChunkEntry{ chunk, chunkNode });
+					group.chunks.push_back(ChunkEntry{ chunk, &chunkNode, level });
 				}
 			}
+
+			UpdateChunksInScene(cell, group);
+			cell.groups.push_back(std::move(group));
 
 			// Build a single collision proxy per mesh covering every collidable instance of that mesh.
 			// One proxy per mesh (not per submesh) avoids reporting the same instance's collision once
@@ -410,6 +405,24 @@ namespace mmo
 
 					cell.collisions.push_back(CollisionEntry{ collision, collisionNode });
 				}
+			}
+		}
+	}
+
+	void InstancedFoliage::UpdateChunksInScene(const Cell& cell, const PlantGroup& group) const
+	{
+		const bool cellVisible = m_visible && cell.visibleByDistance;
+		for (const ChunkEntry& entry : group.chunks)
+		{
+			const bool isInScene = entry.node->GetParent() != nullptr;
+			const bool drawsSomething = cellVisible && group.lodGroup->IsNeeded(entry.level);
+			if (drawsSomething && !isInScene)
+			{
+				cell.node->AddChild(*entry.node);
+			}
+			else if (!drawsSomething && isInScene)
+			{
+				cell.node->RemoveChild(*entry.node);
 			}
 		}
 	}
@@ -565,16 +578,11 @@ namespace mmo
 		}
 
 		m_visible = visible;
-		for (auto& [coord, cell] : m_cells)
+		for (const auto& [coord, cell] : m_cells)
 		{
-			// Distant cells must stay hidden even when globally enabled.
-			const bool cellVisible = visible && cell.visibleByDistance;
-			for (auto& entry : cell.chunks)
+			for (const PlantGroup& group : cell.groups)
 			{
-				if (entry.chunk)
-				{
-					entry.chunk->SetVisible(cellVisible);
-				}
+				UpdateChunksInScene(cell, group);
 			}
 		}
 	}
@@ -587,7 +595,7 @@ namespace mmo
 
 	void InstancedFoliage::UpdateViewDistance(const std::vector<Vector3>& viewpoints, const float deltaSeconds)
 	{
-		// When globally hidden, every chunk is already hidden; nothing to do.
+		// While globally hidden no chunk is in the scene
 		if (!m_visible)
 		{
 			return;
@@ -618,26 +626,19 @@ namespace mmo
 				});
 			}
 
-			if (visible)
-			{
-				for (const auto& lodGroup : cell.lodGroups)
-				{
-					lodGroup->Update(viewpoints, m_lodDistanceScale, deltaSeconds);
-				}
-			}
-
-			// Only touch the chunks when the cell's visibility actually changed.
-			if (cell.visibleByDistance == visible)
+			const bool visibilityChanged = cell.visibleByDistance != visible;
+			cell.visibleByDistance = visible;
+			if (!visible && !visibilityChanged)
 			{
 				continue;
 			}
-			cell.visibleByDistance = visible;
 
-			for (auto& entry : cell.chunks)
+			for (const PlantGroup& group : cell.groups)
 			{
-				if (entry.chunk)
+				const bool levelsChanged = visible && group.lodGroup->Update(viewpoints, m_lodDistanceScale, deltaSeconds);
+				if (visibilityChanged || levelsChanged)
 				{
-					entry.chunk->SetVisible(visible);
+					UpdateChunksInScene(cell, group);
 				}
 			}
 		}

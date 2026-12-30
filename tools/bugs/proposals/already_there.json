@@ -1,0 +1,32 @@
+{
+	"name": "already in the game",
+	"expect": {
+		"equals": {
+			"sameAs": null,
+			"newArt": [],
+			"blockedBy": []
+		},
+		"filled": [
+			"existing",
+			"description"
+		]
+	},
+	"wishes": [],
+	"triage": {
+		"category": "design_request",
+		"summary": "Wants party members on the world map.",
+		"component": "content",
+		"severity": "low"
+	},
+	"bug": {
+		"_id": "000000000000000000000001",
+		"kind": "wish",
+		"subject": {
+			"type": "generic",
+			"id": 0,
+			"guid": "0",
+			"name": ""
+		},
+		"comment": "I wish the world map would show where my party members are."
+	}
+}

@@ -1,6 +1,6 @@
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
-"""What the bug loop is doing right now: artifacts/bug-loop/status.json, rewritten at every stage
+"""What the feedback loop is doing right now: artifacts/bug-loop/status.json, rewritten at every stage
 change, and its rendering for `bug_loop.py status`. The file is for people; nothing reads it
 back to decide anything."""
 
@@ -19,6 +19,8 @@ STAGE_LABELS = {
 	"starting": "starting up",
 	"polling": "checking decisions, CI and new reports",
 	"triaging": "triaging a new report",
+	"proposing": "writing a proposal for a wish",
+	"picturing": "taking pictures of a parked build",
 	"preparing": "bringing its worktree to origin/develop",
 	"fixing": "the fixer is working on a bug",
 	"reviewing": "the reviewer reads the candidate diff",
@@ -110,13 +112,13 @@ def _ago(now, text):
 def render(snapshot, now, alive):
 	"""The status command's text. `alive` tells whether the loop process still runs."""
 	if snapshot is None:
-		return "bug loop: no status yet (the loop has not run since status reporting was added)"
+		return "feedback loop: no status yet (the loop has not run since status reporting was added)"
 	lines = []
 	if not alive:
-		lines.append("bug loop: NOT RUNNING (pid {} is gone; last update {} ago)".format(
+		lines.append("feedback loop: NOT RUNNING (pid {} is gone; last update {} ago)".format(
 			snapshot.get("pid"), _ago(now, snapshot.get("updated_at"))))
 	else:
-		lines.append("bug loop: running (pid {}, {}, up {})".format(
+		lines.append("feedback loop: running (pid {}, {}, up {})".format(
 			snapshot.get("pid"), "dry run" if snapshot.get("dry_run") else "live", _ago(now, snapshot.get("started_at"))))
 	mode = snapshot.get("mode") or {}
 	if mode.get("name"):
@@ -139,8 +141,9 @@ def render(snapshot, now, alive):
 	lines.append("queue: {} bug(s) to fix{}".format(len(queue), (", next " + ", ".join(queue[:3])) if queue else ""))
 	if snapshot.get("ship_queue"):
 		lines.append("ships: {} queued".format(snapshot["ship_queue"]))
-	lines.append("today: {} of {} Claude invocations, {} of {} auto-ships".format(
-		snapshot.get("invocations", 0), snapshot.get("budget", "?"), snapshot.get("autoships", 0), snapshot.get("autoship_cap", "?")))
+	cap = snapshot.get("autoship_cap", "?")
+	lines.append("today: {} of {} Claude invocations, {} auto-ships".format(snapshot.get("invocations", 0),
+		snapshot.get("budget", "?"), snapshot.get("autoships", 0) if cap is None else "{} of {}".format(snapshot.get("autoships", 0), cap)))
 	if snapshot.get("breaker"):
 		lines.append("BREAKER tripped: auto-shipping is stopped")
 	if snapshot.get("develop_red"):

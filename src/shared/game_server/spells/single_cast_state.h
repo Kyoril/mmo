@@ -98,6 +98,10 @@ namespace mmo
 	private:
 
 	private:
+		/// @brief Checks that the item the spell is cast from is still there and has it used up, if it is used up by
+		///        the cast. Call it before the costs are paid, as the item can be one of the reagents.
+		/// @param delayed True to take the item only after the effects of the spell have been applied.
+		/// @return False if the item is gone. Reports nothing to the client.
 		bool ConsumeItem(bool delayed = true);
 
 		bool ConsumeReagents(bool delayed = true);

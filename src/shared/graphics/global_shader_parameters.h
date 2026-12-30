@@ -66,17 +66,25 @@ namespace mmo
 	///        (the G-buffer normal RT, whose alpha channel carries it).
 	constexpr uint32 kSceneDepthTextureSlot = 31;
 
+	/// @brief Reserved pixel shader registers of the waves on lakes and rivers: the texture array
+	///        with their slopes and its sampler. See water_waves.h.
+	constexpr uint32 kWaterWavesTextureSlot = 29;
+	constexpr uint32 kWaterWavesSamplerSlot = 15;
+
+	/// @brief Name of the wave texture in generated pixel shaders, see kSceneColorTextureName.
+	constexpr char kWaterWavesTextureName[] = "waterWavesTex";
+
 	/// @brief Maximum number of texture parameters a material may declare.
 	///
 	/// Generated shaders declare `Texture2D texparamN;` without an explicit register, so fxc
-	/// assigns them t0, t1, ... in declaration order. The two slots above are reserved, and the
+	/// assigns them t0, t1, ... in declaration order. The slots above are reserved, and the
 	/// deferred renderer binds them (and then unbinds them) every frame, so a material that
 	/// declares more than this many texture parameters would have its last ones silently
 	/// overwritten at draw time - the textures simply read as black with no error anywhere.
 	///
 	/// Note that the material compiler deduplicates texture parameters by NAME, so sampling
 	/// one texture at several different UVs costs a single register.
-	constexpr uint32 kMaxMaterialTextureParameters = kSceneColorTextureSlot;
+	constexpr uint32 kMaxMaterialTextureParameters = kWaterWavesTextureSlot;
 
 	/// @brief Canonical asset path of the project-wide global shader parameter registry.
 	constexpr const char* GlobalShaderParametersAssetPath = "Config/GlobalShaderParameters.hgsp";

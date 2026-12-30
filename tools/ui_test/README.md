@@ -104,6 +104,20 @@ Any file `artifacts/ui_test/commands/*.cmd` is executed line by line; the result
 `--locale`, `--screenshot <png>` (one-shot), `--settle <frames>`, `--no-watch`, `--backdrop RRGGBB`,
 `--background <texture>`, `--data`, `--tools`, `--out`.
 
+## Unattended pictures
+
+The feedback loop takes its pictures with these options; they work together with `--screenshot`:
+
+- `--hidden` never shows the window.
+- `--fixed-step` gives every frame 1/60 s and starts random numbers equal. Two runs of the same scenario give the same
+  picture, pixel by pixel.
+- `--sandbox` is for scenarios nobody has read: no `io`, `os` (except `clock` and `time`), `package` or `debug`, no
+  bytecode, `dofile` only from the scenario folder, screenshots only into `--out`, 512 MB of memory. An endless loop has to
+  be stopped from outside.
+- `--require-frame <name>` exits with 4 if that frame does not exist, even if the scenario failed because of that, and
+  reports an error if it is hidden. 0 is a good picture, 1 one with errors (see `status.json`).
+- `ui_test --compare a.png b.png` prints `{"sameSize": true, "changed": 0.25}`, the share of visibly different pixels.
+
 ## Limits and gotchas
 
 - **Same checkout for code and data.** The UI data must match the frame_ui code the app was built

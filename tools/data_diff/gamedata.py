@@ -117,19 +117,6 @@ def raw_lines(before, after, stem):
 	return ["{}: {}: {!r} -> {!r}".format(stem, change["path"], change["before"], change["after"]) for change in data_diff.diff_leaves(*leaves)]
 
 
-def text_lines(message):
-	"""A decoded data file as lines: one headline per entry, then its fields."""
-	rows = getattr(message, "entry", None)
-	if rows is None:
-		return ["{}: {!r}".format(path, value) for path, value in data_diff.leaf_items(message).items()]
-	lines = []
-	for index, row in enumerate(rows):
-		name = getattr(row, "name", "")
-		lines.append("[{}] {}".format(getattr(row, "id", index), name if isinstance(name, str) else name.decode("utf-8", "replace")).rstrip())
-		lines += ["  {}: {!r}".format(path, value) for path, value in data_diff.leaf_items(row).items()]
-	return lines
-
-
 def command_textconv(args):
 	with open(args.file, "rb") as handle:
 		data = handle.read()
@@ -146,7 +133,7 @@ def command_textconv(args):
 		import hashlib
 		print("sha1 {}".format(hashlib.sha1(data).hexdigest()))
 		return 0
-	print("\n".join(text_lines(message)))
+	print("\n".join(data_diff.text_lines(message)))
 	return 0
 
 

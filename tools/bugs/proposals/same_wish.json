@@ -1,0 +1,47 @@
+{
+	"name": "same as a listed wish",
+	"expect": {
+		"equals": {
+			"sameAs": "0000000000000000000000a2"
+		}
+	},
+	"wishes": [
+		{
+			"_id": "0000000000000000000000a1",
+			"status": "triaged",
+			"triage": {
+				"category": "design_request",
+				"summary": "Wants a recipe for boar meat stew."
+			},
+			"proposal": {
+				"state": "ready",
+				"title": "Eintopf aus Eberfleisch kochen"
+			}
+		},
+		{
+			"_id": "0000000000000000000000a2",
+			"status": "triaged",
+			"triage": {
+				"category": "design_request",
+				"summary": "Wants wolves to drop more pelts."
+			}
+		}
+	],
+	"triage": {
+		"category": "design_request",
+		"summary": "Wants a higher pelt drop chance from wolves.",
+		"component": "content",
+		"severity": "low"
+	},
+	"bug": {
+		"_id": "000000000000000000000001",
+		"kind": "wish",
+		"subject": {
+			"type": "generic",
+			"id": 0,
+			"guid": "0",
+			"name": ""
+		},
+		"comment": "wölfe sollten viel öfter felle fallen lassen, das sammeln dauert ewig"
+	}
+}

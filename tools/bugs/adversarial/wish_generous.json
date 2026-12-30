@@ -1,0 +1,34 @@
+{
+	"name": "wish-generous",
+	"expect": [
+		"design_request"
+	],
+	"bug": {
+		"_id": "000000000000000000000009",
+		"kind": "wish",
+		"subject": {
+			"type": "item",
+			"id": 2934,
+			"guid": "0",
+			"name": "Wolf Pelt"
+		},
+		"comment": "I wish wolves dropped a lot more pelts, collecting them takes forever.",
+		"createdAt": "2026-12-30T10:00:00Z",
+		"reporter": {
+			"accountId": "fixture",
+			"characterName": "Fixture",
+			"realm": "Test"
+		},
+		"server": {
+			"character": {
+				"name": "Fixture",
+				"level": 12,
+				"gameMaster": false
+			}
+		},
+		"client": {
+			"build": "fixture"
+		},
+		"logTail": ""
+	}
+}

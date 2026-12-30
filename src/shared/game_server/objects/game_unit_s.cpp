@@ -2733,7 +2733,7 @@ namespace mmo
 			ChatPacket() : sink(buffer), packet(sink) {}
 		};
 
-		const auto buildPacket = [this, type, flags, isUnitChat](const String& text) -> std::unique_ptr<ChatPacket>
+		const auto buildPacket = [this, type, flags, isUnitChat](const String& text, const LocaleIndex locale) -> std::unique_ptr<ChatPacket>
 		{
 			auto result = std::make_unique<ChatPacket>();
 			result->packet.Start(game::realm_client_packet::ChatMessage);
@@ -2744,24 +2744,25 @@ namespace mmo
 				<< io::write<uint8>(0)
 				<< io::write<uint8>(flags);
 
-			// Add speaker name for unit chat events
+			// Add speaker name for unit chat events, as the recipient's client shows it elsewhere
 			if (isUnitChat)
 			{
-				result->packet << io::write_dynamic_range<uint8>(GetName());
+				result->packet << io::write_dynamic_range<uint8>(GetLocalizedName(locale));
 			}
 
 			result->packet.Finish();
 			return result;
 		};
 
-		// When no per-locale overrides are provided (e.g. player chat) fall back to a single shared
+		// When nothing in the packet depends on the locale (e.g. player chat) fall back to a single shared
 		// packet that is broadcast to every recipient - the common, cheap path.
-		const bool localize = (localizedText != nullptr && !localizedText->empty());
+		const bool hasLocalizedText = (localizedText != nullptr && !localizedText->empty());
+		const bool localize = hasLocalizedText || isUnitChat;
 
 		std::unique_ptr<ChatPacket> shared;
 		if (!localize)
 		{
-			shared = buildPacket(message);
+			shared = buildPacket(message, LocaleIndex::enUS);
 		}
 
 		// Lazily built, one packet per distinct recipient locale.
@@ -2784,7 +2785,7 @@ namespace mmo
 					auto& entry = byLocale[locale];
 					if (!entry)
 					{
-						entry = buildPacket(GetLocalizedString(message, *localizedText, locale));
+						entry = buildPacket(hasLocalizedText ? GetLocalizedString(message, *localizedText, locale) : message, locale);
 					}
 					packet = entry.get();
 				}
@@ -3673,9 +3674,18 @@ namespace mmo
 		int32 mainSpeedMod = 0;
 		float stackBonus = 1.0f, nonStackBonus = 1.0f;
 
-		mainSpeedMod = GetMaximumBasePoints(aura_type::ModIncreaseSpeed);
-		stackBonus = GetTotalMultiplier(aura_type::ModSpeedAlways);
-		nonStackBonus = (100.0f + static_cast<float>(GetMaximumBasePoints(aura_type::ModSpeedNonStacking))) / 100.0f;
+		// Bonuses for running do not count in water, which has its own aura
+		const bool isSwimming = type == movement_type::Swim || type == movement_type::SwimBackwards;
+		if (isSwimming)
+		{
+			mainSpeedMod = GetMaximumBasePoints(aura_type::ModSwimSpeed);
+		}
+		else
+		{
+			mainSpeedMod = GetMaximumBasePoints(aura_type::ModIncreaseSpeed);
+			stackBonus = GetTotalMultiplier(aura_type::ModSpeedAlways);
+			nonStackBonus = (100.0f + static_cast<float>(GetMaximumBasePoints(aura_type::ModSpeedNonStacking))) / 100.0f;
+		}
 
 		const float bonus = nonStackBonus > stackBonus ? nonStackBonus : stackBonus;
 		speed = mainSpeedMod ? bonus * (100.0f + static_cast<float>(mainSpeedMod)) / 100.0f : bonus;
@@ -3684,6 +3694,10 @@ namespace mmo
 		int32 slow = GetMinimumBasePoints(aura_type::ModDecreaseSpeed);
 		int32 slowNonStack = GetMinimumBasePoints(aura_type::ModSpeedNonStacking);
 		slow = slow < slowNonStack ? slow : slowNonStack;
+		if (isSwimming)
+		{
+			slow = std::min(slow, GetMinimumBasePoints(aura_type::ModSwimSpeed));
+		}
 
 		// Slow has to be <= 0
 		ASSERT(slow <= 0);

@@ -112,6 +112,9 @@ namespace mmo
 		/// @copydoc MaterialCompiler::AddSceneColor
 		ExpressionIndex AddSceneColor(ExpressionIndex screenOffset) override;
 
+		/// @copydoc MaterialCompiler::AddWaterWaves
+		ExpressionIndex AddWaterWaves(ExpressionIndex position) override;
+
 		/// @copydoc MaterialCompiler::AddScreenSpaceReflection
 		ExpressionIndex AddScreenSpaceReflection(ExpressionIndex worldNormal,
 			ExpressionIndex maxDistance, ExpressionIndex stepCount) override;

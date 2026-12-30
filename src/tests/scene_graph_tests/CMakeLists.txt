@@ -5,6 +5,7 @@ mmo_add_test(scene_graph_tests
 	base
 	log
 	math
+	character_outfit
 	scene_graph
 	graphics
 	graphics_null

@@ -167,8 +167,8 @@ namespace mmo
 		[[nodiscard]] static String GetLodMeshName(const String& meshName, uint8 level);
 
 		/// @brief Culls foliage cells beyond the configured view distance from the camera and picks the level
-		///        of detail of the plants in the others. Cheap — only toggles per-cell chunk visibility flags. Call once per frame. Does nothing
-		///        useful when view distance is unlimited or the system is globally hidden.
+		///        of detail of the plants in the others. Call once per frame, before the scene is rendered. Does
+		///        nothing while the system is globally hidden.
 		/// @param cameraPosition The current camera world position.
 		/// @param deltaSeconds Time since the last call, moves the transitions between levels of detail on.
 		void UpdateViewDistance(const Vector3& cameraPosition, float deltaSeconds);
@@ -208,10 +208,19 @@ namespace mmo
 			CellCoord cell;
 		};
 
+		/// @brief One submesh of one level of detail.
 		struct ChunkEntry
 		{
 			FoliageChunkPtr chunk;
-			SceneNode* node = nullptr;
+			SceneNode* node = nullptr; // Only a child of the cell's node while the chunk draws something
+			uint8 level = 0;
+		};
+
+		/// @brief All plants of one mesh in a cell.
+		struct PlantGroup
+		{
+			std::shared_ptr<FoliageLodGroup> lodGroup;
+			std::vector<ChunkEntry> chunks;
 		};
 
 		struct CollisionEntry
@@ -223,9 +232,8 @@ namespace mmo
 		struct Cell
 		{
 			SceneNode* node = nullptr;
-			std::vector<ChunkEntry> chunks;
+			std::vector<PlantGroup> groups;
 			std::vector<CollisionEntry> collisions;
-			std::vector<std::shared_ptr<FoliageLodGroup>> lodGroups; // One per mesh
 			std::unordered_set<uint64> instanceIds;
 			bool visibleByDistance = true; // Cached result of the last distance cull for this cell.
 		};
@@ -237,6 +245,11 @@ namespace mmo
 		void DestroyCellChunks(Cell& cell);
 
 		void RebuildCell(const CellCoord& coord, Cell& cell);
+
+		/// @brief Puts the chunks of a group that draw something into the scene and takes the others out.
+		/// @details Every pass visits every object of the scene that is in view, and in a wood most levels of
+		///          detail of most groups are empty.
+		void UpdateChunksInScene(const Cell& cell, const PlantGroup& group) const;
 
 		FoliageLayerPtr GetOrCreateLayer(const String& meshName, const MeshPtr& mesh, uint16 submeshIndex);
 

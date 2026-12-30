@@ -176,6 +176,9 @@ TEST_CASE("WaterVolume_Transition_Ramps_In_And_Out", "[water_volume]")
 
 	Settle(system, 5.0f, 5.0f);
 	CHECK(system.GetState().transitionPhase == Approx(0.0f));
+
+	// The lens takes a little longer to dry
+	Settle(system, 5.0f, 5.0f);
 	CHECK_FALSE(ShouldRunUnderwaterPass(system.GetState()));
 }
 
@@ -341,6 +344,30 @@ TEST_CASE("WaterVolume_God_Ray_Toggle_Reaches_The_State", "[water_volume]")
 	system.Update(10.0f, -3.0f, 0.0f, 10.0f, -3.0f, 0.0f, 1.0f / 60.0f);
 
 	CHECK_FALSE(system.GetState().godRaysEnabled);
+}
+
+TEST_CASE("WaterVolume_Lens_Stays_Wet_After_Surfacing", "[water_volume]")
+{
+	FakeWaterQuery query;
+	WaterVolumeSystem system(query);
+
+	Settle(system, -3.0f, -3.0f);
+	CHECK(system.GetState().lensCoverage == Approx(1.0f));
+
+	// One second after surfacing the crossing is over, but water still runs off the lens
+	Settle(system, 5.0f, 5.0f);
+	CHECK(system.GetState().transitionPhase == Approx(0.0f));
+	CHECK(system.GetState().lensCoverage > 0.0f);
+	CHECK(system.GetState().lensCoverage < 1.0f);
+	CHECK(ShouldRunUnderwaterPass(system.GetState()));
+
+	Settle(system, 5.0f, 5.0f);
+	CHECK_FALSE(ShouldRunUnderwaterPass(system.GetState()));
+
+	system.SetLensEnabled(false);
+	Settle(system, -3.0f, -3.0f);
+	CHECK(system.GetState().lensCoverage == 0.0f);
+	CHECK_FALSE(system.GetState().bubblesEnabled);
 }
 
 TEST_CASE("WaterVolume_Screen_Water_Type_Held_While_Surfacing", "[water_volume]")

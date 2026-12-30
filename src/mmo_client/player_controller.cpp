@@ -2,6 +2,7 @@
 
 #include "player_controller.h"
 
+#include "game/movement_ability.h"
 #include "game/traversal.h"
 
 #include "cursor.h"
@@ -11,6 +12,7 @@
 #include "console/console_var.h"
 #include "game_client/camera_collision.h"
 #include "game_client/movement_log.h"
+#include "game_client/swim_pitch.h"
 #include "scene_graph/camera.h"
 #include "scene_graph/scene.h"
 #include "scene_graph/scene_node.h"
@@ -25,9 +27,12 @@
 #include "mmo_client/systems/spell_cast.h"
 #include "mmo_client/systems/vendor_client.h"
 #include "mmo_client/systems/bank_client.h"
+#include "mmo_client/systems/quest_client.h"
 #include "mmo_client/systems/unit_gossip_voice.h"
 #include "frame_ui/frame_mgr.h"
+#include "game/guid_utils.h"
 #include "game/loot.h"
+#include "game_client/npc_dialog_rules.h"
 #include "game_client/object_mgr.h"
 #include "game_client/game_world_object_c_base.h"
 #include "terrain/tile.h"
@@ -53,12 +58,13 @@ namespace mmo
 
 	extern Cursor g_cursor;
 
-	PlayerController::PlayerController(Scene& scene, RealmConnector& connector, LootClient& lootClient, VendorClient& vendorClient, TrainerClient& trainerClient, SpellCast& spellCast, BankClient& bankClient)
+	PlayerController::PlayerController(Scene& scene, RealmConnector& connector, LootClient& lootClient, VendorClient& vendorClient, TrainerClient& trainerClient, SpellCast& spellCast, BankClient& bankClient, QuestClient& questClient)
 		: m_scene(scene)
 		, m_lootClient(lootClient)
 		, m_vendorClient(vendorClient)
 		, m_trainerClient(trainerClient)
 		, m_bankClient(bankClient)
+		, m_questClient(questClient)
 		, m_connector(connector)
 		, m_spellCast(spellCast)
 	{
@@ -357,6 +363,16 @@ namespace mmo
 
 		const float newZoom = ClampCameraZoom(s_cameraZoomCVar->GetFloatValue(), s_maxCameraZoomCVar->GetFloatValue());
 		m_desiredCameraLocation = m_cameraNode->GetOrientation() * (Vector3::UnitZ * newZoom);
+	}
+
+	bool PlayerController::IsFloatingAtSurface() const
+	{
+		constexpr float tolerance = 0.15f;
+
+		float surfaceY = 0.0f;
+		const Vector3 position = m_controlledUnit->GetSceneNode()->GetDerivedPosition();
+		return m_controlledUnit->QueryWaterAt(position.x, position.z, surfaceY) &&
+			position.y >= surfaceY - swim::SurfaceMargin - tolerance;
 	}
 
 	void PlayerController::ClampCameraPitch()
@@ -897,6 +913,48 @@ namespace mmo
 		m_inputLocked = locked;
 	}
 
+	bool PlayerController::CanKeepNpcDialogOpen(const ObjectGuid npcGuid) const
+	{
+		npc_dialog_rules::DialogState state;
+		state.playerAlive = m_controlledUnit->IsAlive();
+
+		if (const auto npc = ObjectMgr::Get<GameUnitC>(npcGuid))
+		{
+			state.npcPresent = true;
+			state.npcInRange = m_controlledUnit->IsWithinRange(*npc, LootDistance);
+			state.npcAlive = npc->IsAlive();
+			state.npcInCombat = npc->IsInCombat();
+			state.npcHostile = m_controlledUnit->IsHostileTo(*npc);
+		}
+
+		return !npc_dialog_rules::MustClose(state);
+	}
+
+	void PlayerController::CloseUnreachableNpcDialogs()
+	{
+		// A quest that starts from an item in the bags has no npc who could be out of reach.
+		if (m_questClient.HasQuestGiver() && !IsItemGUID(m_questClient.GetQuestGiverGuid()) &&
+			!CanKeepNpcDialogOpen(m_questClient.GetQuestGiverGuid()))
+		{
+			m_questClient.CloseQuest();
+		}
+
+		if (m_vendorClient.HasVendor() && !CanKeepNpcDialogOpen(m_vendorClient.GetVendorGuid()))
+		{
+			m_vendorClient.CloseVendor();
+		}
+
+		if (m_trainerClient.HasTrainer() && !CanKeepNpcDialogOpen(m_trainerClient.GetTrainerGuid()))
+		{
+			m_trainerClient.CloseTrainer();
+		}
+
+		if (m_bankClient.HasBank() && !CanKeepNpcDialogOpen(m_bankClient.GetBankerGuid()))
+		{
+			m_bankClient.CloseBank();
+		}
+	}
+
 	void PlayerController::Update(const float deltaSeconds)
 	{
 		if (!m_controlledUnit)
@@ -927,11 +985,16 @@ namespace mmo
 			TurnPlayer();
 		}
 
-		// Swim pitch / ascent. The character's dive pitch is controlled exclusively by right-mouse
-		// vertical drag (accumulated in OnMouseMove); the visual camera pitch never drives it.
-		// While not swimming, pitch is always treated as zero.
+		// Swim pitch / ascent. With the right mouse button held the character swims where the camera
+		// looks, like its facing on land. Without it the pitch stays, the left button only turns the
+		// camera. While not swimming, pitch is always treated as zero.
 		if (m_controlledUnit->GetMovementInfo().IsSwimming())
 		{
+			if ((m_controlFlags & ControlFlags::TurnPlayer) != 0)
+			{
+				m_swimPitch = GetSwimPitch(m_cameraPitchNode->GetOrientation().GetPitch(), IsFloatingAtSurface());
+			}
+
 			m_controlledUnit->SetMovementPitch(m_swimPitch);
 			m_controlledUnit->SetSwimAscending(m_swimAscend);
 		}
@@ -979,7 +1042,8 @@ namespace mmo
 					m_cameraAnchorNode->Yaw(Radian((newYaw - yaw) * 4.0f * deltaSeconds), TransformSpace::Parent);
 				}
 
-				if (s_resetCameraPitchCVar->GetBoolValue())
+				// A swimmer takes over the camera's pitch with the next right click, so it stays put
+				if (s_resetCameraPitchCVar->GetBoolValue() && !m_controlledUnit->GetMovementInfo().IsSwimming())
 				{
 					// Get the current pitch in radians.
 					const float currentPitch = m_cameraPitchNode->GetOrientation().GetPitch().GetValueRadians();
@@ -1006,33 +1070,7 @@ namespace mmo
 			}
 		}
 
-		if (m_controlledUnit->GetMovementInfo().IsChangingPosition())
-		{
-			if (m_vendorClient.HasVendor())
-			{
-				const auto vendorObject = ObjectMgr::Get<GameObjectC>(m_vendorClient.GetVendorGuid());
-				if (vendorObject && !m_controlledUnit->IsWithinRange(*vendorObject, LootDistance))
-				{
-					m_vendorClient.CloseVendor();
-				}
-			}
-			else if(m_trainerClient.HasTrainer())
-			{
-				const auto trainerObject = ObjectMgr::Get<GameObjectC>(m_trainerClient.GetTrainerGuid());
-				if (trainerObject && !m_controlledUnit->IsWithinRange(*trainerObject, LootDistance))
-				{
-					m_trainerClient.CloseTrainer();
-				}
-			}
-			else if (m_bankClient.HasBank())
-			{
-				const auto bankerObject = ObjectMgr::Get<GameObjectC>(m_bankClient.GetBankerGuid());
-				if (bankerObject && !m_controlledUnit->IsWithinRange(*bankerObject, LootDistance))
-				{
-					m_bankClient.CloseBank();
-				}
-			}
-		}
+		CloseUnreachableNpcDialogs();
 
 		// The cursor is hidden while the input is locked, so it must not hover anything either
 		if (m_inputLocked)
@@ -1389,18 +1427,6 @@ namespace mmo
 			m_cameraPitchNode->Pitch(deltaPitch, TransformSpace::Local);
 
 			ClampCameraPitch();
-
-			// Only the RIGHT mouse button (TurnPlayer) drives the character's swim dive pitch — the
-			// left button (TurnCamera) just orbits the camera, like facing. Pitch is clamped and is
-			// only relevant while swimming.
-			if ((m_controlFlags & ControlFlags::TurnPlayer) != 0 &&
-				m_controlledUnit->GetMovementInfo().IsSwimming())
-			{
-				constexpr float maxSwimPitchDegrees = 80.0f;
-				m_swimPitch += deltaPitch;
-				m_swimPitch = Degree(Clamp(m_swimPitch.GetValueDegrees(),
-					-maxSwimPitchDegrees, maxSwimPitchDegrees));
-			}
 		}
 
 		// A glider turns toward the camera at its own turn rate (see Update), so it does not snap here.

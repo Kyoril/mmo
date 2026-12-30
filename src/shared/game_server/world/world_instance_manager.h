@@ -57,6 +57,24 @@ namespace mmo
 		/// @returns nullptr if the id is nil or already in use or if the map does not exist.
 		WorldInstance* CreateInstanceWithId(MapId mapId, InstanceId instanceId);
 
+		/// Starts loading what the instances of a map share, in the background. The first instance is there at once then.
+		void PrepareMap(MapId mapId);
+
+		/// Creates a new world instance under an id chosen by the realm, once the data of its map is loaded. That happens
+		/// in the background, the world keeps running meanwhile.
+		/// @param mapId The map id that is hosted.
+		/// @param instanceId The id of the new instance.
+		/// @param done Called with whether the instance exists now, at once if there is nothing to wait for. Not called
+		///		if the order is withdrawn.
+		void CreateInstanceWhenLoaded(MapId mapId, InstanceId instanceId, std::function<void(bool created)> done);
+
+		/// Withdraws an order of CreateInstanceWhenLoaded that still waits.
+		/// @returns false if there is none for this id.
+		bool WithdrawInstance(InstanceId instanceId);
+
+		/// Withdraws all orders of CreateInstanceWhenLoaded that still wait.
+		void WithdrawAllInstances();
+
 		/// Tries to restore the instance.
 		WorldInstance& LoadInstance(InstanceId instanceId);
 
@@ -102,6 +120,9 @@ namespace mmo
 
 		void Update(const RegularUpdate& update);
 
+		/// Creates the ordered instances whose map is loaded by now.
+		void CreateOrderedInstances();
+
 		/// Checks for empty dungeon instances and destroys them after the timeout.
 		void CheckEmptyDungeonInstances();
 
@@ -124,6 +145,16 @@ namespace mmo
 		MapStaticDataRegistry m_mapStaticData;
 
 		WorldInstances m_worldInstances;
+
+		/// An instance that waits for the data of its map.
+		struct InstanceOrder
+		{
+			MapId mapId;
+			InstanceId instanceId;
+			std::function<void(bool)> done;
+		};
+
+		std::vector<InstanceOrder> m_instanceOrders;
 
 		GameTime m_lastTick;
 

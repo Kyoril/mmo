@@ -9,7 +9,9 @@
 #include "nav_mesh/door_volume.h"
 #include "nav_mesh/instance_query_filter.h"
 
+#include <chrono>
 #include <memory>
+#include <thread>
 
 using namespace mmo;
 
@@ -65,6 +67,39 @@ TEST_CASE("MapStaticDataRegistry reloads after the last instance is gone", "[map
 
 	// Update on data without nav pages must be a harmless no-op.
 	registry.Update();
+}
+
+TEST_CASE("MapStaticDataRegistry prepares a map in the background", "[map_static_data]")
+{
+	MapStaticDataRegistry registry;
+	CHECK_FALSE(registry.IsReady(MissingMap));
+
+	registry.Prepare(MissingMap);
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+	while (!registry.IsReady(MissingMap) && std::chrono::steady_clock::now() < deadline)
+	{
+		std::this_thread::yield();
+	}
+	REQUIRE(registry.IsReady(MissingMap));
+
+	// It stays ready while an instance uses it and has to be loaded again afterwards.
+	auto data = registry.Acquire(MissingMap);
+	REQUIRE(data->GetStaticCollision());
+	CHECK(registry.IsReady(MissingMap));
+	data.reset();
+	CHECK_FALSE(registry.IsReady(MissingMap));
+}
+
+TEST_CASE("MapStaticDataRegistry waits for a preparation that is still running", "[map_static_data]")
+{
+	MapStaticDataRegistry registry;
+	registry.Prepare(MissingMap);
+	const auto data = registry.Acquire(MissingMap);
+	REQUIRE(data);
+	CHECK(data->GetStaticCollision());
+
+	// One that nobody picks up ends with the registry.
+	registry.Prepare("Worlds/__other__/__other__");
 }
 
 namespace

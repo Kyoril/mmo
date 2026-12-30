@@ -57,8 +57,10 @@ The following systems are fully implemented and should not be suggested as futur
   - **Release (full):** `/release` (`tools/gate/release_check.ps1`) runs the full gate for
     an exact commit on demand, in the gate worktree `H:/mmo-nightly`, which no session may
     use or edit (it is created when needed).
-- Never push to origin unless the user explicitly asks. The one standing exception is the
-  bug loop's auto-ship path (below).
+- After `/ship` merged a green branch, the session pushes `develop` itself:
+  `git push --recurse-submodules=check origin develop` (the user's standing permission since 2026-12-30). Nothing
+  else is pushed without being asked: no other branch, no data submodule, never with force. What is pushed reaches
+  players the next morning. The bug loop has its own auto-ship path (below).
 - At session start, surface to the user before starting new work: the newest finished
   nightly if it failed (`gh run list --workflow nightly-release.yml --branch develop -L 5`;
   quote the failing step from `gh run view <id> --log-failed`), or the fact that no run
@@ -70,7 +72,7 @@ The following systems are fully implemented and should not be suggested as futur
   publishes a `nightly-*` release; `mmo-deployer` on the root server ships it at 04:45 with a
   15-minute realm countdown and rolls back on failed health checks. Anything merged to
   develop reaches players the next morning — see [docs/deployment.md](docs/deployment.md).
-- **Bug loop:** the scheduled task "MMO Bug Loop" runs `tools/bugs/bug_loop.py`, which works
+- **Feedback loop** (files and task still say bug loop): the scheduled task "MMO Bug Loop" runs `tools/bugs/bug_loop.py`, which works
   the bug API backlog (see [docs/bug-loop.md](docs/bug-loop.md)). It owns its worktree `mmo-bugloop`
   and `mmo-bugloop-runtime` (siblings of the main checkout unless `MMO_BUGLOOP_WORKTREE` /
   `MMO_BUGLOOP_RUNTIME` say otherwise); no session may use or edit them. It may push `develop` and the
@@ -397,8 +399,13 @@ matters:
   slices per tick, once per map. All instances share one `dtNavMeshQuery`, so nav queries are world
   thread only. Door state lives per instance in a `nav::InstanceQueryFilter`. Until a map is
   complete, `NavMapData` path/random-point queries load the pages they touch on demand, so
-  any new nav query must go through `EnsureNavLoaded` first. The reader thread must not log
-  (the log signal is main-thread-only and servers do not buffer off-thread entries).
+  any new nav query must go through `EnsureNavLoaded` first.
+- **Map loading (world server)** — static collision and water come from thousands of small files, which
+  takes long while no file is in the system's cache. `MapStaticDataRegistry::Prepare` loads them on a
+  thread of its own (with short-lived reader threads, `parallel_load.h`), started for the hosted
+  persistent maps when the node starts and otherwise when the realm orders a shard; the shard opens in a
+  later world tick (`CreateInstanceWhenLoaded`). Never load a persistent map on the world thread: a node
+  that is silent for 15 s counts as dead. These threads only use the asset registry and the log.
 
 Anything owning an asio timer, acceptor, or work guard needs a `Stop()` wired into its tier's
 shutdown handler, or the process will not exit. Verify with `python tools/shutdown_check.py`.

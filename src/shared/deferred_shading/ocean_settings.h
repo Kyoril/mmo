@@ -58,6 +58,10 @@ namespace mmo
 		///        dominant and the surface smooth, the stylised look the engine wants.
 		std::array<float, OceanCascadeCount> cascadeWeights { 1.0f, 0.85f, 0.5f };
 
+		/// @brief Number of whole waves a patch must hold before it takes over a band from the larger
+		///        cascade. Higher leaves more of the waves to the larger patch, which repeats less often.
+		float cascadeHandoverCycles { 4.0f };
+
 		/// @brief Waves much shorter than this (m) are damped out of the spectrum.
 		float shortWaveLength { 0.08f };
 

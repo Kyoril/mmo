@@ -3,6 +3,7 @@
 #include "game_object_c.h"
 #include "game_unit_c.h"
 #include "item_display_applier.h"
+#include "breath_predictor.h"
 #include "vigor_predictor.h"
 #include "game/item.h"
 #include "game/movement_info.h"
@@ -101,6 +102,12 @@ namespace mmo
 		/// The own character's Vigor prediction. WorldState advances it every frame; GamePlayerC
 		///	re-anchors it whenever the server writes Vigor or MaxVigor.
 		[[nodiscard]] VigorPredictor& GetVigorPredictor() { return m_vigorPredictor; }
+
+		/// The own character's breath. Re-anchored whenever the server writes one of its fields.
+		[[nodiscard]] BreathPredictor& GetBreathPredictor() { return m_breathPredictor; }
+
+		/// Takes over the breath the server wrote last.
+		void AnchorBreath();
 
 		const proto_client::ClassEntry* GetClass() const;
 
@@ -286,6 +293,9 @@ namespace mmo
 
 		/// Vigor prediction of the own character (see GetVigorPredictor).
 		VigorPredictor m_vigorPredictor;
+
+		/// Breath of the own character between the server's writes (see GetBreathPredictor).
+		BreathPredictor m_breathPredictor;
 
 	protected:
 		String m_name;
