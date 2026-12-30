@@ -127,6 +127,9 @@ namespace mmo
 
 		bool BakePage(terrain::Page& page, uint32 x, uint32 z);
 
+		/// @brief Loads the pages around a page one after the other and collects their vertex colours.
+		std::vector<uint32> CollectColorsAround(uint32 x, uint32 z) const;
+
 		bool Render(terrain::Page& page, GBufferCopy& out);
 
 		/// @brief How a mesh appears on the map.
@@ -145,7 +148,7 @@ namespace mmo
 
 		[[nodiscard]] MeshLook GetMeshLook(const MeshPtr& mesh) const;
 
-		void Compose(const terrain::Page& page, const GBufferCopy& withObjects, const GBufferCopy& withModels, const GBufferCopy& terrainOnly, std::vector<uint8>& srgb) const;
+		void Compose(const terrain::Page& page, uint32 x, uint32 z, const GBufferCopy& withObjects, const GBufferCopy& withModels, const GBufferCopy& terrainOnly, std::vector<uint8>& srgb) const;
 
 		void SetModelsVisible(bool visible);
 

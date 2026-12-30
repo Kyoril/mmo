@@ -272,6 +272,30 @@ TEST_CASE("MinimapShading_Page_Fill_Is_Found_When_Paint_Leaves_Only_Slivers_Of_I
 	CHECK(FindPageFill(evenly, side).At(Rgb{ 0.5f, 0.5f, 0.5f }).g == Approx(1.0f));
 }
 
+TEST_CASE("MinimapShading_Page_Fill_Comes_From_The_Pages_Around_When_Paint_Covers_All_Of_It", "[minimap_shading]")
+{
+	// A mountain range shaded from edge to edge: none of the grey is left, and the page turned dark on the map.
+	constexpr uint32 side = 33;
+	std::vector<uint32> painted;
+	for (uint32 i = 0; i < side * side; ++i)
+	{
+		const uint32 tone = 0x20 + (i % 20) * 10;
+		painted.push_back(0xff000000u | (tone << 16) | (tone << 8) | tone);
+	}
+
+	const Rgb anyShade{ 0.3f, 0.3f, 0.3f };
+	CHECK(FindPageFill(painted, side, []() { return std::vector<uint32>(100, 0xff888888u); }).At(anyShade).g == Approx(136.0f / 255.0f));
+	// Neighbours without a fill of their own, or none at all, change nothing.
+	CHECK(FindPageFill(painted, side, [&painted]() { return painted; }).At(anyShade).g == Approx(1.0f));
+	CHECK(FindPageFill(painted, side, []() { return std::vector<uint32>{}; }).At(anyShade).g == Approx(1.0f));
+
+	// A page with a fill never asks for its neighbours.
+	bool asked = false;
+	const std::vector<uint32> plain(side * side, 0xffc0c0c0u);
+	CHECK(FindPageFill(plain, side, [&asked]() { asked = true; return std::vector<uint32>(100, 0xff888888u); }).At(anyShade).g == Approx(192.0f / 255.0f));
+	CHECK_FALSE(asked);
+}
+
 TEST_CASE("MinimapShading_Woodland_Tints_The_Ground_Below_Trees_And_Leaves_The_Rest", "[minimap_shading]")
 {
 	constexpr uint32 size = 64;
