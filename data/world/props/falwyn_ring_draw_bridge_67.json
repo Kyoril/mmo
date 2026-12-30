@@ -1,0 +1,89 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Seenland/Site_Meres_Zugbruecke.hwmo",
+  "name": "Meres Zugbrücke",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Seenland/Draw_Bridge.hmsh",
+    "name": "Draw_Bridge 0",
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": 1.0,
+    "yaw": 0.0
+   }
+  ],
+  "lights": [
+   {
+    "type": "omni",
+    "color": "ffffbe72",
+    "position": [
+     -20.136,
+     3.542,
+     -1.654
+    ],
+    "intensity": 5.5,
+    "range": 15,
+    "fogScattering": 0.35
+   },
+   {
+    "type": "omni",
+    "color": "ffffbe72",
+    "position": [
+     20.136,
+     3.445,
+     1.654
+    ],
+    "intensity": 5.5,
+    "range": 15,
+    "fogScattering": 0.35
+   },
+   {
+    "type": "omni",
+    "color": "ffffbe72",
+    "position": [
+     -7.604,
+     4.525,
+     -2.167
+    ],
+    "intensity": 5.5,
+    "range": 15,
+    "fogScattering": 0.35
+   },
+   {
+    "type": "omni",
+    "color": "ffffbe72",
+    "position": [
+     7.604,
+     4.486,
+     2.167
+    ],
+    "intensity": 5.5,
+    "range": 15,
+    "fogScattering": 0.35
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Seenland/Site_Meres_Zugbruecke.hwmo",
+   "uniqueId": "12199918881537400104",
+   "name": "Meres Zugbrücke",
+   "category": "falwyn_ring",
+   "position": [
+    -623.75,
+    0.0,
+    2599.0
+   ],
+   "rotation": [
+    0.68555,
+    0.0,
+    0.728025,
+    0.0
+   ]
+  }
+ ]
+}

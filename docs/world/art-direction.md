@@ -113,6 +113,8 @@ for models and textures as well as for the ground.
 - Give a lake one thing that draws the eye, such as a giant tree on a peninsula, and a way all round it.
 - Keep the contrast: a few large waters, and brooks that stay small.
 - Shores have a shallow shelf with reed or gravel, then the ground drops.
+- Look at water by day and at night. Shallows are never paler than the land beside them, and they do not glow in the dark.
+- Reed stands in great masses with open water between them, not as an even hem along the shore.
 - What stands at the edge of deep water stands on something: dive once and look at the shore from below.
 - Fords stay shallow enough to wade, bridges are as long as the river needs.
 

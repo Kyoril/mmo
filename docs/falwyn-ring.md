@@ -310,6 +310,113 @@ wood, to the shepherd, down the west side to the border guard, past the straw ki
 - Remove the old instances of a sector before its ground changes. The generator refuses to delete plants whose ground no longer
   matches its record.
 
+## The composed lakes of the Meres
+
+The first piece of the Meres, "Schilfsee", is the sample for the region (x −1700…−850, z 2020…2720). The story behind it: the
+sea once reached this far. It left the lake, the old beaches with their dunes, a harbour without water and a ship on dry land.
+
+| Room | At (x, z) | What to look at |
+|---|---|---|
+| Crest of the dune | −1560 / 2230 | the road comes over the old coast and shows the whole lake with the Willow Mother |
+| River bridge | −1524 / 2314 | the Seestraße crosses the border river, 25 m wide and 4 to 7 m deep |
+| Fisherman (`Site_Schilfsee_Fischer`) | −1476 / 2424 | house with lit windows, smoke house, nets, a pier into the bay |
+| Old harbour (`Site_Schilfsee_Hafen`, `_Wrack`) | −1352 / 2155 | wreck, quay, mooring piles and an anchor in the dunes, 45 m from today's shore |
+| Drowned village (`Site_Schilfsee_Dorf`) | −1268 / 2352 | roofs and a bell tower rise out of the lake, the rest stands on a shelf 3.6 m down |
+| Willow Mother | −1221 / 2431 | the landmark, on a peninsula; at its tip the Jetty of Doors |
+| Outflow (`Site_Schilfsee_Steg`) | −928 / 2346 | a footbridge closes the way round the lake |
+
+The lake covers 11 hectares and is 13 m deep. A way of 1.1 km leads round it, two side ways to the peninsula and along the
+southern shore.
+
+- **`meres(g)` in `RingLand` plants by the height above the water**: reed at 0.7 to 2.3 m below, sedge on the waterline, iris and
+  loosestrife on the wet strip, scrub in islands farther out. The controls `ReedLake`, `WetMeadow`, `BeachRidge` and `PollardRow`
+  say where.
+- **Every `DensityNoise` node has a seed of its own.** Two nodes with the same frequency make different waves. Bands that lie side
+  by side (low reed, high reed, cattail) need one noise node and several `DensityFilter` behind it. The first version had 390
+  plants twice at the same spot, and holes in the reed.
+- **The areas of neighbouring instances have to touch.** A way is painted only inside an area. Between the lake and the sectors
+  round it lay a strip of 3 m that belonged to nobody, and the way round the lake had gaps of up to 14 m where it ran along it.
+  Outlines have sharp corners, so two areas can share an edge exactly.
+- **The banks of a river belong to the river net**, which paints no ways. At both ends of the footbridge the way is part of the
+  painted ground.
+- **Walk every way in the client before you call it done.** All pictures and data tests were fine, and still the figure stuck on
+  the footbridge: its posts stood inside the deck and left 1.6 m. Posts now stand outside a deck of 2.2 m, and a smooth guide runs
+  along both sides. The fisher's pier began 0.6 m above the ground; it starts 4 m inland now, flush with the meadow.
+- **Paint trodden ground under the first boards of a pier or bridge**, otherwise the grass grows through the deck.
+- **One soil for a whole beach.** The weights of the layers live on the vertices two tiles share. Where one tile called its
+  second layer sand and the next one meadow, a straight line ran through the grass. All tiles of the shore use
+  `Ring_Meres_Strand.hmi` now, and the meadow layer fades out before them.
+- **The water is `Worlds/Water_Meres.hmi`, on the linear graph** (`Models/Haven/Fountain_Water.hmat`, see
+  [rendering-atmosphere.md](rendering-atmosphere.md)). The graph of the other rivers reads a picture that is already tone mapped:
+  its shallows are pale by day and glow green at night.
+- **Glass glows only with an `EmissiveTexture`.** Without it, the material takes a texture that has nothing to do with it. A
+  lantern lights its surroundings with an intensity of about 5.5 and a range of 14 to 15 m.
+- **Old fog adds up.** 26 volumes of "Lake mist" lay over each other and turned the air turquoise. Five thin, warm ones replaced
+  them. Look for old volumes before you add a new one.
+- **A new shore needs a look at everything that floated there.** Two groups of water lilies were under the ground of the new
+  peninsula, and nobody saw it, because there was nothing to see.
+- **Update the prop job in `data/world/props`** when a place moves. The tests check the road against that file, not the world.
+
+Frame times at 2560 x 1440 (median of three rounds, ms), against the market square of Haven:
+
+| | Haven | Road | Crest | Wreck | North bay | Willow Mother | Jetty | Fisherman | East shore | South shore |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GPU | 18.6 | 6.8 | 11.0 | 7.7 | 11.2 | 12.3 | 10.5 | 12.2 | 7.7 | 11.0 |
+| CPU | 18.3 | 8.4 | 14.9 | 10.1 | 13.8 | 15.1 | 12.9 | 15.0 | 10.0 | 13.4 |
+
+### The rest of the region
+
+The same story goes on to the east (x −960…460, z 1940…2950). Haven pushed the sea back with a dyke. North of it lies fresh
+water and a peat moor, south of it the Meres, and the cliff at which the waves once broke stands in a meadow.
+
+| Room | At (x, z) | What to look at |
+|---|---|---|
+| Sea dyke with two tide gates (`Site_Meres_Siel_West`, `_Ost`) | −810 / 2133, −590 / 2133 | gate houses on the crown, 7 m above the meadow |
+| Reed moor (`Site_Meres_Moor`) | −810 / 2036 | black pools, cotton grass, a peat cutter's hut, a plank way, eel weirs in the river |
+| Old coast (`Site_Meres_Kliff_West`, `_Mitte`, `_Ost`) | −340…280 / 2160…1960 | cliff with heather and wind-bent pines, stacks, a sea arch over the path |
+| River | −600 / 2400 | 45 to 80 m wide with a wooded island |
+| Drawbridge and stone bridge | −624 / 2599, −459 / 2493 | the lake road and the south road cross the water |
+| Rohrsee with the reed village (`Site_Meres_Schilfdorf`) | −115 / 2441 | huts and a great hall of reed on platforms over the lake |
+| Fishing harbour (`Site_Meres_Hafen`, `_Leuchtturm`) | −528 / 2690 | weigh house, net loft, treadwheel crane, boats, a lighthouse at the end of the mole |
+| Dunes and beacon (`Site_Meres_Bake`) | −283 / 2787 | way along the beach |
+| Water mill (`Site_Meres_Wassermuehle`) | −482 / 1843 | on Haven's outflow |
+
+- **A dyke solves the seam between two waters.** One page has one water material. The gates stand exactly on the page border
+  z 2133.33, so the clear water of the old land and the dark water of the Meres never touch.
+- **A tile takes a new kind of water only when it was dry before.** Where a river became sea, the first import cleared the water
+  (`clearWaterMask`) and the second one filled it again as ocean.
+- **Pools can be a mesh.** The page of the moor carries Haven's bright river water. The pools have none of it: `Moor_Water` is a
+  flat sheet with `Worlds/Water_Peaty.hmi`, the still water of the lake in the brown of peat. Nobody can swim there, so the
+  pools are at most 1.2 m deep.
+- **Boards need bare ground.** Under every deck and at both ends of a bridge the ground is painted as earth in a rectangle, and a
+  `RingYard` of the same shape keeps the reed away. The paint of a road is taken out where the road itself is drawn; the
+  rectangles must not be.
+- **Rocks take their colour from the terrain beside them.** `Dreamscape_Rock` has no tint of its own. The coast uses copies of its
+  textures in the sandy tone of the cliff layer (`T_Ring_Coast_*`).
+- **A stack on a lawn looks lost.** Sand at its foot, dune grass and two low beach ridges in front of the cliff tell why it stands
+  there.
+- **Ground that belongs to no instance shows as a gap in a path.** Two more turned up here: the banks of the old rivers and a strip
+  south of Haven's foreland. Look at every way from above.
+- **New ground cuts old ways.** The pools of the moor swallowed the last 40 m of the old trail from the ship, and the figure would
+  have waded. A way that stays has to be known to everything that digs (`TRAIL2` in the generator).
+- **Ground has to meet the boards of a quay.** The shore falls away over one cell of the terrain, 4 m. Behind the first quay of
+  3.6 m lay a ditch of half a metre, no picture showed it, and the figure could not step up. The boards are 5.6 m deep now and
+  the ground is held at their height from 0.8 m behind the edge.
+- The generator puts back an older state of the world first. The distant land it brings along then looks newer than its tile, and
+  the bake skips the page. `touch` the tiles before `--bake-terrain-lod`.
+- The bridges are jobs in `data/world/props` (`falwyn_ring_draw_bridge_67.json`, `falwyn_ring_stone_bridge_45.json`); the number is
+  the length, the tests use it to find both ends.
+
+Frame times at 2560 x 1440 (median of three rounds, ms), against the market square of Haven:
+
+| | Haven | Harbour | Quay | Reed village | Entrance | Moor | Dyke | Sea arch | Cliff top | Beach | River |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| GPU | 18.5 | 6.3 | 7.8 | 7.4 | 7.2 | 10.2 | 8.0 | 6.5 | 7.1 | 8.7 | 12.2 |
+| CPU | 18.1 | 6.3 | 5.3 | 7.6 | 7.1 | 12.2 | 8.5 | 7.0 | 7.6 | 8.3 | 14.1 |
+
+The moor and the river look towards Haven, that is where their share comes from. A figure walked all eleven ways of the region in
+the client (6.2 km). About 80 frames took longer than 33 ms on the way, mostly from loading pages and plants.
+
 Built plots name their world model in the plan (`"built"`); the test no longer asks for a clearing there.
 
 ## Frame times

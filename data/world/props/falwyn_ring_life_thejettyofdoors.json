@@ -5,91 +5,47 @@
   "props": [
    {
     "mesh": "Models/FalwynRing/Life/Door_Pier.hmsh",
-    "name": "Door_Pier",
+    "name": "Door_Pier 0",
     "position": [
-     3.6,
+     3.2,
      0.55,
-     19.7
+     2.3
     ],
-    "yaw": 187.0,
-    "scale": 1.0
+    "scale": 1.0,
+    "yaw": 187.0
    },
    {
     "mesh": "Models/FalwynRing/Life/Door_Pier_End.hmsh",
-    "name": "Door_Pier_End",
+    "name": "Door_Pier_End 1",
     "position": [
-     2.704,
+     2.465,
      0.46,
-     12.405
+     -3.685
     ],
-    "yaw": 189.5,
-    "scale": 1.0
+    "scale": 1.0,
+    "yaw": 189.5
    },
    {
-    "mesh": "Models/FalwynRing/Life/Sunken_House_A.hmsh",
-    "name": "Sunken_House_A",
+    "mesh": "Models/FalwynRing/Seenland/Punt_01.hmsh",
+    "name": "Punt_01 2",
     "position": [
-     -16.3,
+     4.8,
      0.0,
-     -21.7
+     -8.2
     ],
-    "yaw": 24.0,
-    "scale": 1.0
-   },
-   {
-    "mesh": "Models/FalwynRing/Life/Sunken_House_B.hmsh",
-    "name": "Sunken_House_B",
-    "position": [
-     7.7,
-     0.0,
-     -29.7
-    ],
-    "yaw": 326.0,
-    "scale": 1.0
-   },
-   {
-    "mesh": "Models/FalwynRing/Life/Sunken_Chimney.hmsh",
-    "name": "Sunken_Chimney",
-    "position": [
-     -6.3,
-     0.0,
-     -33.7
-    ],
-    "yaw": 15.0,
-    "scale": 1.0
-   },
-   {
-    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Boat_A.hmsh",
-    "name": "SM_hc_Boat_A",
-    "position": [
-     5.454,
-     0.12,
-     8.005
-    ],
-    "yaw": 96.0,
-    "scale": 1.0
+    "scale": 1.0,
+    "yaw": 92.0
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
-    "name": "Lantern",
+    "name": "Lantern 3",
     "position": [
-     0.778,
+     1.2,
      0.52,
-     4.861
+     -11.3
     ],
-    "yaw": 0.0,
-    "scale": 1.0
-   },
-   {
-    "mesh": "Models/FalwynRing/Life/Drowned_Lane.hmsh",
-    "name": "Drowned_Lane",
-    "position": [
-     2.2,
-     0.926,
-     40.3
-    ],
-    "yaw": 0.0,
-    "scale": 1.0
+    "scale": 1.0,
+    "yaw": 0.0
    }
   ],
   "lights": [
@@ -97,12 +53,12 @@
     "type": "omni",
     "color": "ffffc27a",
     "position": [
-     0.778,
+     1.2,
      1.05,
-     4.861
+     -11.3
     ],
-    "intensity": 1.3,
-    "range": 11,
+    "intensity": 5.5,
+    "range": 14,
     "fogScattering": 0.35
    }
   ]
