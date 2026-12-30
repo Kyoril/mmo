@@ -50,6 +50,18 @@ namespace mmo
 		/// @brief Optional texture drawn behind the UI instead of the backdrop colour (path in the data).
 		std::string backgroundTexture;
 
+		/// @brief Never shows the window.
+		bool hidden = false;
+
+		/// @brief Every frame advances the same time and random numbers start equal, so that two runs give the same picture.
+		bool fixedStep = false;
+
+		/// @brief Lua runs without access to files and processes, and screenshots stay in the output folder.
+		bool sandbox = false;
+
+		/// @brief Frame that has to be visible in the one-shot screenshot. Empty for none.
+		std::string requiredFrame;
+
 		/// @brief Errors found while parsing the command line.
 		std::vector<std::string> errors;
 	};

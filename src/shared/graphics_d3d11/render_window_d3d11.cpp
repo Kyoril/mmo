@@ -22,7 +22,7 @@ namespace mmo
 	/// Name of the render window class.
 	static const TCHAR s_d3d11RenderWindowClassName[] = TEXT("D3D11RenderWindow");
 
-	RenderWindowD3D11::RenderWindowD3D11(GraphicsDeviceD3D11 & device, std::string name, uint16 width, uint16 height, bool fullScreen, uint32 monitorIndex)
+	RenderWindowD3D11::RenderWindowD3D11(GraphicsDeviceD3D11 & device, std::string name, uint16 width, uint16 height, bool fullScreen, uint32 monitorIndex, const bool hidden)
 		: RenderWindow(std::move(name), width, height)
 		, RenderTargetD3D11(device)
 		, m_handle(nullptr)
@@ -32,13 +32,18 @@ namespace mmo
 		, m_fullScreen(false)
 	{
 		// Create the window handle first
-		CreateWindowHandle();
+		CreateWindowHandle(hidden);
 
 		// Create the swap chain after the window handle has been created
 		CreateSwapChain();
 
 		// Lastly, create size dependant resources like the back buffer
 		CreateSizeDependantResources();
+
+		if (hidden)
+		{
+			return;
+		}
 
 		// Places the still hidden window on its monitor and shows it. The swap chain follows through
 		// the resulting WM_SIZE like after any other resize.
@@ -305,7 +310,7 @@ namespace mmo
 		Resized(m_width, m_height);
 	}
 
-	void RenderWindowD3D11::CreateWindowHandle()
+	void RenderWindowD3D11::CreateWindowHandle(const bool hidden)
 	{
 		// Window class has to be registered before
 		EnsureWindowClassCreated();
@@ -315,7 +320,8 @@ namespace mmo
 		
 		// Created as a regular window; SetDisplayMode switches the style for a fullscreen window. DXGI
 		// never takes the window fullscreen itself, so it does not fight us over the styles.
-		const DWORD ws = WS_OVERLAPPEDWINDOW;
+		// A window that is never shown has no frame: Windows would cut a framed one down to the size of the screen.
+		const DWORD ws = hidden ? WS_POPUP : WS_OVERLAPPEDWINDOW;
 
 		// Calculate the real window size needed to make the client area the requestes size
 		RECT r = { 0, 0, static_cast<LONG>(m_width), static_cast<LONG>(m_height) };

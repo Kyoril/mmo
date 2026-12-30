@@ -1,5 +1,6 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
+#include "picture_compare.h"
 #include "ui_test_app.h"
 #include "ui_test_options.h"
 
@@ -30,6 +31,26 @@ namespace mmo
 			std::fflush(stderr);
 		}
 
+		/// Prints how much two pictures differ. Returns the exit code.
+		int32 RunCompare(const std::vector<std::string>& args)
+		{
+			if (args.size() != 3)
+			{
+				PrintToParentConsole("ui_test: --compare takes two files\n");
+				return 2;
+			}
+
+			const auto difference = ComparePictures(args[1], args[2]);
+			if (!difference)
+			{
+				PrintToParentConsole("ui_test: could not read both pictures\n");
+				return 1;
+			}
+			std::printf("{\"sameSize\": %s, \"changed\": %.6f}\n", difference->sameSize ? "true" : "false", difference->changed);
+			std::fflush(stdout);
+			return 0;
+		}
+
 		int32 RunUiTest(const std::vector<std::string>& args)
 		{
 			for (const auto& arg : args)
@@ -39,6 +60,11 @@ namespace mmo
 					PrintToParentConsole(GetUiTestUsage());
 					return 0;
 				}
+			}
+
+			if (!args.empty() && args[0] == "--compare")
+			{
+				return RunCompare(args);
 			}
 
 			const UiTestOptions options = ParseUiTestOptions(args);

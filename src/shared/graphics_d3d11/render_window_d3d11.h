@@ -25,7 +25,8 @@ namespace mmo
 		///        the display exclusively: a borderless flip-model swap chain gets the same direct scan-out
 		///        from the compositor, without mode switches when alt-tabbing.
 		/// @param monitorIndex Index into GraphicsDevice::GetDisplayMonitors to show the window on.
-		RenderWindowD3D11(GraphicsDeviceD3D11& device, std::string name, uint16 width, uint16 height, bool fullScreen, uint32 monitorIndex = 0);
+		/// @param hidden True to never show the window.
+		RenderWindowD3D11(GraphicsDeviceD3D11& device, std::string name, uint16 width, uint16 height, bool fullScreen, uint32 monitorIndex = 0, bool hidden = false);
 		RenderWindowD3D11(GraphicsDeviceD3D11& device, std::string name, HWND externalHandle);
 
 	public:
@@ -51,7 +52,7 @@ namespace mmo
 		/// Ensures that the internal window class is created.
 		void EnsureWindowClassCreated();
 		/// Creates an internal render window.
-		void CreateWindowHandle();
+		void CreateWindowHandle(bool hidden);
 		/// Creates a swap chain that is used to swap the back buffer with the front buffer and make rendering visible on screen.
 		void CreateSwapChain();
 		/// Creates resources that might be recreated if the buffer sizes change.
