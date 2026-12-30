@@ -1,6 +1,6 @@
 # Feedback hub, part 2: the loop and the web UI
 
-Status: draft, waits for the maintainer's approval. Part 1 (the client window, `kind` in every report) is
+Status: approved by the maintainer on 2026-12-30. Part 1 (the client window, `kind` in every report) is
 [2026-12-30-feedback-hub-client-design.md](2026-12-30-feedback-hub-client-design.md).
 
 "Maintainer" is the one person who decides in the web UI. "Wish" is feedback that asks for the game to be
