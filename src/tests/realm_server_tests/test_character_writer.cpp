@@ -225,6 +225,8 @@ TEST_CASE_METHOD(WriterFixture, "A character is written at once for its session"
 	player.Set<uint32>(object_fields::Class, 3);
 	player.Set<uint32>(object_fields::Level, 6);
 	player.Set<uint32>(object_fields::Money, 120);
+	player.Set<uint32>(object_fields::ExtraBagSlotCount, 2);
+	player.Set<uint32>(object_fields::RealmBagSlotCount, 3);
 	const auto content = [&player](io::Writer& writer) { writer << io::write<uint32>(2) << InstanceId() << io::write<uint32>(460) << player; };
 
 	std::vector<CharacterClassData> known;
@@ -248,6 +250,8 @@ TEST_CASE_METHOD(WriterFixture, "A character is written at once for its session"
 		CHECK(database.character.timePlayed == 460);
 		CHECK(database.character.level == 6);
 		CHECK(database.character.money == 120);
+		CHECK(database.character.extraBagSlots == 2);
+		CHECK(database.character.realmBagSlots == 3);
 		CHECK(database.character.activeClass == 3);
 		CHECK(results == std::vector<SaveResult>{ SaveResult::Written });
 

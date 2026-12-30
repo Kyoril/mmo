@@ -44,6 +44,8 @@ namespace mmo
 			save.energy = player.Get<uint32>(object_fields::Energy);
 			save.money = player.Get<uint32>(object_fields::Money);
 			save.bankBagSlots = player.Get<uint32>(object_fields::BankBagSlotCount);
+			save.extraBagSlots = player.Get<uint32>(object_fields::ExtraBagSlotCount);
+			save.realmBagSlots = player.Get<uint32>(object_fields::RealmBagSlotCount);
 			save.bindMap = player.GetBindMap();
 			save.bindPosition = player.GetBindPosition();
 			save.bindFacing = player.GetBindFacing();

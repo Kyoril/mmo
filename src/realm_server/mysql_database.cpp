@@ -1,6 +1,7 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "mysql_database.h"
+#include "item_storage.h"
 
 #include <utility>
 
@@ -16,6 +17,7 @@
 #include "virtual_dir/file_system_reader.h"
 #include <format>
 #include <ctime>
+#include <map>
 #include <sstream>
 #include <unordered_map>
 
@@ -578,6 +580,8 @@ namespace mmo
 		const String account = std::to_string(deletion.accountId);
 		ExecuteOrThrow("DELETE FROM `account_tutorial_lessons` WHERE `account_id` = " + account);
 		ExecuteOrThrow("DELETE FROM `account_tutorial` WHERE `account_id` = " + account);
+		ExecuteOrThrow("DELETE FROM `account_bag_items` WHERE `account_id` = " + account);
+		ExecuteOrThrow("DELETE FROM `account_bags` WHERE `account_id` = " + account);
 		ExecuteOrThrow("REPLACE INTO `account_deletion_progress` (`id`, `deletion_id`, `token`) VALUES (1, " + std::to_string(deletion.position.id) + ", " + std::to_string(deletion.position.token) + ")");
 		transaction.Commit();
 	}
@@ -767,13 +771,48 @@ namespace mmo
 		return CharCreateResult::Success;
 	}
 
+	void MySQLDatabase::LoadItems(const String& from, std::vector<ItemData>& items)
+	{
+		mysql::Select select(m_connection, "SELECT `entry`, `slot`, `creator`, `count`, `durability`, `flags` FROM " + from);
+		if (!select.Success())
+		{
+			// Without these items the next save would delete them.
+			PrintDatabaseError();
+			throw mysql::Exception("Could not load items");
+		}
+
+		for (mysql::Row row(select); row; row = mysql::Row::Next(select))
+		{
+			ItemData data;
+			row.GetField(0, data.entry);
+			row.GetField(1, data.slot);
+			row.GetField(2, data.creator);
+			row.GetField<uint8, uint16>(3, data.stackCount);
+			row.GetField(4, data.durability);
+			row.GetField(5, data.flags);
+
+			const auto* itemEntry = m_project.items.getById(data.entry);
+			if (!itemEntry)
+			{
+				WLOG("Unknown item in character database: " << data.entry);
+				continue;
+			}
+
+			// Conjured items do not survive a logout.
+			if ((itemEntry->flags() & item_flags::Conjured) == 0)
+			{
+				items.push_back(std::move(data));
+			}
+		}
+	}
+
 	std::optional<CharacterData> MySQLDatabase::CharacterEnterWorld(const uint64 characterId, const uint64 accountId)
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
 
 		const GameTime startTime = GetAsyncTimeMs();
 
-		mysql::Select select(m_connection, "SELECT name, level, map, instance, x, y, z, o, gender, race, class, xp, hp, mana, rage, energy, timePlayed, money, bank_bag_slots, bind_map, bind_x, bind_y, bind_z, bind_o, last_group, mood_emote, idle_pose, sit_pose, sleep_pose, gm_flags FROM characters WHERE id = " + std::to_string(characterId) + " AND account_id = " + std::to_string(accountId) + " LIMIT 1");
+		mysql::Select select(m_connection, "SELECT name, level, map, instance, x, y, z, o, gender, race, class, xp, hp, mana, rage, energy, timePlayed, money, bank_bag_slots, extra_bag_slots, (SELECT slots FROM account_bags WHERE account_bags.account_id = characters.account_id), bind_map, bind_x, bind_y, bind_z, bind_o, last_group, mood_emote, idle_pose, sit_pose, sleep_pose, gm_flags FROM characters WHERE id = " + std::to_string(characterId) + " AND account_id = " + std::to_string(accountId) + " LIMIT 1");
 		if (select.Success())
 		{
 			if (const mysql::Row row(select); row)
@@ -810,6 +849,10 @@ namespace mmo
 				row.GetField(index++, result.timePlayed);
 				row.GetField(index++, result.money);
 				row.GetField<uint8, uint16>(index++, result.bankBagSlotCount);
+				row.GetField<uint8, uint16>(index++, result.extraBagSlotCount);
+
+				// Stays 0 if the account has no realm bags yet.
+				row.GetField<uint8, uint16>(index++, result.realmBagSlotCount);
 
 				// Load bind position and rotation
 				row.GetField(index++, result.bindMap);
@@ -888,39 +931,9 @@ namespace mmo
 					throw mysql::Exception("Could not load character trade skills");
 				}
 
-				// Load item data
-				mysql::Select itemSelect(m_connection,
-					"SELECT `entry`, `slot`, `creator`, `count`, `durability`, `flags` FROM `character_items` WHERE `owner`=" + std::to_string(characterId));
-				if (itemSelect.Success())
-				{
-					mysql::Row itemRow(itemSelect);
-					while (itemRow)
-					{
-						// Read item data
-						ItemData data;
-						itemRow.GetField(0, data.entry);
-						itemRow.GetField(1, data.slot);
-						itemRow.GetField(2, data.creator);
-						itemRow.GetField<uint8, uint16>(3, data.stackCount);
-						itemRow.GetField(4, data.durability);
-						itemRow.GetField(5, data.flags);
-						if (const auto* itemEntry = m_project.items.getById(data.entry))
-						{
-							// More than 15 minutes passed since last save?
-							if (const bool isConjured = (itemEntry->flags() & item_flags::Conjured) != 0; !isConjured)
-							{
-								result.items.emplace_back(std::move(data));
-							}
-						}
-						else
-						{
-							WLOG("Unknown item in character database: " << data.entry);
-						}
-
-						// Next row
-						itemRow = mmo::mysql::Row::Next(itemSelect);
-					}
-				}
+				LoadItems("`character_items` WHERE `owner` = " + std::to_string(characterId), result.items);
+				LoadItems("`character_extra_bag_items` WHERE `owner` = " + std::to_string(characterId), result.items);
+				LoadItems("`account_bag_items` WHERE `account_id` = " + std::to_string(accountId), result.items);
 
 				// Load configuration
 				mysql::Select customizationSelect(m_connection, "SELECT `property_group_id`, `property_value_id`, `scalar_value` FROM `character_customization` WHERE `character_id`=" + std::to_string(characterId));
@@ -1662,6 +1675,7 @@ namespace mmo
 				+ ", timePlayed = " + std::to_string(save.timePlayed)
 				+ ", money = " + std::to_string(save.money)
 				+ ", bank_bag_slots = " + std::to_string(save.bankBagSlots)
+				+ ", extra_bag_slots = " + std::to_string(save.extraBagSlots)
 				+ ", bind_map = " + std::to_string(save.bindMap)
 				+ ", bind_x = " + std::to_string(save.bindPosition.x)
 				+ ", bind_y = " + std::to_string(save.bindPosition.y)
@@ -1672,6 +1686,16 @@ namespace mmo
 				+ ", sit_pose = " + std::to_string(save.sitPoseEmote)
 				+ ", sleep_pose = " + std::to_string(save.sleepPoseEmote)
 				+ " WHERE id = '" + std::to_string(characterId) + "' LIMIT 1");
+		}
+
+		/// Does nothing for a character whose account was deleted.
+		void AppendRealmBagSlotStatement(std::vector<String>& statements, const uint64 characterId, const uint32 slots)
+		{
+			statements.push_back(std::format(
+				"INSERT INTO `account_bags` (`account_id`, `slots`, `holder`) "
+				"SELECT c.`account_id`, {1}, c.`id` FROM `characters` c WHERE c.`id` = {0} AND c.`account_id` IS NOT NULL "
+				"ON DUPLICATE KEY UPDATE `slots` = IF(`account_bags`.`holder` IN (0, {0}), {1}, `account_bags`.`slots`);"
+				, characterId, slots));
 		}
 
 		void AppendClassStatements(std::vector<String>& statements, const uint64 characterId, const std::vector<CharacterClassData>& knownClasses)
@@ -1752,6 +1776,7 @@ namespace mmo
 	{
 		std::vector<String> statements;
 		AppendCharacterStatement(statements, characterId, save);
+		AppendRealmBagSlotStatement(statements, characterId, save.realmBagSlots);
 
 		statements.push_back(std::format("DELETE FROM `character_spells` WHERE `character`={0};", characterId));
 		RowList spells;
@@ -1788,7 +1813,7 @@ namespace mmo
 		}
 		cooldowns.AppendTo(statements, "`character_spell_cooldowns` (`character_id`, `spell`, `end_time`)");
 
-		return WriteWithLockRetry("save the character", characterId, session, statements);
+		return WriteWithLockRetry("save the character", characterId, session, statements, true);
 	}
 
 	std::optional<ActionButtons> MySQLDatabase::GetActionButtons(uint64 characterId, uint32 classId)
@@ -3113,9 +3138,14 @@ namespace mmo
 	SaveResult MySQLDatabase::SaveInventoryItems(const uint64 characterId, const uint64 session, const std::vector<ItemData>& items)
 	{
 		// Everything is written anew, so that items that were sold or destroyed are gone.
-		std::vector<String> statements{ std::format("DELETE FROM `character_items` WHERE `owner` = {0};", characterId) };
+		std::vector<String> statements{
+			std::format("DELETE FROM `character_items` WHERE `owner` = {0};", characterId),
+			std::format("DELETE FROM `character_extra_bag_items` WHERE `owner` = {0};", characterId),
+			std::format("DELETE i FROM `account_bag_items` i JOIN `characters` c ON c.`account_id` = i.`account_id` WHERE c.`id` = {0};", characterId) };
 
-		RowList rows;
+		RowList characterRows;
+		RowList extraBagRows;
+		String realmBagRows;
 		for (const auto& item : items)
 		{
 			// Don't save buyback slots into the database!
@@ -3124,13 +3154,32 @@ namespace mmo
 				continue;
 			}
 
-			rows.Add() << "(" << characterId << "," << item.slot << "," << item.entry
-				<< "," << (item.creator == 0 ? String("NULL") : std::to_string(item.creator))
-				<< "," << static_cast<uint16>(item.stackCount) << "," << item.durability << "," << item.flags << ")";
+			// Slot, entry, creator, count, durability and flags.
+			const String values = std::format("{},{},{},{},{},{}", item.slot, item.entry, item.creator == 0 ? String("NULL") : std::to_string(item.creator)
+				, static_cast<uint16>(item.stackCount), item.durability, item.flags);
+			switch (GetItemStorage(item.slot))
+			{
+			case ItemStorage::Character:
+				characterRows.Add() << "(" << characterId << "," << values << ")";
+				break;
+			case ItemStorage::ExtraBags:
+				extraBagRows.Add() << "(" << characterId << "," << values << ")";
+				break;
+			case ItemStorage::RealmBags:
+				// No rows for a character whose account was deleted.
+				realmBagRows += std::format("{}SELECT `account_id`,{} FROM `characters` WHERE `id` = {} AND `account_id` IS NOT NULL"
+					, realmBagRows.empty() ? "" : " UNION ALL ", values, characterId);
+				break;
+			}
 		}
-		rows.AppendTo(statements, "`character_items` (`owner`, `slot`, `entry`, `creator`, `count`, `durability`, `flags`)");
+		characterRows.AppendTo(statements, "`character_items` (`owner`, `slot`, `entry`, `creator`, `count`, `durability`, `flags`)");
+		extraBagRows.AppendTo(statements, "`character_extra_bag_items` (`owner`, `slot`, `entry`, `creator`, `count`, `durability`, `flags`)");
+		if (!realmBagRows.empty())
+		{
+			statements.push_back("INSERT INTO `account_bag_items` (`account_id`, `slot`, `entry`, `creator`, `count`, `durability`, `flags`) " + realmBagRows + ";");
+		}
 
-		return WriteWithLockRetry("save inventory items", characterId, session, statements);
+		return WriteWithLockRetry("save inventory items", characterId, session, statements, true);
 	}
 
 	SaveResult MySQLDatabase::DeleteInventoryItems(const uint64 characterId, const uint64 session, const std::vector<uint16>& slots)
@@ -3140,15 +3189,32 @@ namespace mmo
 			return SaveResult::Written;
 		}
 
-		std::ostringstream strm;
-		strm << "DELETE FROM `character_items` WHERE `owner` = " << characterId << " AND `slot` IN (" << slots.front();
-		for (size_t i = 1; i < slots.size(); ++i)
+		std::map<ItemStorage, String> slotLists;
+		for (const uint16 slot : slots)
 		{
-			strm << "," << slots[i];
+			String& list = slotLists[GetItemStorage(slot)];
+			list += (list.empty() ? "" : ",") + std::to_string(slot);
 		}
-		strm << ");";
 
-		return WriteWithLockRetry("delete inventory items", characterId, session, { strm.str() });
+		std::vector<String> statements;
+		for (const auto& [storage, list] : slotLists)
+		{
+			switch (storage)
+			{
+			case ItemStorage::Character:
+				statements.push_back(std::format("DELETE FROM `character_items` WHERE `owner` = {0} AND `slot` IN ({1});", characterId, list));
+				break;
+			case ItemStorage::ExtraBags:
+				statements.push_back(std::format("DELETE FROM `character_extra_bag_items` WHERE `owner` = {0} AND `slot` IN ({1});", characterId, list));
+				break;
+			case ItemStorage::RealmBags:
+				statements.push_back(std::format(
+					"DELETE i FROM `account_bag_items` i JOIN `characters` c ON c.`account_id` = i.`account_id` WHERE c.`id` = {0} AND i.`slot` IN ({1});", characterId, list));
+				break;
+			}
+		}
+
+		return WriteWithLockRetry("delete inventory items", characterId, session, statements, true);
 	}
 
 	void MySQLDatabase::ExecuteTransactionWithLockRetry(const char* what, const uint64 characterId, const std::vector<String>& statements)
@@ -3185,7 +3251,31 @@ namespace mmo
 		return std::nullopt;
 	}
 
-	SaveResult MySQLDatabase::WriteWithLockRetry(const char* what, const uint64 characterId, const std::optional<uint64> session, const std::vector<String>& statements)
+	std::optional<SaveResult> MySQLDatabase::CheckRealmBags(const uint64 characterId)
+	{
+		// Locked until the end of the transaction, like the session. A character whose account was deleted has no realm bags.
+		mysql::Select select(m_connection, std::format(
+			"SELECT b.`holder` FROM `characters` c JOIN `account_bags` b ON b.`account_id` = c.`account_id` WHERE c.`id` = {0} FOR UPDATE;", characterId));
+		if (!select.Success())
+		{
+			PrintDatabaseError();
+			return SaveResult::Failed;
+		}
+
+		uint64 holder = 0;
+		if (const mysql::Row row(select); row)
+		{
+			row.GetField(0, holder);
+		}
+		if (holder != 0 && holder != characterId)
+		{
+			ELOG("Nothing is written for character " << characterId << ": character " << holder << " has the realm bags of the account");
+			return SaveResult::Outdated;
+		}
+		return std::nullopt;
+	}
+
+	SaveResult MySQLDatabase::WriteWithLockRetry(const char* what, const uint64 characterId, const std::optional<uint64> session, const std::vector<String>& statements, const bool checksRealmBags)
 	{
 		// InnoDB rolls a transaction back on deadlock (1213), and a lock wait timeout (1205) fails
 		// the statement; both are contention with another connection, not a fault in the statement,
@@ -3201,12 +3291,20 @@ namespace mmo
 		{
 			// The error code is read before the transaction's destructor issues ROLLBACK, which would reset it.
 			int errorCode = 0;
-			const SaveResult result = [this, characterId, session, &statements, &errorCode]()
+			const SaveResult result = [this, characterId, session, &statements, checksRealmBags, &errorCode]()
 			{
 				mysql::Transaction transaction(m_connection);
 				if (session)
 				{
 					if (const std::optional<SaveResult> refused = CheckSession(characterId, *session))
+					{
+						errorCode = m_connection.GetErrorCode();
+						return *refused;
+					}
+				}
+				if (checksRealmBags)
+				{
+					if (const std::optional<SaveResult> refused = CheckRealmBags(characterId))
 					{
 						errorCode = m_connection.GetErrorCode();
 						return *refused;

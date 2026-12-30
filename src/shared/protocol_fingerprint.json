@@ -7,7 +7,7 @@
 	],
 	"_format": 3,
 	"auth": {
-		"version": 26,
+		"version": 27,
 		"fingerprint": "sha256:160ebe6ecd0b6e1174637e37ebf2c21924e2e9c35804eea392bfcb14657d9949",
 		"files": {
 			"src/shared/auth_protocol/auth_incoming_packet.cpp": "sha256:0e23f09921b76939917c9f7e660deab2977ba79eaa03c9e7ea92e38764f7d5ff",

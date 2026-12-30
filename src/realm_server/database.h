@@ -241,6 +241,11 @@ namespace mmo
 		uint32 energy = 0;
 		uint32 money = 0;
 		uint32 bankBagSlots = 0;
+		uint32 extraBagSlots = 0;
+
+		/// They belong to the account.
+		uint32 realmBagSlots = 0;
+
 		uint32 bindMap = 0;
 		Vector3 bindPosition;
 		Radian bindFacing{ 0.0f };
@@ -270,11 +275,14 @@ namespace mmo
 	{
 		virtual ~ICharacterSaveDatabase() = default;
 
+		/// Also stores the number of realm bag slots of the account. Outdated if another character holds the realm bags.
 		virtual SaveResult SaveCharacter(uint64 characterId, uint64 session, const CharacterSave& save) = 0;
 
-		/// Replaces the whole inventory.
+		/// Replaces the whole inventory, including the realm bags of the account. Outdated if another character holds them: nothing at all
+		/// is written then, because items may have moved between them and the bags of the character.
 		virtual SaveResult SaveInventoryItems(uint64 characterId, uint64 session, const std::vector<ItemData>& items) = 0;
 
+		/// Outdated if another character holds the realm bags, as for SaveInventoryItems.
 		virtual SaveResult DeleteInventoryItems(uint64 characterId, uint64 session, const std::vector<uint16>& slots) = 0;
 
 		virtual SaveResult SetQuestData(uint64 characterId, uint64 session, uint32 questId, const QuestStatusData& data) = 0;

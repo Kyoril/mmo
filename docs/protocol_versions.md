@@ -4,7 +4,7 @@ Two constants describe what a binary can say on the wire:
 
 | Constant | Defined in | Current |
 |---|---|---|
-| `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 26 |
+| `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 27 |
 | `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 63 |
 
 When they disagree between two peers, the handshake is refused. When they *agree* but the
@@ -104,6 +104,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 27 | 2026-12-30 | Bag slots: `CharacterData` has uint8 number of additional bag slots and uint8 number of realm bag slots behind the number of bank bag slots |
 | 26 | 2026-12-30 | The character transit state between two world nodes ends with a float, the filled share of the breath |
 | 25 | 2026-12-30 | The client payload inside the realm->world `BugReport` starts with a uint8 `bug_report_kind` (game 61) |
 | 24 | 2026-12-26 | A new hub takes over workers and world nodes: `realm_link_packet::Resume` of who logs in has uint64 number behind the hub token. New `world_realm_packet::NodeReport` (node to hub, in parts): uint8 isLast, then four lists with a uint32 count: links (uint16 worker, uint64 link, 32 bytes secret), instances (16 bytes id, uint32 map), characters (uint64 character, uint16 worker, stay), kept stays (uint64 character, stay); a stay is as in `KeptStay`. `realm_world_packet::KeptSavesDone` has uint64 session number behind the `KeptStay` |
