@@ -3683,8 +3683,8 @@ namespace mmo
 		{
 			mainSpeedMod = GetMaximumBasePoints(aura_type::ModIncreaseSpeed);
 			stackBonus = GetTotalMultiplier(aura_type::ModSpeedAlways);
+			nonStackBonus = (100.0f + static_cast<float>(GetMaximumBasePoints(aura_type::ModSpeedNonStacking))) / 100.0f;
 		}
-		nonStackBonus = (100.0f + static_cast<float>(GetMaximumBasePoints(aura_type::ModSpeedNonStacking))) / 100.0f;
 
 		const float bonus = nonStackBonus > stackBonus ? nonStackBonus : stackBonus;
 		speed = mainSpeedMod ? bonus * (100.0f + static_cast<float>(mainSpeedMod)) / 100.0f : bonus;

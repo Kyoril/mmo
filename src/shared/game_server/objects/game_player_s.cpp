@@ -60,10 +60,12 @@ namespace mmo
 		{
 			ResetVigor();
 
-			// And with full breath, unless the character was diving while it changed the shard.
+			// And with full breath, unless the character was diving while it changed the shard. It does not
+			// run down before the first movement the client sends: behind the loading screen nobody could
+			// see it, and nobody could surface. A swimmer sends its position all the time.
 			const GameTime now = GetAsyncTimeMs();
 			m_breath.Reset(now);
-			UpdateBreath();
+			SetBreathState(false);
 			if (m_breathOnSpawn)
 			{
 				m_breath.SetCurrent(now, *m_breathOnSpawn * m_breath.GetMax());
@@ -323,6 +325,12 @@ namespace mmo
 		if (const GameTime next = m_breath.GetNextEventTime(now); next != 0)
 		{
 			m_breathCountdown.SetEnd(next);
+
+			// Regeneration would outweigh the drowning at low levels
+			if (m_breath.IsSubmerged() && m_breath.GetCurrent(now) <= 0.0f)
+			{
+				PauseHealthRegeneration(next);
+			}
 		}
 		else
 		{

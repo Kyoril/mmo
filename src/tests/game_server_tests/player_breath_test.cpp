@@ -160,6 +160,30 @@ TEST_CASE("A character without breath drowns", "[breath]")
 	CHECK_FALSE(f.player->IsAlive());
 }
 
+TEST_CASE("Health does not regenerate while a character drowns", "[breath]")
+{
+	BreathFixture f;
+	f.project.combatSettings.set_breath_duration_seconds(1.0f);
+	f.project.combatSettings.set_drowning_interval_ms(60'000);
+	f.Create();
+	f.AddAura(aura_type::ModMaxBreathPct, -90);
+	f.player->Set<uint32>(object_fields::Health, f.player->GetMaxHealth() / 2);
+	f.player->SetRegeneration(regeneration_flags::Health);
+	f.player->ModifyHealthRegenPercentBonus(1000.0f, true);
+	f.player->StartRegeneration();
+	f.player->RefreshStats();
+	REQUIRE(f.player->Get<float>(object_fields::HealthRegen) > 0.0f);
+
+	f.player->ApplyWaterDepth(diving);
+	const GameTime deadline = GetAsyncTimeMs() + 10'000;
+	while (f.player->Get<float>(object_fields::HealthRegen) > 0.0f && GetAsyncTimeMs() < deadline)
+	{
+		f.io.run_one_for(std::chrono::milliseconds(50));
+	}
+	CHECK(f.player->Get<float>(object_fields::HealthRegen) == 0.0f);
+	CHECK(f.player->Get<float>(object_fields::Breath) == 0.0f);
+}
+
 TEST_CASE("Spells change the swim speed, and bonuses for running do not", "[swim_speed]")
 {
 	BreathFixture f;

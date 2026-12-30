@@ -163,11 +163,11 @@ float GetLensEdge(float u)
 {
     float aspect = ScreenSize.x * InvScreenSize.y;
     float x = u * aspect;
-    float trail = SmoothNoise(x * 26.0f, 3.0f);
-    trail = trail * trail * trail * trail;
-    float lag = saturate(SmoothNoise(x * 3.5f, 1.0f) * 0.45f + trail * 0.75f);
+    float trail = SmoothNoise(x * 11.0f, 3.0f);
+    trail = trail * trail;
+    float lag = saturate(SmoothNoise(x * 3.0f, 1.0f) * 0.6f + trail * 0.4f);
 
-    float amplitude = lerp(0.7f, 0.12f, saturate(TransitionPhase));
+    float amplitude = lerp(0.55f, 0.12f, saturate(TransitionPhase));
     return (1.0f - LensCoverage) * (1.06f + amplitude) - amplitude * lag;
 }
 
@@ -185,14 +185,14 @@ float2 BubbleLayer(float3 rayDir, float cameraHeight, float columns, float dista
 
     float2 cell = float2(column, floor(p.y));
     float chance = Hash21(cell + seed * 17.0f);
-    if (chance > 0.16f)
+    if (chance > 0.09f)
     {
         return float2(0.0f, 0.0f);
     }
 
     float size = lerp(0.035f, 0.1f, Hash21(cell + seed * 5.0f));
     float2 center = 0.3f + 0.4f * float2(Hash21(cell + seed * 7.0f), Hash21(cell + seed * 11.0f));
-    center.x += sin(Time * 2.3f + chance * 60.0f) * 0.07f;
+    center.x += sin(Time * 2.3f + chance * 100.0f) * 0.07f;
 
     float2 offset = (p - floor(p) - center) / size;
     float radius = length(offset);
@@ -216,8 +216,11 @@ float4 main(PS_INPUT input) : SV_TARGET
     if (LensCoverage > 0.0f)
     {
         float edge = GetLensEdge(uv.x);
-        film = smoothstep(edge - 0.05f, edge + 0.01f, uv.y);
-        filmEdge = film * (1.0f - smoothstep(edge, edge + 0.07f, uv.y));
+        film = smoothstep(edge - 0.08f, edge + 0.04f, uv.y);
+        filmEdge = film * (1.0f - smoothstep(edge, edge + 0.1f, uv.y));
+
+        // The covered lens has no edge, it lies just above the screen
+        filmEdge *= saturate((1.0f - LensCoverage) * 10.0f);
 
         // The thick lower side of the film bends the picture, and so do the streaks running down it.
         // Under water there is no air in front of the lens and nothing bends.
@@ -442,8 +445,12 @@ float4 main(PS_INPUT input) : SV_TARGET
     {
         float grey = dot(color, float3(0.2126f, 0.7152f, 0.0722f));
         float3 washed = lerp(color, grey.xxx, 0.12f) * 0.97f + 0.012f * saturate(grey * 4.0f);
+        // In the air the film carries a hint of the water's colour, so that one sees it run off
+        washed *= lerp(float3(0.9f, 0.97f, 0.96f), float3(1.0f, 1.0f, 1.0f), strength);
         color = lerp(color, washed, film);
-        color *= 1.0f + filmEdge * 0.16f;
+
+        // Hardly anything in front of a bright sky, which would glare
+        color *= 1.0f + filmEdge * 0.2f * saturate(1.0f - grey);
     }
 
     // --- Dither -------------------------------------------------------------------------

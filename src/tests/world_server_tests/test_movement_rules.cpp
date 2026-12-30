@@ -169,9 +169,26 @@ TEST_CASE("An area trigger fires once per visit", "[movement_rules]")
 TEST_CASE("A swimmer is measured with its swim speed", "[movement_rules]")
 {
 	// A bonus makes swimming faster than running, which must not count as cheating
-	CHECK(GetFastestMoveSpeed(true, true, 7.0f, 12.0f) == 12.0f);
-	CHECK(GetFastestMoveSpeed(true, true, 7.0f, 4.75f) == 4.75f);
-	CHECK(GetFastestMoveSpeed(false, false, 7.0f, 12.0f) == 7.0f);
-	CHECK(GetFastestMoveSpeed(false, true, 7.0f, 4.75f) == 7.0f);
-	CHECK(GetFastestMoveSpeed(true, false, 7.0f, 12.0f) == 12.0f);
+	constexpr uint32 swimming = movement_flags::Swimming | movement_flags::Forward;
+	constexpr uint32 running = movement_flags::Forward;
+	const MoveSpeeds fast{ 7.0f, 4.5f, 12.0f, 6.0f };
+	const MoveSpeeds normal{ 7.0f, 4.5f, 4.75f, 2.5f };
+	CHECK(GetFastestMoveSpeed(swimming, swimming, fast) == 12.0f);
+	CHECK(GetFastestMoveSpeed(swimming, swimming, normal) == 4.75f);
+	CHECK(GetFastestMoveSpeed(running, running, fast) == 7.0f);
+	CHECK(GetFastestMoveSpeed(running, swimming, normal) == 7.0f);
+	CHECK(GetFastestMoveSpeed(swimming, running, fast) == 12.0f);
+}
+
+TEST_CASE("Pressing back after moving sideways is not cheating", "[movement_rules]")
+{
+	constexpr uint32 back = movement_flags::Backward;
+	const MoveSpeeds speeds{ 7.0f, 4.5f, 4.75f, 2.5f };
+	CHECK(GetFastestMoveSpeed(movement_flags::Swimming | movement_flags::StrafeLeft,
+		movement_flags::Swimming | movement_flags::StrafeLeft | back, speeds) == 4.75f);
+	CHECK(GetFastestMoveSpeed(movement_flags::StrafeLeft, movement_flags::StrafeLeft | back, speeds) == 7.0f);
+
+	// Going backwards all the time still has the lower limit
+	CHECK(GetFastestMoveSpeed(back, back, speeds) == 4.5f);
+	CHECK(GetFastestMoveSpeed(movement_flags::Swimming | back, movement_flags::Swimming | back, speeds) == 2.5f);
 }

@@ -92,7 +92,7 @@ New aura types, appended to `aura_type`:
 
 Cause: `PlayerController` adds up mouse movement from zero and never looks at the camera, so camera and character drift apart.
 
-- While swimming with the right mouse button held, the pitch is the camera's pitch, limited to 80 degrees. Without it the
+- While swimming with the right mouse button held, the pitch is the camera's pitch, limited to 80 degrees (the camera itself stops at 60). Without it the
   character keeps its pitch; the left button only turns the camera.
 - At the surface, looking down less than 25 degrees swims along the surface. The camera normally looks down on the character,
   and without this every stroke at the surface would be a dive.
@@ -118,7 +118,8 @@ height without a collision test and pressed the body into the ground. It now swe
           +---------------------------+
 ```
 
-- Game protocol version 0x3d to 0x3e (fields, transit data), recorded in `docs/protocol_versions.md`.
+- Game protocol version 0x3d to 0x3e (fields, opcode) and auth protocol version 0x19 to 0x1a (the transit data goes from the world to the realm), recorded in `docs/protocol_versions.md`.
+- Health does not regenerate while a character drowns; at low levels it would outweigh the damage.
 - The spell editor offers the three new aura types.
 
 ## Under water picture

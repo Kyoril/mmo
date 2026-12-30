@@ -1597,6 +1597,15 @@ namespace mmo
 			// driving maxInputSpeed to 0 in CalcVelocity and clamping the ascent velocity to nothing.
 			m_analogInputModifier = ComputeAnalogInputModifier();
 
+			// The friction of the water ends the acceleration at a fixed speed. A swimmer with a bonus has to
+			// get beyond that, so its strength grows with the speed it may reach.
+			constexpr float accelerationReserve = 1.5f;
+			const float neededAccel = m_swimmingFriction * GetMaxSpeed() * accelerationReserve;
+			if (neededAccel > maxAccel && maxAccel > 0.0f)
+			{
+				m_acceleration *= neededAccel / maxAccel;
+			}
+
 			// Velocity: fluid friction, no gravity.
 			CalcVelocity(timeTick, m_swimmingFriction, true, GetMaxBrakingDeceleration());
 

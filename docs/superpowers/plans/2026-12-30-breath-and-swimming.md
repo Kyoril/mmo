@@ -29,15 +29,15 @@ value, maximum and rate, and the client only advances by the rate. Pure rules li
 ## Tasks
 
 - [x] **1. Steep shore.** `unit_movement.cpp` cap sweeps; `movement_tests/test_swim_steep_shore.cpp`.
-- [ ] **2. `BreathTracker`** (`game_server/objects/breath_tracker.h/.cpp`, `game_server_tests/breath_tracker_test.cpp`):
+- [x] **2. `BreathTracker`** (`game_server/objects/breath_tracker.h/.cpp`, `game_server_tests/breath_tracker_test.cpp`):
   `Configure`, `Reset(now)`, `SetSubmerged(now, bool)`, `SetMaxPercent(now, float)`, `SetDisabled(now, bool)`, `GetCurrent(now)`,
   `GetMax()`, `GetRate()`, `GetNextEventTime(now)`, `ConsumeDrowningTicks(now)`; `IsUnderWater(depth, wasUnder, settings)`.
-- [ ] **3. Server integration.** `CombatSettings` fields 39-45 and editor section; auras 55 and 56; owner in `GamePlayerS`
+- [x] **3. Server integration.** `CombatSettings` fields 39-45 and editor section; auras 55 and 56; owner in `GamePlayerS`
   (movement, spawn, death, god mode, timer, drowning damage); fields `Breath`, `MaxBreath`, `BreathRate`; `CharacterTransit`.
-- [ ] **4. Swim speed.** Aura 57; `NotifySpeedChanged` per medium; allowed speed as a rule in `movement_rules.h`; opcode
+- [x] **4. Swim speed.** Aura 57; `NotifySpeedChanged` per medium; allowed speed as a rule in `movement_rules.h`; opcode
   `CheatSwimSpeed`, client command `swimspeed`; protocol bump.
-- [ ] **5. Swim controls.** `game_client/swim_pitch.h` (`GetSwimPitch(cameraPitch, atSurface)`) with tests; `PlayerController`.
-- [ ] **6. Client bar.** Prediction, Lua functions, `BreathBar`, texts, `ui_test` scenario.
-- [ ] **7. Content.** Spells Water Breathing and Swift Current in four languages; editor names of the auras.
-- [ ] **8. Underwater picture.** Lens phase in `underwater_settings.h` with tests, shader, `gxWaterLens`.
-- [ ] **9. Verification.** Suites touched, real client, review, fast gate once.
+- [x] **5. Swim controls.** `game_client/swim_pitch.h` (`GetSwimPitch(cameraPitch, atSurface)`) with tests; `PlayerController`.
+- [x] **6. Client bar.** Prediction, Lua functions, `BreathBar`, texts, `ui_test` scenario.
+- [x] **7. Content.** Spells Water Breathing and Swift Current in four languages; editor names of the auras.
+- [x] **8. Underwater picture.** Lens phase in `underwater_settings.h` with tests, shader, `gxWaterLens`.
+- [x] **9. Verification.** Suites touched, real client, review, fast gate once.

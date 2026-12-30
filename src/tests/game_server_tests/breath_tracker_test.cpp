@@ -83,6 +83,27 @@ TEST_CASE("Drowning hits every interval once breath is empty", "[breath]")
 	}
 }
 
+TEST_CASE("An empty breath always leads to a hit, however often it was settled", "[breath]")
+{
+	// Every settle rounds, so the breath can be empty slightly before the calculated time
+	for (GameTime step = 1; step < 400; ++step)
+	{
+		BreathTracker tracker;
+		Configure(tracker);
+		tracker.SetSubmerged(start, true);
+
+		GameTime now = start;
+		while (now < start + 31'000)
+		{
+			now += step;
+			(void)tracker.ConsumeDrowningHits(now);
+		}
+
+		REQUIRE(tracker.GetCurrent(now) == 0.0f);
+		REQUIRE(tracker.GetNextEventTime(now) != 0);
+	}
+}
+
 TEST_CASE("A changed maximum keeps the filled share", "[breath]")
 {
 	BreathTracker tracker;

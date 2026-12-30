@@ -167,6 +167,12 @@ namespace mmo
 
 		m_current = m_nextHit != 0 ? 0.0f : GetCurrent(now);
 		m_lastSettle = now;
+
+		// Rounding can empty the breath a moment before the time calculated above
+		if (!m_disabled && m_submerged && m_nextHit == 0 && m_current <= 0.0f)
+		{
+			m_nextHit = now + m_settings.drownIntervalMs;
+		}
 	}
 
 	float BreathTracker::GetRefillRate() const

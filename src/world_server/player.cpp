@@ -3307,15 +3307,12 @@ namespace mmo
 			{
 				const float elapsed = static_cast<float>(info.timestamp - m_lastPositionPacketTimestamp) / 1000.0f;
 				// 35% tolerance for latency jitter, frame-rate variation, physics rounding.
-				// When the player is moving backward, cap against the backward speed instead of run speed.
-				const bool wasMovingBackward =
-					(info.movementFlags & movement_flags::Backward) != 0 &&
-					(info.movementFlags & movement_flags::Forward) == 0;
-				const float baseSpeed = GetFastestMoveSpeed(
-					(m_lastPositionPacketFlags & movement_flags::Swimming) != 0,
-					info.IsSwimming(),
-					m_character->GetSpeed(wasMovingBackward ? movement_type::Backwards : movement_type::Run),
-					m_character->GetSpeed(wasMovingBackward ? movement_type::SwimBackwards : movement_type::Swim));
+				MoveSpeeds speeds;
+				speeds.run = m_character->GetSpeed(movement_type::Run);
+				speeds.backwards = m_character->GetSpeed(movement_type::Backwards);
+				speeds.swim = m_character->GetSpeed(movement_type::Swim);
+				speeds.swimBackwards = m_character->GetSpeed(movement_type::SwimBackwards);
+				const float baseSpeed = GetFastestMoveSpeed(m_lastPositionPacketFlags, info.movementFlags, speeds);
 				const float maxSpeed = baseSpeed * 1.35f;
 				const float impliedSpeed = dist / elapsed;
 
@@ -4093,13 +4090,6 @@ namespace mmo
 
 				// Calculate the speed rate
 				receivedSpeed /= baseSpeed;
-
-				// The way since the last position was still swum at the old speed. Measured against the
-				// new one it would count as cheating when a bonus ends.
-				if (typeSent == movement_type::Swim || typeSent == movement_type::SwimBackwards)
-				{
-					m_lastPositionPacketTimestamp = 0;
-				}
 				break;
 			}
 		case game::client_realm_packet::MoveRootAck:

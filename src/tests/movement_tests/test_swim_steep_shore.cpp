@@ -81,4 +81,21 @@ namespace mmo
 		SimulateMovement(*unit, -Vector3::UnitX, 60, frame);
 		CHECK(unit->GetPosition().x < inNotch.x - 1.0f);
 	}
+
+	TEST_CASE("A swimmer reaches the swim speed it was given", "[swim_speed]")
+	{
+		proto_client::Project project;
+		TestScene scene;
+		TestNetClient net;
+		net.SetWaterSurface(0.0f);
+
+		const float speed = GENERATE(2.0f, 4.75f, 12.0f, 30.0f);
+		const auto unit = CreateSwimmer(scene, net, project, Vector3(0.0f, -5.0f, 0.0f));
+		unit->SetSpeed(movement_type::Swim, speed);
+
+		SimulateMovement(*unit, Vector3::UnitX, 120, frame);
+		const float before = unit->GetPosition().x;
+		SimulateMovement(*unit, Vector3::UnitX, 60, frame);
+		CHECK(unit->GetPosition().x - before == Approx(speed).epsilon(0.03));
+	}
 }

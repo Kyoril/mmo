@@ -41,16 +41,34 @@ namespace mmo
 		}
 	}
 
-	/// The speed a character may have had between two positions. In water that is its swim speed, on land its
-	/// run speed, and the higher one if it went into the water or came out of it in between.
-	inline float GetFastestMoveSpeed(const bool wasSwimming, const bool isSwimming, const float landSpeed, const float swimSpeed)
+	/// The speeds of a character which matter for the way between two of its positions.
+	struct MoveSpeeds
 	{
-		if (wasSwimming != isSwimming)
-		{
-			return std::max(landSpeed, swimSpeed);
-		}
+		float run = 0.0f;
+		float backwards = 0.0f;
+		float swim = 0.0f;
+		float swimBackwards = 0.0f;
+	};
 
-		return isSwimming ? swimSpeed : landSpeed;
+	/// The highest speed a character may have had between two positions. The flags of the later one alone do not
+	/// tell: they are already those after a key was pressed, while the way was covered before.
+	/// @param previousFlags Movement flags at the first position.
+	/// @param flags Movement flags at the second position.
+	/// @param speeds The speeds of the character.
+	inline float GetFastestMoveSpeed(const uint32 previousFlags, const uint32 flags, const MoveSpeeds& speeds)
+	{
+		const auto speedFor = [&speeds](const uint32 moveFlags)
+			{
+				const bool backwards = (moveFlags & movement_flags::Backward) != 0 && (moveFlags & movement_flags::Forward) == 0;
+				if ((moveFlags & movement_flags::Swimming) != 0)
+				{
+					return backwards ? speeds.swimBackwards : speeds.swim;
+				}
+
+				return backwards ? speeds.backwards : speeds.run;
+			};
+
+		return std::max(speedFor(previousFlags), speedFor(flags));
 	}
 
 	/// The movement a character arrives with after a teleport on its map. It falls until its client has found
