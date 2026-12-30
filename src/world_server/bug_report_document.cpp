@@ -113,6 +113,7 @@ namespace mmo
 	{
 		json document;
 		document["schemaVersion"] = 1;
+		document["kind"] = game::GetBugReportKindName(payload.kind);
 		document["reporter"] = json{
 			{ "accountId", std::to_string(reporter.accountId) },
 			{ "characterId", std::to_string(reporter.characterGuid) },

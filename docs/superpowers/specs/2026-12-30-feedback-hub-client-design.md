@@ -1,6 +1,6 @@
 # Feedback hub, part 1: the client window
 
-Status: waiting for approval
+Status: approved 2026-12-30, implemented on feature/feedback-hub
 
 ## Intent
 
@@ -64,6 +64,7 @@ today to report a problem while playing.
 - F6, the menu button and the quest log button stay. Tooltip hint: "Press F6 to give feedback". The
   quest log button reads "Feedback". The menu tooltip invites wishes first, then explains problems,
   and still says what is collected automatically.
+- The beetle icons (window and menu bar) become a sealed letter; the file names stay.
 - The key binding keeps its internal name `BUGREPORT`, so changed key bindings survive.
 - German addresses the player as Ihr/Euch.
 

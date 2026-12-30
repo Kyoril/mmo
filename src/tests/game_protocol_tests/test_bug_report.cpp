@@ -36,6 +36,7 @@ namespace
 TEST_CASE("BugReportPayload round-trips every field", "[bug_report]")
 {
 	game::BugReportPayload payload;
+	payload.kind = game::bug_report_kind::Wish;
 	payload.subjectType = game::bug_report_subject::Item;
 	payload.subjectId = 42;
 	payload.subjectGuid = 0x1122334455667788ull;
@@ -47,6 +48,7 @@ TEST_CASE("BugReportPayload round-trips every field", "[bug_report]")
 
 	game::BugReportPayload read;
 	REQUIRE(Deserialize(Serialize(payload), read));
+	CHECK(read.kind == game::bug_report_kind::Wish);
 	CHECK(read.subjectType == payload.subjectType);
 	CHECK(read.subjectId == payload.subjectId);
 	CHECK(read.subjectGuid == payload.subjectGuid);
@@ -54,6 +56,20 @@ TEST_CASE("BugReportPayload round-trips every field", "[bug_report]")
 	CHECK(read.comment == payload.comment);
 	CHECK(read.uncompressedSize == payload.uncompressedSize);
 	CHECK(read.clientData == payload.clientData);
+}
+
+TEST_CASE("Bug report kinds are found by their names", "[bug_report]")
+{
+	for (uint8 i = 0; i < game::bug_report_kind::Count_; ++i)
+	{
+		uint8 parsed = game::bug_report_kind::Count_;
+		REQUIRE(game::ParseBugReportKind(game::GetBugReportKindName(i), parsed));
+		CHECK(parsed == i);
+	}
+
+	uint8 untouched = game::bug_report_kind::Wish;
+	CHECK_FALSE(game::ParseBugReportKind("banana", untouched));
+	CHECK(untouched == game::bug_report_kind::Wish);
 }
 
 TEST_CASE("BugReportPayload rejects an oversized comment instead of truncating it", "[bug_report]")

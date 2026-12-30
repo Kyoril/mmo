@@ -148,16 +148,16 @@ namespace mmo
 #pragma warning(disable : 28)
 #endif
 		LUABIND_MODULE(lua,
-			luabind::def_lambda("SubmitBugReport", [this](const String& subjectType, const uint32 subjectId, const String& subjectGuid, const String& subjectName, const String& comment)
+			luabind::def_lambda("SubmitBugReport", [this](const String& kind, const String& subjectType, const uint32 subjectId, const String& subjectGuid, const String& subjectName, const String& comment)
 			{
-				return Submit(subjectType, subjectId, subjectGuid, subjectName, comment);
+				return Submit(kind, subjectType, subjectId, subjectGuid, subjectName, comment);
 			}));
 #ifdef __INTELLISENSE__
 #pragma warning(default : 28)
 #endif
 	}
 
-	bool BugReportClient::Submit(const String& subjectType, const uint32 subjectId, const String& subjectGuid, const String& subjectName, const String& comment)
+	bool BugReportClient::Submit(const String& kind, const String& subjectType, const uint32 subjectId, const String& subjectGuid, const String& subjectName, const String& comment)
 	{
 		if (!m_subsystems.IsAvailable(game::subsystem::BugReport))
 		{
@@ -166,6 +166,12 @@ namespace mmo
 		}
 
 		game::BugReportPayload payload;
+		if (!game::ParseBugReportKind(kind, payload.kind))
+		{
+			ELOG("SubmitBugReport: unknown kind '" << kind << "'");
+			return false;
+		}
+
 		if (!ParseSubjectType(subjectType, payload.subjectType))
 		{
 			ELOG("SubmitBugReport: unknown subject type '" << subjectType << "'");

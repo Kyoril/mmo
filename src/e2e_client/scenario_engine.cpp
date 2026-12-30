@@ -741,9 +741,14 @@ namespace mmo
 
 		/// Files a bug report. clientJson is sent as the client diagnostics (compressed like the
 		/// real client does); subjectGuid is a decimal string because Lua numbers are doubles.
-		void luaSubmitBugReport(const std::string& subjectType, const uint32 subjectId, const std::string& subjectGuid, const std::string& subjectName, const std::string& comment, const std::string& clientJson)
+		void luaSubmitBugReport(const std::string& kind, const std::string& subjectType, const uint32 subjectId, const std::string& subjectGuid, const std::string& subjectName, const std::string& comment, const std::string& clientJson)
 		{
 			game::BugReportPayload payload;
+			if (!game::ParseBugReportKind(kind, payload.kind))
+			{
+				// Sent as it is, so that a scenario can see the server refuse it.
+				payload.kind = game::bug_report_kind::Count_;
+			}
 			payload.subjectType = game::bug_report_subject::Generic;
 			for (uint8 i = 0; i < game::bug_report_subject::Count_; ++i)
 			{
@@ -762,7 +767,7 @@ namespace mmo
 			g_runtime->session->GetRealm().SubmitBugReport(payload);
 			if (g_runtime->transcript)
 			{
-				g_runtime->transcript->Action("SubmitBugReport", { { "subject_type", subjectType }, { "subject_id", subjectId } });
+				g_runtime->transcript->Action("SubmitBugReport", { { "kind", kind }, { "subject_type", subjectType }, { "subject_id", subjectId } });
 			}
 		}
 

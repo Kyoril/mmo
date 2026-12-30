@@ -1,9 +1,13 @@
 # Bug loop
 
-`tools/bugs/bug_loop.py` works the central bug API (`/api/bugs`, fed by the in-game bug
-reporter) like a backlog: it triages each new report, fixes real defects with a regression
+`tools/bugs/bug_loop.py` works the central bug API (`/api/bugs`, fed by the in-game
+feedback window) like a backlog: it triages each new report, fixes real defects with a regression
 test, and auto-ships low-risk fixes to `origin/develop`. Everything else is parked on a
 `bugfix/<id8>` branch for review. Design: `docs/superpowers/specs/2026-10-07-bug-loop-design.md`.
+
+Players choose between a wish and a problem when they send feedback. The report carries that as `kind`
+(`wish` or `problem`, missing means `problem`), and the triage takes it as a strong hint: a wish is
+normally parked as `design_request` for the maintainer, never closed only because nothing is broken.
 
 ## Stages
 

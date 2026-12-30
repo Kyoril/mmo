@@ -7,7 +7,7 @@
 	],
 	"_format": 3,
 	"auth": {
-		"version": 24,
+		"version": 25,
 		"fingerprint": "sha256:160ebe6ecd0b6e1174637e37ebf2c21924e2e9c35804eea392bfcb14657d9949",
 		"files": {
 			"src/shared/auth_protocol/auth_incoming_packet.cpp": "sha256:0e23f09921b76939917c9f7e660deab2977ba79eaa03c9e7ea92e38764f7d5ff",
@@ -192,7 +192,7 @@
 		]
 	},
 	"game": {
-		"version": 60,
+		"version": 61,
 		"fingerprint": "sha256:effdc2c4d9c3b35137b06f94a0b768b15f0cdc1cd60d34e7d4cb516f27ddecda",
 		"files": {
 			"src/shared/game/character_view.cpp": "sha256:496d9b6be2910f485b504d0ed2f229c31f744138587b023c59097793b9e67779",
