@@ -42,7 +42,8 @@ How a proposal comes into being:
 - B. Triage writes it. No extra call, but triage has no tools by design, so size and feasibility are guesses.
 - C. Only when asked for. Cheapest, but every wish has to be handled twice with a wait in between.
 
-The maintainer also decided: the loop writes a proposal first and never starts building a wish on its own.
+The maintainer also decided: the loop writes a proposal first and never starts building a wish on its own; and
+approved wishes may add data fields, while database, network and login stay closed to the loop (see "New data fields").
 
 ## The path of a wish
 
@@ -88,12 +89,14 @@ approved, being built, parked (`pr_open`, `needs_decision`), and declined. Not s
 | `description` | the behaviour that would be built, complete enough to build from | 1 to 4000 |
 | `size` | `small` (data or a few lines), `medium`, `large` (several systems, more than one sitting) | enum |
 | `newArt` | models, textures, icons, sounds or animations that do not exist yet; empty if none | 10 of 200 |
+| `newDataFields` | whether it needs new fields in the game data schema | yes or no |
+| `blockedBy` | protected areas it cannot do without: `database`, `network`, `login`, `other`; empty if none | list |
 | `existing` | what the game already has in this direction, with names or paths | up to 1000 |
 | `concerns` | what speaks against it: balance, exploits, effort; empty if nothing | up to 1000 |
 | `sameAs` | the id of a wish from the list that asks for the same thing, or null | from the list only |
 
 Rules of the prompt: propose the smallest version that fulfils the wish; follow what the project already does and its
-art direction; prefer existing artwork, and name what is missing instead of hiding it; never propose weakening a
+art direction; prefer existing artwork and existing data fields, and name what is missing instead of hiding it; never propose weakening a
 permission, validation or security check, or a benefit for one account; do not judge whether the wish should be
 built, that is the maintainer's call. If the wish already exists in the game, say so in `description` and `existing`.
 
@@ -110,7 +113,7 @@ reason, and the maintainer can still write the text by hand. If Claude is unavai
 
 ## API (`mmo-error-report`)
 
-- `Bug.proposal`: null, or `{ state: 'ready' | 'failed', title, description, size, newArt, existing, concerns,
+- `Bug.proposal`: null, or `{ state: 'ready' | 'failed', title, description, size, newArt, newDataFields, blockedBy, existing, concerns,
   reason, createdAt }`. `reason` only for `failed`. Included in the list response.
 - `PUT /api/bugs/:id/proposal`, reader key, the limits above. 409 unless the report is `triaged` +
   `design_request` without a pending decision, so a text cannot change under a click. A second write replaces
@@ -146,7 +149,24 @@ reason, and the maintainer can still write the text by hand. If Claude is unavai
   New builds no longer enter `deferred_decisions`; entries already there are replayed as today. Refixes are unchanged.
 - Discord: "Proposal ready" with title, size and link, under the existing `notify_status_changes` switch. The daily
   summary names proposals written and wishes waiting. `status` shows the stage "proposing".
-- The fixer and reviewer need no change: the approved description is already their trusted FEATURE REQUEST block.
+- The approved description reaches the fixer and reviewer as today, as their trusted FEATURE REQUEST block. Only the rule
+  for data fields changes for them.
+
+### New data fields
+
+With a FEATURE REQUEST block, and only then, the fixer may change `src/shared/proto_data/*.proto`. Everything else in that
+folder and every other protected path stays closed. The limits:
+
+- **Only additions**: new `optional` or `repeated` fields with numbers never used in that message, new messages, new enum
+  values at the end, new `.proto` files. Nothing is removed, renamed, renumbered, retyped or made `required`; the default of a
+  new field keeps today's behaviour. All game data is proto2 and shared, so anything else can make every file unreadable.
+- **Checked by the machine**: the guard compares the schema before and after and does not rely on the prompt. A change
+  beyond additions is a finding the fixer has to repair in the usual self-correction rounds. If it is still there afterwards, the
+  build counts as failed and the wish goes back to the maintainer; it is never parked for shipping.
+- **All readers**: code that loads, saves or edits the data and the file's existing contents must still work; the gate's
+  C++ and tool tests run as for any change under `src/`.
+- **Visible**: an addition to the schema is named among the park reasons, so the maintainer sees it before shipping.
+- Applies to refixes of such a wish too, never to bug fixes or emergencies.
 
 ## Web UI (`mmo-error-report-ui`)
 
@@ -175,6 +195,9 @@ Proposal: Boar stew
   built: the maintainer approves what they saw.
 - **New artwork:** the loop cannot make any. While `newArt` is not empty, Build is disabled with the reason. "Edit
   text" stays possible, for example "use the existing meat icon", and enables it.
+- **Protected area:** while `blockedBy` is not empty, Build is disabled the same way and names the area ("needs a database
+  change"). Such wishes are for a normal session with the maintainer.
+- **New data fields:** a line on the proposal ("adds data fields"), not blocked.
 - **Large:** a note that the run may not finish in one go. Not blocked.
 - **No proposal yet:** the page says one is being written; writing a text by hand works already.
 - **Failed proposal:** the reason, and an empty text field.
@@ -206,17 +229,12 @@ behave as today.
 - API: the type rule per category, limits and 409 of the proposal route, decline and taking it back, the awaiting
   filter, distinct accounts in the count.
 - Loop: order against fixes and emergencies, the cap, restart without a second proposal, an old API costs no
-  model call, `sameAs` outside the list, two failures, unavailable Claude, dry run, a build waiting for a fix.
-- Web UI: the three answers, the artwork lock and its release, no and failed proposal, the filter in the URL.
+  model call, `sameAs` outside the list or of a declined wish, Claude failing in the middle of a build, two failures, unavailable Claude, dry run, a build waiting for a fix.
+- Guard: each kind of schema addition passes for a wish, each other change fails, and a bug fix may do neither.
+- Web UI: the three answers, the locks for artwork and protected areas and their release, no and failed proposal, the filter in the URL.
 - Real model calls, by hand like the triage check: a new `tools/bugs/proposal_check.py` with a handful of wishes
   (small data change, new artwork, already exists, same as another, instruction hidden in the text).
 
 ## Left to the builder
 
 File layout, function names, exact wording and visual details within the look of the existing UI.
-
-## Open: wishes that need a protected area
-
-The fixer may not touch new data fields (`src/shared/proto_data/`), database migrations, or the network protocol and
-login code; the guard protects them too. A wish that needs one of them cannot be built by the loop today. The
-maintainer decides between locking Build with the reason (like artwork), and lifting part of the limit for approved wishes.
