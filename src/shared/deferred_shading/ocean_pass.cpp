@@ -2,6 +2,7 @@
 
 #include "ocean_pass.h"
 
+#include "base/render_clock.h"
 #include "ocean_grid.h"
 #include "ocean_spectrum.h"
 
@@ -352,7 +353,7 @@ namespace mmo
 			return;
 		}
 
-		const auto now = std::chrono::steady_clock::now();
+		const auto now = RenderClock::Now();
 		m_deltaTime = m_hasLastTick ? std::chrono::duration<float>(now - m_lastTick).count() : 0.0f;
 		m_deltaTime = std::clamp(m_deltaTime, 0.0f, 0.1f);
 		m_lastTick = now;

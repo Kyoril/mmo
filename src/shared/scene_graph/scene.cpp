@@ -442,7 +442,7 @@ namespace mmo
 		m_simulationExternallyDriven |= externallyDriven;
 
 		// Compute a single shared deltaTime for all particle systems this frame.
-		const auto particleNow = std::chrono::high_resolution_clock::now();
+		const auto particleNow = RenderClock::Now();
 		float particleDelta = 0.0f;
 		if (m_particleTimerInitialized)
 		{
@@ -582,6 +582,11 @@ namespace mmo
 
 	float Scene::GetFlickerTime()
 	{
+		if (RenderClock::IsFixed())
+		{
+			return RenderClock::GetFixedSeconds();
+		}
+
 		// Wrapped before the conversion: a float cannot hold an absolute time stamp in milliseconds
 		return static_cast<float>(GetAsyncTimeMs() % 3600000) / 1000.0f;
 	}
@@ -1459,8 +1464,7 @@ namespace mmo
 	void Scene::RefreshCameraBuffer(const Camera& camera)
 	{
 		// Update elapsed time
-		const auto now = std::chrono::steady_clock::now();
-		m_elapsedTime = std::chrono::duration<float>(now - m_startTime).count();
+		m_elapsedTime = RenderClock::IsFixed() ? RenderClock::GetFixedSeconds() : std::chrono::duration<float>(RenderClock::Now() - m_startTime).count();
 
 		const AtmosphereConstants atmosphere = CombineAtmosphere(m_atmosphereParameters, m_atmosphereTimeOfDay, m_fogEnabled);
 

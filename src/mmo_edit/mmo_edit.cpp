@@ -6,6 +6,7 @@
 #include "main_window.h"
 
 #include "configuration.h"
+#include "base/render_clock.h"
 #include "mysql_database.h"
 #include "assets/asset_registry.h"
 #include "shared/audio/audio.h"
@@ -1111,7 +1112,7 @@ int main(int argc, char* arg[])
 				// mmo_edit --capture-view <world.hwld> --view <x,y,z,yaw,pitch[,fov[,time]]> --out <file.png>
 				//          [--view ... --out ...] [--size <w>x<h>] [--grass] [--fog] [--prepass] [--far-radius <pages>] [--warmup <frames>]
 				//          [--collision <radius>] [--fog-history <weight>] [--fog-debug <mode>] [--settle <frames>] [--foliage-lods] [--plant-distance <m>]
-				//          [--aim <shot.json> instead of --view: names a target, see ReadCaptureShot; exit code 3 if it is not on the map]
+				//          [--aim <shot.json> instead of --view: names a target, see ReadCaptureShot; exit code 3 if it is not on the map] [--repeatable]
 				//          [--no-light-beams] [--fog-quality <level>] [--frames <n>: measures the frame times, see SetCaptureTimedFrames]
 				// Renders each viewpoint of the world into a PNG, for comparing a zone against concept art.
 				// --fog-history and --fog-debug mirror gxVolumetricFogHistory and gxAtmosphereDebug. With --warmup 0 the
@@ -1121,6 +1122,8 @@ int main(int argc, char* arg[])
 				// always shows the full ones. --plant-distance leaves out the plants beyond <m> metres like the client's
 				// ViewDistance (600 on High, unlimited on Ultra and by default here); it needs --foliage-lods.
 				// --no-light-beams mirrors gxLightBeams 0, --fog-quality mirrors gxAtmosphereQuality.
+				// --repeatable moves water, wind and effects by fixed steps with fixed random numbers, so that two runs give
+				// the same picture; effects like smoke need some --warmup to rise.
 				// --collision draws the collision within <radius> m of the camera as a translucent overlay.
 				static std::ofstream captureLog("capture_view.log", std::ios::out | std::ios::trunc);
 				static std::mutex captureLogMutex;
@@ -1209,6 +1212,10 @@ int main(int argc, char* arg[])
 					else if (arg == "--fog")
 					{
 						fog = true;
+					}
+					else if (arg == "--repeatable")
+					{
+						mmo::RenderClock::Fix();
 					}
 					else if (arg == "--prepass")
 					{

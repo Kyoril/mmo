@@ -77,6 +77,7 @@
 #include "tex/png_writer.h"
 #include "graphics/material_instance.h"
 #include "base/clock.h"
+#include "base/render_clock.h"
 #include "base/profiler.h"
 #include "pcg/placement.h"
 #include "section_panel.h"
@@ -2498,6 +2499,7 @@ namespace mmo
 			m_camera->SetFillMode(FillMode::Solid);
 			m_camera->InvalidateView();
 			m_deferredRenderer->Render(m_scene, *m_camera);
+			RenderClock::Advance(frameTime);
 		};
 
 		for (uint32 frame = 0; frame <= warmupFrames; ++frame)
