@@ -24,7 +24,7 @@ PROPOSAL_TOOLS = REVIEW_TOOLS
 SECRET_ENV = ("MMO_BUG_API_KEY", "MMO_BUG_API_URL", "MMO_BUGLOOP_WEBHOOK", "MMO_BUGLOOP_UI_URL")
 # Passed only to the fixer, which works in the build tree; never to the stages reading player text.
 FIXER_ONLY_ENV = ("MMO_E2E_MYSQL_PASSWORD",)
-FIXER_DISALLOWED_TOOLS = ("Bash(git push:*)", "Bash(git -C * push:*)")
+FIXER_DISALLOWED_TOOLS = ("Bash(git push:*)", "Bash(git -C * push:*)", "PowerShell(git push:*)", "PowerShell(git -C * push:*)")
 # The agenten-postfach plugin has no place in the loop, but an organization can force it on. Its hook that
 # waits for messages keeps `claude -p` open for up to 24 h on Windows (from 2026-12-18 every fix timed out).
 # Zero wait and no broker make it inert.

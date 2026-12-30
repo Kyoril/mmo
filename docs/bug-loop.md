@@ -65,7 +65,7 @@ latest at the UTC day change). Each step works with the older version of the oth
 Every Claude stage runs with `--strict-mcp-config` (no MCP servers) and a scrubbed environment:
 no stage gets `MMO_BUG_API_KEY` or `MMO_BUG_API_URL`; only the fixer gets
 `MMO_E2E_MYSQL_PASSWORD`. The fixer also runs with `--disallowedTools "Bash(git push:*)"
-"Bash(git -C * push:*)"` and git settings that make a push fail even if attempted:
+"Bash(git -C * push:*)"`, the same two for PowerShell, and git settings that make a push fail even if attempted:
 `remote.origin.pushurl` and `remote.upstream.pushurl` set to
 `blocked://bug-loop-fixer-cannot-push`, an empty `credential.helper`, a failing
 `GIT_SSH_COMMAND` and `GIT_TERMINAL_PROMPT=0` (all through `GIT_CONFIG_*` variables of the
