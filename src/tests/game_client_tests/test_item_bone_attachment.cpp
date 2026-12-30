@@ -5,7 +5,7 @@
 #include "catch.hpp"
 
 #include "game/item.h"
-#include "game_client/item_display_applier.h"
+#include "character_outfit/outfit_display.h"
 #include "shared/client_data/proto_client/item_display.pb.h"
 
 using namespace mmo;
@@ -27,13 +27,13 @@ namespace
 		bone.set_scale_z(0.75f);
 	}
 
-	proto_client::ItemDisplayVariant MakeWeapon(const char* drawnBone, const char* sheathBone)
+	OutfitVariant MakeWeapon(const char* drawnBone, const char* sheathBone)
 	{
 		proto_client::ItemDisplayVariant variant;
 		variant.set_model(0);
 		SetBone(*variant.mutable_attached_bone_drawn(), drawnBone, Vector3(-0.1f, -0.05f, 0.02f), Quaternion(0.704f, 0.062f, -0.062f, -0.704f));
 		SetBone(*variant.mutable_attached_bone_sheath(), sheathBone, Vector3(-0.045f, 0.01f, 0.02f), Quaternion::Identity);
-		return variant;
+		return ToOutfitVariant(variant);
 	}
 
 	void CheckVector(const Vector3& actual, const Vector3& expected)
@@ -144,9 +144,9 @@ TEST_CASE("missing attachments fall back to the ones defined", "[item_display]")
 {
 	proto_client::ItemDisplayVariant variant;
 	variant.set_model(0);
-	CHECK_FALSE(ResolveItemBoneAttachment(variant, true, item_hand::Off).has_value());
+	CHECK_FALSE(ResolveItemBoneAttachment(ToOutfitVariant(variant), true, item_hand::Off).has_value());
 
 	SetBone(*variant.mutable_attached_bone_default(), "Weapon_R", Vector3::Zero, Quaternion::Identity);
-	CHECK(ResolveItemBoneAttachment(variant, false, item_hand::Main)->bone == "Weapon_R");
-	CHECK(ResolveItemBoneAttachment(variant, true, item_hand::Off)->bone == "Weapon_L");
+	CHECK(ResolveItemBoneAttachment(ToOutfitVariant(variant), false, item_hand::Main)->bone == "Weapon_R");
+	CHECK(ResolveItemBoneAttachment(ToOutfitVariant(variant), true, item_hand::Off)->bone == "Weapon_L");
 }

@@ -82,6 +82,7 @@ target_link_libraries(mmo_edit
 	assets
 	material_graph
 	scene_graph
+	character_outfit
 	frame_ui
 	paging
 	proto_data

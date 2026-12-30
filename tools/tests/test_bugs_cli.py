@@ -144,6 +144,16 @@ class BugApiTests(unittest.TestCase):
 		with self.assertRaises(urllib.error.HTTPError):
 			bugs.BugApi("https://example.test", "k", opener=fail).proposals_supported()
 
+	def test_a_picture_is_sent_as_it_is(self):
+		api, opener = self.make({})
+		api.put_picture_file("abc", "f" * 40, "1-after", b"\x89PNG")
+		request = opener.requests[0]
+		self.assertEqual((request.get_method(), request.full_url),
+			("PUT", "https://example.test/api/bugs/abc/pictures/files/{}/1-after".format("f" * 40)))
+		self.assertEqual((request.data, request.get_header("Content-type")), (b"\x89PNG", "image/png"))
+		api.put_pictures("abc", {"state": "pending"}, actor="bug-loop")
+		self.assertEqual(json.loads(opener.requests[1].data), {"pictures": {"state": "pending"}, "actor": "bug-loop"})
+
 	def test_put_review_diff(self):
 		api, opener = self.make({"reviewDiffLength": 3})
 		api.put_review_diff("abc", "+x\n", actor="bug-loop")

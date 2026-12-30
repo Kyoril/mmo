@@ -11,6 +11,7 @@ import sys
 GATE_MUTEX = "Local\\MMOGateWorktree"
 _WAIT_OBJECT_0 = 0x0
 _WAIT_ABANDONED = 0x80
+_WAIT_TIMEOUT = 0x102
 _INFINITE = 0xFFFFFFFF
 
 
@@ -32,16 +33,22 @@ def _create(kernel32, name):
 	return handle
 
 
+class LockBusy(RuntimeError):
+	"""Somebody else held the mutex for the whole time one was willing to wait."""
+
+
 @contextlib.contextmanager
-def named_mutex(name=GATE_MUTEX):
-	"""Blocks until the mutex is ours. An abandoned mutex (holder died) counts as acquired."""
+def named_mutex(name=GATE_MUTEX, timeout_seconds=None):
+	"""Blocks until the mutex is ours, or raises LockBusy after `timeout_seconds`. An abandoned mutex (holder died) counts as acquired."""
 	if sys.platform != "win32":
 		yield
 		return
 	kernel32 = _kernel32()
 	handle = _create(kernel32, name)
 	try:
-		result = kernel32.WaitForSingleObject(handle, _INFINITE)
+		result = kernel32.WaitForSingleObject(handle, _INFINITE if timeout_seconds is None else max(0, int(timeout_seconds * 1000)))
+		if result == _WAIT_TIMEOUT:
+			raise LockBusy(name)
 		if result not in (_WAIT_OBJECT_0, _WAIT_ABANDONED):
 			raise OSError(ctypes.get_last_error(), "WaitForSingleObject failed for " + name)
 		try:

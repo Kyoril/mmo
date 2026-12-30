@@ -12,19 +12,18 @@
 
 #include "asset_picker_widget.h"
 #include "assets/asset_registry.h"
+#include "base/non_copyable.h"
+#include "character_outfit/entity_customization.h"
+#include "character_outfit/outfit_applier.h"
 #include "editor_imgui_helpers.h"
 #include "game/character_customization/customizable_avatar_definition.h"
 #include "graphics/graphics_device.h"
 #include "log/default_log_levels.h"
 #include "scene_graph/camera.h"
 #include "scene_graph/entity.h"
-#include "scene_graph/material_layer.h"
-#include "scene_graph/material_manager.h"
 #include "scene_graph/scene.h"
 #include "scene_graph/scene_node.h"
-#include "scene_graph/skeleton.h"
 #include "scene_graph/sub_entity.h"
-#include "scene_graph/tag_point.h"
 #include "scene_graph/world_grid.h"
 #include "scene_graph/axis_display.h"
 #include "stream_source.h"
@@ -96,27 +95,9 @@ namespace mmo
 			}
 			ImGui::TreePop();
 		}
-
-		struct PreviewAttachment
-		{
-			Entity* entity{ nullptr };
-			TagPoint* tagPoint{ nullptr };
-		};
-
-		// Mirrors the runtime bone selection (GamePlayerC::SelectBoneAttachment): prefer the
-		// state-specific bone, fall back to the default, then to whatever is defined.
-		const proto::ItemDisplayBoneAttachment* SelectPreviewBone(const proto::ItemDisplayVariant& variant, const bool drawn)
-		{
-			if (drawn && variant.has_attached_bone_drawn()) return &variant.attached_bone_drawn();
-			if (!drawn && variant.has_attached_bone_sheath()) return &variant.attached_bone_sheath();
-			if (variant.has_attached_bone_default()) return &variant.attached_bone_default();
-			if (variant.has_attached_bone_drawn()) return &variant.attached_bone_drawn();
-			if (variant.has_attached_bone_sheath()) return &variant.attached_bone_sheath();
-			return nullptr;
-		}
 	}
 
-	class ItemDisplayPreview final : public CustomizationPropertyGroupApplier
+	class ItemDisplayPreview final : public NonCopyable
 	{
 	public:
 		explicit ItemDisplayPreview(EditorHost& host)
@@ -137,7 +118,7 @@ namespace mmo
 			m_renderConnection = m_host.beforeUiUpdate.connect(this, &ItemDisplayPreview::Render);
 		}
 
-		~ItemDisplayPreview() override
+		~ItemDisplayPreview()
 		{
 			ClearAttachments();
 			if (m_entity)
@@ -250,7 +231,7 @@ namespace mmo
 			if (m_applyRequested)
 			{
 				m_applyRequested = false;
-				ApplyPreview();
+				ApplyPreview(project);
 			}
 			ImGui::Separator();
 			DrawViewport();
@@ -260,59 +241,10 @@ namespace mmo
 
 	private:
 		void RebuildPreviewIfNeeded(const proto::Project& project);
-		void ApplyPreview();
+		void ApplyPreview(const proto::Project& project);
 		void ClearAttachments();
 		void DrawViewport();
 		void Render();
-	public:
-		void Apply(const VisibilitySetPropertyGroup& group, const AvatarConfiguration& configuration) override
-		{
-			if (!m_entity) return;
-			if (!group.subEntityTag.empty())
-			{
-				for (uint16 i = 0; i < m_entity->GetNumSubEntities(); ++i)
-				{
-					SubMesh& subMesh = m_entity->GetMesh()->GetSubMesh(i);
-					if (subMesh.HasTag(group.subEntityTag))
-					{
-						if (SubEntity* subEntity = m_entity->GetSubEntity(i)) subEntity->SetVisible(false);
-					}
-				}
-			}
-			const auto it = configuration.chosenOptionPerGroup.find(group.GetId());
-			if (it == configuration.chosenOptionPerGroup.end()) return;
-			for (const auto& value : group.possibleValues)
-			{
-				if (value.valueId != it->second) continue;
-				for (const auto& subEntityName : value.visibleSubEntities)
-				{
-					if (SubEntity* subEntity = m_entity->GetSubEntity(subEntityName)) subEntity->SetVisible(true);
-				}
-			}
-		}
-
-		void Apply(const MaterialOverridePropertyGroup& group, const AvatarConfiguration& configuration) override
-		{
-			if (!m_entity) return;
-			const auto it = configuration.chosenOptionPerGroup.find(group.GetId());
-			if (it == configuration.chosenOptionPerGroup.end()) return;
-			for (const auto& value : group.possibleValues)
-			{
-				if (value.valueId != it->second) continue;
-				for (const auto& pair : value.subEntityToMaterial)
-				{
-					if (SubEntity* subEntity = m_entity->GetSubEntity(pair.first))
-					{
-						if (MaterialPtr material = MaterialManager::Get().Load(pair.second)) subEntity->SetMaterial(material);
-					}
-				}
-			}
-		}
-
-		void Apply(const ScalarParameterPropertyGroup&, const AvatarConfiguration&) override
-		{
-		}
-
 	private:
 		EditorHost& m_host;
 		scoped_connection m_renderConnection;
@@ -326,7 +258,7 @@ namespace mmo
 		ImVec2 m_viewportSize{ 0.0f, 0.0f };
 
 		Entity* m_entity{ nullptr };
-		std::vector<PreviewAttachment> m_attachments;
+		ItemDisplayAttachmentMap m_attachments;
 
 		String m_characterAssetPath;
 		String m_meshOverridePath;
@@ -429,76 +361,30 @@ namespace mmo
 		const float radius = std::max(1.0f, m_entity->GetBoundingRadius());
 		m_cameraAnchor->SetPosition(Vector3::UnitY * radius * 0.5f);
 		m_cameraNode->SetPosition(Vector3(0.0f, radius * 0.2f, radius * 2.2f));
-		ApplyPreview();
+		ApplyPreview(project);
 	}
 
-	void ItemDisplayPreview::ApplyPreview()
+	void ItemDisplayPreview::ApplyPreview(const proto::Project& project)
 	{
 		if (!m_entity) return;
 		m_entity->ResetSubEntities();
 		ClearAttachments();
-		if (m_avatarDefinition) m_avatarConfiguration.Apply(*this, *m_avatarDefinition);
+		if (m_avatarDefinition)
+		{
+			EntityCustomization customization(*m_entity);
+			m_avatarConfiguration.Apply(customization, *m_avatarDefinition);
+		}
 		if (!m_currentEntry) return;
 
 		const uint32 modelId = m_useModelOverride ? m_modelOverrideId : m_effectiveModelId;
-		int attachmentCounter = 0;
-		for (const auto& variant : m_currentEntry->variants())
-		{
-			if (variant.model() != 0 && variant.model() != modelId) continue;
-
-			for (const auto& subEntity : variant.hidden_by_name()) if (auto* sub = m_entity->GetSubEntity(subEntity)) sub->SetVisible(false);
-			for (const auto& tag : variant.hidden_by_tag())
+		ApplyOutfitDisplay(m_scene, *m_entity, modelId, m_currentEntry->id(), ToOutfitDisplay(*m_currentEntry), m_previewDrawn, item_hand::Main,
+			[&project](const uint32 id)
 			{
-				for (uint16 j = 0; j < m_entity->GetNumSubEntities(); ++j)
-				{
-					SubMesh& subMesh = m_entity->GetMesh()->GetSubMesh(j);
-					if (subMesh.HasTag(tag)) if (SubEntity* sub = m_entity->GetSubEntity(j)) sub->SetVisible(false);
-				}
-			}
-
-			for (const auto& subEntity : variant.shown_by_name()) if (auto* sub = m_entity->GetSubEntity(subEntity)) sub->SetVisible(true);
-			for (const auto& tag : variant.shown_by_tag())
-			{
-				for (uint16 j = 0; j < m_entity->GetNumSubEntities(); ++j)
-				{
-					SubMesh& subMesh = m_entity->GetMesh()->GetSubMesh(j);
-					if (subMesh.HasTag(tag)) if (SubEntity* sub = m_entity->GetSubEntity(j)) sub->SetVisible(true);
-				}
-			}
-
-			for (const auto& materialOverride : variant.material_overrides())
-			{
-				if (auto* sub = m_entity->GetSubEntity(materialOverride.first))
-				{
-					if (auto mat = MaterialManager::Get().Load(materialOverride.second)) sub->SetMaterial(mat);
-				}
-			}
-
-			for (const auto& layer : variant.material_layers())
-			{
-				if (auto mat = MaterialManager::Get().Load(layer.material())) ApplyMaterialLayer(*m_entity, layer.sub_entity(), layer.layer(), mat);
-			}
-
-			if (variant.has_mesh() && !variant.mesh().empty())
-			{
-				// Attach to the bone for the previewed draw state, matching runtime behavior.
-				const auto* bone = SelectPreviewBone(variant, m_previewDrawn);
-				if (bone && m_entity->GetSkeleton() && m_entity->GetSkeleton()->HasBone(bone->bone_name()))
-				{
-					PreviewAttachment attachment;
-					attachment.entity = m_scene.CreateEntity(m_entity->GetName() + "_ITEM_" + std::to_string(attachmentCounter++), variant.mesh());
-					attachment.tagPoint = m_entity->AttachObjectToBone(bone->bone_name(), *attachment.entity);
-					if (attachment.tagPoint)
-					{
-						attachment.tagPoint->SetPosition(Vector3(bone->offset_x(), bone->offset_y(), bone->offset_z()));
-						attachment.tagPoint->SetOrientation(Quaternion(bone->rotation_w(), bone->rotation_x(), bone->rotation_y(), bone->rotation_z()));
-						attachment.tagPoint->SetScale(Vector3(bone->scale_x(), bone->scale_y(), bone->scale_z()));
-					}
-					m_attachments.push_back(attachment);
-				}
-			}
-		}
+				const proto::ModelDataEntry* model = project.models.getById(id);
+				return model ? GetRenderedMeshFile(model->flags(), model->filename()) : String();
+			}, m_attachments);
 	}
+
 	void ItemDisplayPreview::ClearAttachments()
 	{
 		if (!m_entity)
@@ -506,16 +392,7 @@ namespace mmo
 			m_attachments.clear();
 			return;
 		}
-		for (const auto& attachment : m_attachments)
-		{
-			if (attachment.entity)
-			{
-				const String entityName = attachment.entity->GetName();
-				m_entity->DetachObjectFromBone(entityName);
-				m_scene.DestroyEntity(*attachment.entity);
-			}
-		}
-		m_attachments.clear();
+		ClearItemDisplayAttachments(m_scene, *m_entity, m_attachments);
 	}
 
 	void ItemDisplayPreview::DrawViewport()

@@ -4,6 +4,7 @@
 
 #include "ocean_spectrum.h"
 
+#include "base/render_clock.h"
 #include "log/default_log_levels.h"
 
 #include <algorithm>
@@ -190,7 +191,7 @@ namespace mmo
 			return;
 		}
 
-		const auto now = std::chrono::steady_clock::now();
+		const auto now = RenderClock::Now();
 		m_deltaTime = m_hasLastTick ? std::chrono::duration<float>(now - m_lastTick).count() : 0.0f;
 		m_deltaTime = std::clamp(m_deltaTime, 0.0f, 0.1f);
 		m_lastTick = now;

@@ -20,9 +20,11 @@
 #include "math/quaternion.h"
 #include "math/radian.h"
 #include "base/random.h"
+#include "base/render_clock.h"
 #include "log/default_log_levels.h"
 
 #include <algorithm>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <random>
@@ -1244,6 +1246,14 @@ namespace mmo
 	void ParticleSystem::RunSimulation()
 	{
 		const Vector3* sortCameraPos = m_cachedCamera ? &m_cachedSortCameraPos : nullptr;
+
+		// The place tells the effects of a scene apart in every run, unlike their names or their order.
+		if (RenderClock::IsFixed())
+		{
+			std::seed_seq seed{ std::bit_cast<uint32>(m_cachedWorldPos.x), std::bit_cast<uint32>(m_cachedWorldPos.y),
+				std::bit_cast<uint32>(m_cachedWorldPos.z), std::bit_cast<uint32>(RenderClock::GetFixedSeconds()) };
+			ParticleRng().seed(seed);
+		}
 
 		for (auto& emitter : m_emitters)
 		{

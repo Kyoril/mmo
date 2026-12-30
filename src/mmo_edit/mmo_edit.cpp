@@ -6,6 +6,7 @@
 #include "main_window.h"
 
 #include "configuration.h"
+#include "base/render_clock.h"
 #include "mysql_database.h"
 #include "assets/asset_registry.h"
 #include "shared/audio/audio.h"
@@ -120,6 +121,8 @@
 #include "entities_to_world_model_job.h"
 #include "placement_reach_job.h"
 #include "particle_benchmark_job.h"
+#include "editors/world_editor/capture_spawns.h"
+#include "figure_capture_job.h"
 #include "particle_capture_job.h"
 #include "editors/mesh_editor/mesh_editor_instance.h"
 #include "editors/color_curve_editor/color_curve_editor.h"
@@ -213,6 +216,24 @@ namespace mmo
 		}
 	}
 
+	/// @brief In debug builds, sends failed assertions to <name>_asserts.log and ends the process, instead of
+	///        waiting at a message box nobody can answer. `assert` shows its box unless the error mode says
+	///        otherwise, whatever _CrtSetReportMode was told; that one is for the CRT's own checks.
+	/// @param name Base name of the log file.
+	void RedirectUnattendedAsserts([[maybe_unused]] const std::string& name)
+	{
+#ifdef _DEBUG
+		FILE* stream = nullptr;
+		freopen_s(&stream, (name + "_asserts.log").c_str(), "w", stderr);
+		_set_error_mode(_OUT_TO_STDERR);
+		for (const int kind : { _CRT_ASSERT, _CRT_ERROR })
+		{
+			_CrtSetReportMode(kind, _CRTDBG_MODE_FILE);
+			_CrtSetReportFile(kind, _CRTDBG_FILE_STDERR);
+		}
+#endif
+	}
+
 	/// @brief Prepares an unattended command line job: the log goes to <name>.log (truncated) and, in
 	///        debug builds, failed CRT assertions go to <name>_asserts.log instead of a message box
 	///        nobody can answer. Each job runs alone in its process, so this is called once.
@@ -233,13 +254,7 @@ namespace mmo
 			logFile << entry.message << std::endl;
 		});
 
-#ifdef _DEBUG
-		static HANDLE assertFile = CreateFileA((name + "_asserts.log").c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-		_CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE);
-		_CrtSetReportFile(_CRT_ASSERT, assertFile);
-		_CrtSetReportMode(_CRT_ERROR, _CRTDBG_MODE_FILE);
-		_CrtSetReportFile(_CRT_ERROR, assertFile);
-#endif
+		RedirectUnattendedAsserts(name);
 	}
 
 	/// @brief Opens a world for an unattended job.
@@ -577,14 +592,8 @@ int main(int argc, char* arg[])
 					std::scoped_lock lock{ rebakeLogMutex };
 					rebakeLog << entry.message << std::endl;
 				});
-#ifdef _DEBUG
 				// A broken mesh must fail the job, not park it behind an assert box nobody answers.
-				static HANDLE assertFile = CreateFileA("collision_rebake_asserts.log", GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-				_CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE);
-				_CrtSetReportFile(_CRT_ASSERT, assertFile);
-				_CrtSetReportMode(_CRT_ERROR, _CRTDBG_MODE_FILE);
-				_CrtSetReportFile(_CRT_ERROR, assertFile);
-#endif
+				mmo::RedirectUnattendedAsserts("collision_rebake");
 
 				bool allRebaked = true;
 				for (int j = 1; j + 1 < argCount; ++j)
@@ -820,6 +829,23 @@ int main(int argc, char* arg[])
 				}
 
 				PostQuitMessage(mmo::CaptureParticlesJob(args[i + 1]) ? 0 : 1);
+				break;
+			}
+
+			if (std::string(args[i]) == "--capture-figures")
+			{
+				// `--capture-figures <job.json>` renders creatures and dressed characters to pictures (see
+				// figure_capture_job.h; exit code 4 if one does not exist, 1 on other failures). The log lies next
+				// to the job as <job>.log, failed assertions as <job>_asserts.log.
+				mmo::RedirectUnattendedLog(i + 1 < argCount ? args[i + 1] : "capture_figures");
+
+				if (missingArgs(i, 1, "--capture-figures <job.json>"))
+				{
+					break;
+				}
+
+				const auto result = mmo::CaptureFiguresJob(args[i + 1], project, config.clientDataPath);
+				PostQuitMessage(result == mmo::capture_target_result::Ok ? 0 : result == mmo::capture_target_result::Missing ? 4 : 1);
 				break;
 			}
 
@@ -1111,6 +1137,7 @@ int main(int argc, char* arg[])
 				// mmo_edit --capture-view <world.hwld> --view <x,y,z,yaw,pitch[,fov[,time]]> --out <file.png>
 				//          [--view ... --out ...] [--size <w>x<h>] [--grass] [--fog] [--prepass] [--far-radius <pages>] [--warmup <frames>]
 				//          [--collision <radius>] [--fog-history <weight>] [--fog-debug <mode>] [--settle <frames>] [--foliage-lods] [--plant-distance <m>]
+				//          [--aim <shot.json> instead of --view: names a target, see ReadCaptureShot; exit code 4 if it is not on the map] [--repeatable] [--spawns <m>]
 				//          [--no-light-beams] [--fog-quality <level>] [--frames <n>: measures the frame times, see SetCaptureTimedFrames]
 				// Renders each viewpoint of the world into a PNG, for comparing a zone against concept art.
 				// --fog-history and --fog-debug mirror gxVolumetricFogHistory and gxAtmosphereDebug. With --warmup 0 the
@@ -1120,6 +1147,9 @@ int main(int argc, char* arg[])
 				// always shows the full ones. --plant-distance leaves out the plants beyond <m> metres like the client's
 				// ViewDistance (600 on High, unlimited on Ultra and by default here); it needs --foliage-lods.
 				// --no-light-beams mirrors gxLightBeams 0, --fog-quality mirrors gxAtmosphereQuality.
+				// --repeatable moves water, wind and effects by fixed steps with fixed random numbers, so that two runs give
+				// the same picture; effects like smoke need some --warmup to rise.
+				// --spawns adds the creatures and objects within <m> metres of the first viewpoint, looking like in the client.
 				// --collision draws the collision within <radius> m of the camera as a translucent overlay.
 				static std::ofstream captureLog("capture_view.log", std::ios::out | std::ios::trunc);
 				static std::mutex captureLogMutex;
@@ -1128,13 +1158,7 @@ int main(int argc, char* arg[])
 					std::scoped_lock lock{ captureLogMutex };
 					captureLog << entry.message << std::endl;
 				});
-#ifdef _DEBUG
-				static HANDLE captureAssertFile = CreateFileA("capture_view_asserts.log", GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-				_CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE);
-				_CrtSetReportFile(_CRT_ASSERT, captureAssertFile);
-				_CrtSetReportMode(_CRT_ERROR, _CRTDBG_MODE_FILE);
-				_CrtSetReportFile(_CRT_ERROR, captureAssertFile);
-#endif
+				mmo::RedirectUnattendedAsserts("capture_view");
 
 				if (i + 1 >= argCount)
 				{
@@ -1145,6 +1169,7 @@ int main(int argc, char* arg[])
 
 				std::vector<mmo::EditorViewpoint> views;
 				std::vector<std::string> outputs;
+				std::string aimFile;
 				uint32 width = 1920, height = 1080, warmup = 24;
 				int32 farRadius = -1;
 				bool grass = false;
@@ -1155,6 +1180,7 @@ int main(int argc, char* arg[])
 				bool lightBeams = true;
 				int fogQuality = -1;
 				float collisionRadius = 0.0f;
+				float spawnRadius = 0.0f;
 				float fogHistory = 0.0f;
 				int fogDebug = 0;
 				uint32 settle = 0;
@@ -1174,6 +1200,10 @@ int main(int argc, char* arg[])
 							break;
 						}
 						views.push_back(*viewpoint);
+					}
+					else if (arg == "--aim" && hasValue)
+					{
+						aimFile = args[++j];
 					}
 					else if (arg == "--out" && hasValue)
 					{
@@ -1203,6 +1233,14 @@ int main(int argc, char* arg[])
 					else if (arg == "--fog")
 					{
 						fog = true;
+					}
+					else if (arg == "--spawns" && hasValue)
+					{
+						spawnRadius = static_cast<float>(std::atof(args[++j]));
+					}
+					else if (arg == "--repeatable")
+					{
+						mmo::RenderClock::Fix();
 					}
 					else if (arg == "--prepass")
 					{
@@ -1246,6 +1284,16 @@ int main(int argc, char* arg[])
 					}
 				}
 
+				int captureExitCode = 1;
+				mmo::CaptureShot shot;
+				if (argumentsValid && !aimFile.empty())
+				{
+					views.assign(1, mmo::EditorViewpoint{});
+					const auto result = mmo::ReadCaptureShot(aimFile, project, std::filesystem::path(args[i + 1]).stem().string(), shot);
+					argumentsValid = result == mmo::capture_target_result::Ok;
+					captureExitCode = result == mmo::capture_target_result::Missing ? 4 : 1;
+				}
+
 				if (argumentsValid && (views.empty() || views.size() != outputs.size()))
 				{
 					ELOG("--capture-view needs one --out per --view");
@@ -1281,6 +1329,28 @@ int main(int argc, char* arg[])
 					}
 
 					captured = true;
+					if (!aimFile.empty())
+					{
+						const auto aimed = world->AimViewpoint(shot);
+						captured = aimed.has_value();
+						views.assign(aimed ? 1 : 0, aimed.value_or(mmo::EditorViewpoint{}));
+					}
+					if (captured && spawnRadius > 0.0f)
+					{
+						const auto* map = mmo::FindCaptureMap(project, std::filesystem::path(args[i + 1]).stem().string());
+						mmo::ClientLooks looks;
+						captured = map && looks.Load(config.clientDataPath);
+						if (captured)
+						{
+							world->LoadSurroundings(views[0]);
+							world->SetCaptureAnimations(mmo::AddCaptureSpawns(*world->GetCamera().GetScene(), project, looks, *map, views[0].position, spawnRadius, aimFile.empty() ? nullptr : &shot.aim.target));
+						}
+						else
+						{
+							ELOG("--capture-view: --spawns needs a map and the client's data");
+							views.clear();
+						}
+					}
 					for (size_t v = 0; v < views.size(); ++v)
 					{
 						captured = world->CaptureViewpoint(views[v], width, height, outputs[v], grass, v == 0 ? std::max(settle, warmup) : warmup) && captured;
@@ -1291,7 +1361,7 @@ int main(int argc, char* arg[])
 					ELOG("--capture-view: failed to open " << args[i + 1]);
 				}
 
-				PostQuitMessage(captured ? 0 : 1);
+				PostQuitMessage(captured ? 0 : captureExitCode);
 				break;
 			}
 
@@ -2272,13 +2342,7 @@ int main(int argc, char* arg[])
 					std::scoped_lock lock{ bakeLogMutex };
 					bakeLog << entry.message << std::endl;
 				});
-#ifdef _DEBUG
-				static HANDLE assertFile = CreateFileA("terrain_lod_bake_asserts.log", GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-				_CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE);
-				_CrtSetReportFile(_CRT_ASSERT, assertFile);
-				_CrtSetReportMode(_CRT_ERROR, _CRTDBG_MODE_FILE);
-				_CrtSetReportFile(_CRT_ERROR, assertFile);
-#endif
+				mmo::RedirectUnattendedAsserts("terrain_lod_bake");
 
 				if (missingArgs(i, 1, "--bake-terrain-lod <world>"))
 				{
@@ -2345,13 +2409,7 @@ int main(int argc, char* arg[])
 					std::scoped_lock lock{ bakeLogMutex };
 					bakeLog << entry.message << std::endl;
 				});
-#ifdef _DEBUG
-				static HANDLE assertFile = CreateFileA("minimap_bake_asserts.log", GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-				_CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE);
-				_CrtSetReportFile(_CRT_ASSERT, assertFile);
-				_CrtSetReportMode(_CRT_ERROR, _CRTDBG_MODE_FILE);
-				_CrtSetReportFile(_CRT_ERROR, assertFile);
-#endif
+				mmo::RedirectUnattendedAsserts("minimap_bake");
 
 				if (missingArgs(i, 1, "--bake-minimaps <world>"))
 				{

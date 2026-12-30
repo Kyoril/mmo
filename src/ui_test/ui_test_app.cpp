@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <ctime>
 #include <sstream>
 
 #ifdef _WIN32
@@ -35,6 +36,15 @@ namespace mmo
 	{
 		/// The running app, for the Lua C functions below.
 		UiTestApp* s_app = nullptr;
+
+		/// Seconds a frame takes with --fixed-step.
+		constexpr float FixedStep = 1.0f / 60.0f;
+
+		/// Memory of a sandboxed Lua state. The whole game UI needs a small part of it.
+		constexpr size_t SandboxMemory = 512 * 1024 * 1024;
+
+		/// Exit code when the frame of --require-frame does not exist, whatever else went wrong.
+		constexpr int32 ExitCodeFrameMissing = 4;
 
 		/// Seconds between two scans of the watched files.
 		constexpr float WatchInterval = 0.25f;
@@ -309,7 +319,8 @@ namespace mmo
 		desc.width = m_options.width;
 		desc.height = m_options.height;
 		desc.windowed = true;
-		desc.vsync = true;
+		desc.hidden = m_options.hidden;
+		desc.vsync = !m_options.hidden;
 #ifdef _WIN32
 		GraphicsDevice::CreateD3D11(desc);
 #elif defined(__APPLE__)
@@ -436,8 +447,14 @@ namespace mmo
 		m_captures.push_back({ ResolveOutPath(path), false });
 	}
 
-	void UiTestApp::OnIdle(const float deltaSeconds)
+	void UiTestApp::OnIdle(float deltaSeconds)
 	{
+		if (m_options.fixedStep)
+		{
+			deltaSeconds = FixedStep;
+			m_fixedTime += FixedStep;
+		}
+
 		if (FrameManager::IsInitialized())
 		{
 			FrameManager::Get().Update(deltaSeconds);
@@ -537,11 +554,26 @@ namespace mmo
 			{
 				screenshot.clear();
 			}
+
+			bool frameMissing = false;
+			if (!m_options.requiredFrame.empty())
+			{
+				const auto frame = FrameManager::Get().Find(m_options.requiredFrame);
+				frameMissing = frame == nullptr;
+				if (frame && !frame->IsVisible(false))
+				{
+					ELOG("Frame " << m_options.requiredFrame << " exists but is not visible");
+				}
+			}
 			WriteStatus(screenshot);
 
 			if (!m_options.oneShotScreenshot.empty())
 			{
 				m_exitCode = (screenshot.empty() || !m_loadErrors.empty()) ? 1 : 0;
+				if (frameMissing)
+				{
+					m_exitCode = ExitCodeFrameMissing;
+				}
 				m_oneShotDone = true;
 				EventLoop::Terminate(m_exitCode);
 			}
@@ -669,8 +701,24 @@ namespace mmo
 				<< "). If that checkout has frame_ui changes this build lacks, layouts may render wrong.");
 		}
 
-		m_luaState = luaL_newstate();
-		luaL_openlibs(m_luaState);
+		m_fixedTime = 0.0;
+		const LuaClock clock = [this]() { return m_options.fixedStep ? m_fixedTime : static_cast<double>(std::clock()) / CLOCKS_PER_SEC; };
+		if (m_options.sandbox)
+		{
+			m_luaMemory.limit = SandboxMemory;
+			m_luaState = NewLimitedLuaState(m_luaMemory);
+			OpenSandboxedLibraries(m_luaState, m_options.toolPath / "scenarios", clock);
+		}
+		else
+		{
+			m_luaState = luaL_newstate();
+			luaL_openlibs(m_luaState);
+			SetLuaClock(m_luaState, clock);
+		}
+		if (m_options.fixedStep)
+		{
+			luaL_dostring(m_luaState, "math.randomseed(1)");
+		}
 		luabind::open(m_luaState);
 
 		m_localization = std::make_unique<Localization>();
@@ -753,7 +801,7 @@ namespace mmo
 
 	void UiTestApp::RunLuaFile(const std::filesystem::path& file)
 	{
-		if (luaL_dofile(m_luaState, file.string().c_str()) != 0)
+		if (luaL_loadfilex(m_luaState, file.string().c_str(), m_options.sandbox ? "t" : nullptr) != 0 || lua_pcall(m_luaState, 0, LUA_MULTRET, 0) != 0)
 		{
 			ELOG("Lua error in " << file.filename().string() << ": " << lua_tostring(m_luaState, -1));
 			lua_pop(m_luaState, 1);
@@ -1104,6 +1152,11 @@ namespace mmo
 
 	std::filesystem::path UiTestApp::ResolveOutPath(const std::filesystem::path& path) const
 	{
+		if (m_options.sandbox)
+		{
+			// A script names its pictures, not the place they go to.
+			return m_options.outPath / path.filename();
+		}
 		return path.is_absolute() ? path : m_options.outPath / path;
 	}
 }

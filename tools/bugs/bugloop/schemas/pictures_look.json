@@ -1,0 +1,215 @@
+{
+	"type": "object",
+	"properties": {
+		"pictures": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"properties": {
+					"index": {
+						"type": "integer"
+					},
+					"verdict": {
+						"type": "string",
+						"enum": [
+							"good",
+							"reframe",
+							"drop"
+						]
+					},
+					"order": {
+						"anyOf": [
+							{
+								"type": "null"
+							},
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"enum": [
+											"window"
+										]
+									},
+									"title": {
+										"type": "string"
+									},
+									"screen": {
+										"type": "string",
+										"enum": [
+											"game",
+											"glue"
+										]
+									},
+									"scenario": {
+										"type": "string"
+									},
+									"lua": {
+										"type": "string"
+									},
+									"frame": {
+										"type": "string"
+									},
+									"width": {
+										"type": "integer"
+									},
+									"height": {
+										"type": "integer"
+									}
+								},
+								"required": [
+									"kind",
+									"title",
+									"screen",
+									"scenario",
+									"lua",
+									"frame",
+									"width",
+									"height"
+								],
+								"additionalProperties": false
+							},
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"enum": [
+											"place"
+										]
+									},
+									"title": {
+										"type": "string"
+									},
+									"map": {
+										"type": "integer"
+									},
+									"target": {
+										"type": "string",
+										"enum": [
+											"creature",
+											"object",
+											"areaTrigger",
+											"point"
+										]
+									},
+									"id": {
+										"type": "integer"
+									},
+									"index": {
+										"type": "integer"
+									},
+									"point": {
+										"type": "array",
+										"items": {
+											"type": "number"
+										}
+									},
+									"distance": {
+										"type": "number"
+									},
+									"yaw": {
+										"type": "number"
+									},
+									"pitch": {
+										"type": "number"
+									},
+									"time": {
+										"type": "number"
+									}
+								},
+								"required": [
+									"kind",
+									"title",
+									"map",
+									"target",
+									"id",
+									"index",
+									"point",
+									"distance",
+									"yaw",
+									"pitch",
+									"time"
+								],
+								"additionalProperties": false
+							},
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"enum": [
+											"figure"
+										]
+									},
+									"title": {
+										"type": "string"
+									},
+									"creature": {
+										"type": "integer"
+									},
+									"model": {
+										"type": "integer"
+									},
+									"items": {
+										"type": "array",
+										"items": {
+											"type": "integer"
+										}
+									},
+									"animation": {
+										"type": "string"
+									},
+									"view": {
+										"type": "string",
+										"enum": [
+											"front",
+											"back",
+											"side"
+										]
+									},
+									"crop": {
+										"type": "string",
+										"enum": [
+											"full",
+											"upper"
+										]
+									}
+								},
+								"required": [
+									"kind",
+									"title",
+									"creature",
+									"model",
+									"items",
+									"animation",
+									"view",
+									"crop"
+								],
+								"additionalProperties": false
+							}
+						]
+					},
+					"reason": {
+						"type": "string"
+					},
+					"remark": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"index",
+					"verdict",
+					"order",
+					"reason",
+					"remark"
+				],
+				"additionalProperties": false
+			}
+		}
+	},
+	"required": [
+		"pictures"
+	],
+	"additionalProperties": false
+}

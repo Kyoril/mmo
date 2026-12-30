@@ -95,6 +95,49 @@ def parse_proposal(answer, known_ids=()):
 	return answer
 
 
+def _optional_text(obj, key, limit):
+	value = obj.get(key)
+	if not isinstance(value, str):
+		raise VerdictError("{} must be a text".format(key))
+	return _cut(value.strip(), limit)
+
+
+def _parse_order(order):
+	if not isinstance(order, dict):
+		raise VerdictError("an order is not an object")
+	return dict(order, title=_optional_text(order, "title", 120))
+
+
+def parse_pictures(answer):
+	"""Validates the shape of the picture orders; whether each can be carried out is for pictures.check_order. Either orders
+	or a reason why there is nothing to see. A text that is too long is cut, not a reason to lose the pictures."""
+	if not isinstance(answer, dict):
+		raise VerdictError("the picture orders are not an object")
+	orders, nothing = answer.get("orders"), _optional_text(answer, "nothing", 900)
+	if not isinstance(orders, list) or len(orders) > 3:
+		raise VerdictError("orders must be a list of at most 3 entries")
+	if not orders and not nothing:
+		raise VerdictError("neither orders nor a reason for none")
+	return {"orders": [_parse_order(order) for order in orders], "nothing": "" if orders else nothing}
+
+
+def parse_look(answer, indices):
+	"""Validates the judgement of the pictures: exactly one entry for each of `indices`."""
+	looks = answer.get("pictures") if isinstance(answer, dict) else None
+	if not isinstance(looks, list) or any(not isinstance(look, dict) for look in looks):
+		raise VerdictError("pictures must be a list of objects")
+	if sorted(str(look.get("index")) for look in looks) != sorted(str(index) for index in indices):
+		raise VerdictError("one judgement per picture expected")
+	result = []
+	for look in looks:
+		if look.get("verdict") not in ("good", "reframe", "drop"):
+			raise VerdictError("invalid verdict {!r}".format(look.get("verdict"))[:200])
+		result.append({"index": int(look["index"]), "verdict": look["verdict"],
+			"order": _parse_order(look.get("order")) if look["verdict"] == "reframe" else None,
+			"reason": _optional_text(look, "reason", 300), "remark": _optional_text(look, "remark", 300)})
+	return result
+
+
 def parse_fix(fix):
 	"""Validates FIX.json. The regression test is described, never given as a command line:
 	the orchestrator builds the command itself."""

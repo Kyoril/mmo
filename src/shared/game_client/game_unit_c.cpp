@@ -1,4 +1,5 @@
 #include "game_unit_c.h"
+#include "character_outfit/entity_customization.h"
 #include "game_aura_c.h"
 #include "game_world_object_c_base.h"
 #include "sound_entry_player.h"
@@ -3291,95 +3292,17 @@ namespace mmo
 	void GameUnitC::Apply(const VisibilitySetPropertyGroup &group, const AvatarConfiguration &configuration)
 	{
 		// No model yet (still being read): it is applied with the model.
-		if (!m_entity)
+		if (m_entity)
 		{
-			return;
-		}
-
-		// First, hide all sub entities with the given visibility set tag
-		if (!group.subEntityTag.empty())
-		{
-			for (uint16 i = 0; i < m_entity->GetNumSubEntities(); ++i)
-			{
-				ASSERT(m_entity->GetMesh()->GetSubMeshCount() == m_entity->GetNumSubEntities());
-
-				SubMesh &subMesh = m_entity->GetMesh()->GetSubMesh(i);
-				if (subMesh.HasTag(group.subEntityTag))
-				{
-					SubEntity *subEntity = m_entity->GetSubEntity(i);
-					ASSERT(subEntity);
-					subEntity->SetVisible(false);
-				}
-			}
-		}
-
-		const auto it = configuration.chosenOptionPerGroup.find(group.GetId());
-
-		// Determine which value to use: the configured one, or fall back to the
-		// first available option so that tagged sub-entities are not left hidden
-		// when the configuration is incomplete.
-		uint32 chosenValue = 0;
-		if (it != configuration.chosenOptionPerGroup.end())
-		{
-			chosenValue = it->second;
-		}
-		else if (!group.possibleValues.empty())
-		{
-			chosenValue = group.possibleValues.front().valueId;
-		}
-		else
-		{
-			// No possible values defined — nothing to show
-			return;
-		}
-
-		// Now make each referenced sub entity visible
-		for (const auto &value : group.possibleValues)
-		{
-			if (value.valueId == chosenValue)
-			{
-				for (const auto &subEntityName : value.visibleSubEntities)
-				{
-					if (SubEntity *subEntity = m_entity->GetSubEntity(subEntityName))
-					{
-						subEntity->SetVisible(true);
-					}
-				}
-			}
+			EntityCustomization(*m_entity).Apply(group, configuration);
 		}
 	}
 
 	void GameUnitC::Apply(const MaterialOverridePropertyGroup &group, const AvatarConfiguration &configuration)
 	{
-		if (!m_entity)
+		if (m_entity)
 		{
-			return;
-		}
-
-		const auto it = configuration.chosenOptionPerGroup.find(group.GetId());
-		if (it == configuration.chosenOptionPerGroup.end())
-		{
-			// Nothing to do here because we have no value set
-			return;
-		}
-
-		// Now make each referenced sub entity visible
-		for (const auto &value : group.possibleValues)
-		{
-			if (value.valueId == it->second)
-			{
-				for (const auto &pair : value.subEntityToMaterial)
-				{
-					if (SubEntity *subEntity = m_entity->GetSubEntity(pair.first))
-					{
-						MaterialPtr material = MaterialManager::Get().Load(pair.second);
-						if (material)
-						{
-							subEntity->SetMaterial(material);
-						}
-					}
-				}
-			}
+			EntityCustomization(*m_entity).Apply(group, configuration);
 		}
 	}
 
