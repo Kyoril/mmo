@@ -1,0 +1,19 @@
+{
+	"type": "object",
+	"properties": {
+		"pictures": {"type": "array", "items": {
+			"type": "object",
+			"properties": {
+				"index": {"type": "integer"},
+				"verdict": {"type": "string", "enum": ["good", "reframe", "drop"]},
+				"order": {"anyOf": [{"type": "null"}, {"type": "object", "properties": {"kind": {"type": "string", "enum": ["window"]}, "title": {"type": "string"}, "screen": {"type": "string", "enum": ["game", "glue"]}, "scenario": {"type": "string"}, "lua": {"type": "string"}, "frame": {"type": "string"}, "width": {"type": "integer"}, "height": {"type": "integer"}}, "required": ["kind", "title", "screen", "scenario", "lua", "frame", "width", "height"], "additionalProperties": false}]},
+				"reason": {"type": "string"},
+				"remark": {"type": "string"}
+			},
+			"required": ["index", "verdict", "order", "reason", "remark"],
+			"additionalProperties": false
+		}}
+	},
+	"required": ["pictures"],
+	"additionalProperties": false
+}

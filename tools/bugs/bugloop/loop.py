@@ -12,7 +12,7 @@ import re
 import traceback
 import urllib.error
 
-from . import ci_runs, gamedata_text, github, gitops, guard, inputs, notify, proto_additions, state as loop_state, status as loop_status, verdicts, verification
+from . import ci_runs, gamedata_text, github, gitops, guard, inputs, notify, pictures, proto_additions, state as loop_state, status as loop_status, verdicts, verification, winlock
 from .claude import PROPOSAL_TOOLS, REVIEW_TOOLS, TRIAGE_TOOLS, ClaudeError, ClaudeUnavailable
 
 CO_AUTHOR = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -234,6 +234,17 @@ class DryRunApi:
 		self._journal("proposal", bug_id, {"proposal": proposal, "actor": actor})
 		return {"_id": bug_id}
 
+	def pictures_supported(self):
+		return self.api.pictures_supported()
+
+	def put_pictures(self, bug_id, pictures, actor="unknown"):
+		self._journal("pictures", bug_id, {"pictures": pictures, "actor": actor})
+		return {"_id": bug_id}
+
+
+def _no_lock(timeout_seconds=None):
+	return contextlib.nullcontext()
+
 
 def decide(fix, review, guard_result, proof, gate):
 	"""Every reason that forbids auto-ship. Empty means eligible; the breaker, the daily cap
@@ -256,7 +267,7 @@ def decide(fix, review, guard_result, proof, gate):
 
 class BugLoop:
 	def __init__(self, api, runner, worktree, verifier, decoder, config, state, prompts, schemas,
-			artifacts_dir, report_dir, clock=utcnow, lock=contextlib.nullcontext, dry_run=False, log=print, notifier=None,
+			artifacts_dir, report_dir, clock=utcnow, lock=_no_lock, dry_run=False, log=print, notifier=None,
 			github=None, nightly=lambda: (None, None)):
 		self.api = api
 		self.runner = runner
@@ -283,6 +294,8 @@ class BugLoop:
 		self._backfilled = False
 		# Whether the API stores proposals; None until it was asked.
 		self._proposals_ok = None
+		# Whether the API stores pictures; None until it was asked.
+		self._pictures_ok = None
 		# Wishes this process is done with, whatever the API says (a dry run writes nothing back).
 		self._proposal_done = set()
 		# The last poll wrote a proposal, so there may be more to write.
@@ -501,6 +514,9 @@ class BugLoop:
 						ticket, self._retry_note()))
 					self._finish(ticket, "loop-error")
 				return self._end_poll(True)
+		if not due and self._picture_next(now):
+			# One entry per poll: decisions and queued ships go before the next one.
+			return self._end_poll(True)
 		bug_id = self.state.next_fix()
 		if bug_id is not None and self._claude_ok and not self._worktree_waiting(now) \
 				and self.state.budget_left(self.config.invocation_budget_per_day, needed=2):
@@ -790,6 +806,150 @@ class BugLoop:
 			self.log(traceback.format_exc())
 			self._proposal_done.add(bug_id)  # tried again after a restart
 
+	# ---- pictures
+
+	def _pictures_supported(self):
+		if self._pictures_ok is None:
+			self._pictures_ok = self.api.pictures_supported()
+			if not self._pictures_ok:
+				self.log("this bug API stores no pictures; none are taken until it is updated and the loop restarts")
+		return self._pictures_ok
+
+	def _queue_pictures(self, bug_id, branch, ready=False):
+		"""Notes that a parked build still gets its pictures. True when the "Feature ready" message (`ready`) waits for them.
+		Whatever fails here must not touch the build, which is parked already."""
+		self.state.data["pictures"].pop(bug_id, None)
+		if bug_id == self.state.emergency_ticket():
+			return False
+		try:
+			if not self._pictures_supported():
+				return False
+			head, base = self.worktree.head(branch), self.worktree.fork_point(branch)
+			known = self.api.show(bug_id).get("pictures") or {}
+			if known.get("head") == head and known.get("state") in ("ready", "none"):
+				return False
+			nothing = pictures.needs_no_picture(self.worktree.changes(base, head))
+			self.api.put_pictures(bug_id, {"head": head, "state": "none" if nothing else "pending", "reason": nothing or "", "items": []},
+				actor=self.config.worker)
+			if nothing or self.dry_run:
+				return False
+		except Exception:
+			self.log(traceback.format_exc())
+			return False
+		self.state.data["pictures"][bug_id] = {"branch": branch, "base": base, "head": head, "attempts": 0, "ready": ready,
+			"since": self.clock().isoformat()}
+		self.state.save()
+		return True
+
+	def _picture_next(self, now):
+		"""Takes the pictures of the build that waits longest for them. True when an entry was finished."""
+		queue = self.state.data["pictures"]
+		if not queue or self.dry_run or not self._claude_ok or self._worktree_waiting(now) \
+				or not self.state.budget_left(self.config.invocation_budget_per_day, needed=self.config.picture_budget_reserve):
+			return False
+		try:
+			if not self._pictures_supported():
+				self._send_owed_messages()
+				queue.clear()
+				return False
+		except Exception:
+			self.log(traceback.format_exc())
+			return False
+		bug_id = min(queue, key=lambda key: queue[key]["since"])
+		item = queue[bug_id]
+		failed = {"head": item["head"], "state": "none", "reason": pictures.GAVE_UP.format(self.config.picture_attempts), "items": []}
+		session = None
+		try:
+			self._check_wanted(bug_id, item)
+			if item["attempts"] >= self.config.picture_attempts:
+				# The last attempt was killed, or the API could not be told.
+				self._publish_pictures(bug_id, item, failed, {}, "pictures-failed")
+				return True
+			# Counted first: a loop that dies in here must not try forever.
+			item["attempts"] += 1
+			self.state.save()
+			self._stage("picturing", bug_id, item["branch"])
+			self._prepare_worktree()
+			session = self._picture_session(bug_id, item)
+			result, files = session.run(self._read(bug_id, "triage.json"), self.state.feature_description(bug_id),
+				self.worktree.unified_diff(item["base"], item["head"]), item["base"], item["head"],
+				self.state.data["picture_programs"], self._picture_programs_ready)
+			self._check_wanted(bug_id, item)
+			self._publish_pictures(bug_id, item, result, files, "pictured")
+			return True
+		except pictures.Answered:
+			self.log("bug {}: answered or changed while its pictures were taken; none stored".format(bug_id))
+			if queue.get(bug_id) is item:
+				del queue[bug_id]
+			self.state.save()
+			return True
+		except (winlock.LockBusy, WorktreeUnavailable) as error:
+			self.log("bug {}: pictures wait: {!r}".format(bug_id, error)[:300])
+			item["attempts"] -= 1
+			return False
+		except ClaudeUnavailable as error:
+			item["attempts"] -= 1
+			self._claude_failed(str(error))
+			return False
+		except Exception as error:  # a picture is never a reason to stop
+			self.log(traceback.format_exc())
+			item["error"] = str(error)[:1000]
+			if session is not None:
+				session.forget_orders()
+			if item["attempts"] < self.config.picture_attempts:
+				return False
+		try:
+			self._publish_pictures(bug_id, item, failed, {}, "pictures-failed")
+			return True
+		except Exception:
+			self.log(traceback.format_exc())
+			return False
+
+	def _picture_session(self, bug_id, item):
+		return pictures.Session(self._bug_dir(bug_id), os.path.join(self.artifacts_dir, "_gamedata_pictures"), self.runner, self.prompts,
+			self.schemas, self.worktree, self.verifier, self.decoder, self.config, self.lock, self.clock, self.log,
+			lambda: self._check_wanted(bug_id, item))
+
+	def _picture_programs_ready(self):
+		self.state.data["picture_programs"] = True
+		self.state.save()
+
+	def _check_wanted(self, bug_id, item):
+		bug = self.api.show(bug_id)
+		decision = bug.get("decision") or {}
+		if bug.get("status") not in PARKED_STATUSES or (decision.get("action") and not decision.get("consumedAt")):
+			raise pictures.Answered()
+		if self.worktree.head(item["branch"]) != item["head"]:
+			self._queue_pictures(bug_id, item["branch"], item["ready"])
+			raise pictures.Answered()
+
+	def _publish_pictures(self, bug_id, item, result, files, outcome):
+		try:
+			for name, path in files.items():
+				with open(path, "rb") as handle:
+					self.api.put_picture_file(bug_id, item["head"], name, handle.read())
+			self.api.put_pictures(bug_id, result, actor=self.config.worker)
+		except urllib.error.HTTPError as error:
+			if error.code != 409:
+				raise
+			raise pictures.Answered() from error
+		self.state.data["pictures"].pop(bug_id, None)
+		self.state.record(bug_id, outcome, count=len(result["items"]), reason=result["reason"], error=item.get("error", ""))
+		self.state.save()
+		self.log("bug {}: {} ({} picture(s)) {}".format(bug_id, outcome, len(result["items"]), result["reason"]))
+		if item["ready"]:
+			self._send_feature_ready(bug_id, item["branch"])
+
+	def _send_feature_ready(self, bug_id, branch):
+		self.notifier.send(notify.feature_ready_message(self.notifier, bug_id, self._summary(bug_id), branch))
+
+	def _send_owed_messages(self):
+		""""Feature ready" messages still waiting for pictures; at the latest they go out with the daily summary."""
+		for bug_id, item in self.state.data["pictures"].items():
+			if item["ready"]:
+				item["ready"] = False
+				self._send_feature_ready(bug_id, item["branch"])
+
 	# ---- fix
 
 	def _fix(self, bug_id, guidance=None, feature=None, emergency=None, self_correct=False, rebuild=False):
@@ -1037,10 +1197,8 @@ class BugLoop:
 		if reasons:
 			ready = green and feature and not guidance
 			# The "Feature ready" ping replaces the status message of this park.
-			self._park(bug_id, branch, reasons, review, announce=not ready)
 			# Pinged once, when a fresh implement run first parks green; guided refixes stay quiet.
-			if ready:
-				self.notifier.send(notify.feature_ready_message(self.notifier, bug_id, self._summary(bug_id), branch))
+			self._park(bug_id, branch, reasons, review, announce=not ready, ready=ready)
 			return
 		self._try_ship(bug_id, branch, verdict["observed"][:200], head)
 
@@ -1102,6 +1260,7 @@ class BugLoop:
 		self._update(bug_id, status="pr_open", prUrl="branch:" + branch, release_claim=True, note=note)
 		self._upload_diff(bug_id)
 		self._backup_branch(bug_id, branch)
+		self._queue_pictures(bug_id, branch)
 		self._fix(bug_id, guidance=guidance, feature=feature, self_correct=True)
 		return True
 
@@ -1119,7 +1278,7 @@ class BugLoop:
 
 	# ---- park and ship
 
-	def _park(self, bug_id, branch, reasons, review=None, announce=True):
+	def _park(self, bug_id, branch, reasons, review=None, announce=True, ready=False):
 		question = ""
 		if isinstance(review, dict) and isinstance(review.get("design_question"), str):
 			question = review["design_question"].strip()[:2000]
@@ -1130,6 +1289,8 @@ class BugLoop:
 		self._finish(bug_id, "parked", announce=announce, branch=branch, reasons=reasons[:10], decision_needed=bool(question))
 		if question:
 			self.notifier.send(notify.design_question_message(self.notifier, bug_id, self._summary(bug_id), question, branch))
+		if not self._queue_pictures(bug_id, branch, ready) and ready:
+			self._send_feature_ready(bug_id, branch)
 
 	# ---- maintainer decisions
 
@@ -1573,6 +1734,7 @@ class BugLoop:
 					self.log(traceback.format_exc())
 
 	def _send_daily_summary(self, snapshot):
+		self._send_owed_messages()
 		try:
 			waiting = self.api.list(awaiting_decision=True, limit=1).get("pagination", {}).get("total", 0)
 			# Wishes with a proposal wait too, but nothing is parked for them.

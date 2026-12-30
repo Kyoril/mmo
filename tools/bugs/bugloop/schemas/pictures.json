@@ -1,0 +1,23 @@
+{
+	"type": "object",
+	"properties": {
+		"orders": {"type": "array", "maxItems": 3, "items": {
+			"type": "object",
+			"properties": {
+				"kind": {"type": "string", "enum": ["window"]},
+				"title": {"type": "string"},
+				"screen": {"type": "string", "enum": ["game", "glue"]},
+				"scenario": {"type": "string"},
+				"lua": {"type": "string"},
+				"frame": {"type": "string"},
+				"width": {"type": "integer"},
+				"height": {"type": "integer"}
+			},
+			"required": ["kind", "title", "screen", "scenario", "lua", "frame", "width", "height"],
+			"additionalProperties": false
+		}},
+		"nothing": {"type": "string"}
+	},
+	"required": ["orders", "nothing"],
+	"additionalProperties": false
+}
