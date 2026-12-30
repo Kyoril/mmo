@@ -2866,9 +2866,18 @@ namespace mmo
 
 	void WorldState::OnEnterWorldFailed(game::player_login_response::Type error)
 	{
-		LoginState::s_returnReason = error == game::player_login_response::ConnectionLost
-			? LoginReturnReason::WorldConnectionLost
-			: LoginReturnReason::EnterWorldFailed;
+		switch (error)
+		{
+		case game::player_login_response::ConnectionLost:
+			LoginState::s_returnReason = LoginReturnReason::WorldConnectionLost;
+			break;
+		case game::player_login_response::CharacterBeingSaved:
+			LoginState::s_returnReason = LoginReturnReason::CharacterBeingSaved;
+			break;
+		default:
+			LoginState::s_returnReason = LoginReturnReason::EnterWorldFailed;
+			break;
+		}
 		GameStateMgr::Get().SetGameState(LoginState::Name);
 	}
 

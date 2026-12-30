@@ -193,7 +193,7 @@
 	},
 	"game": {
 		"version": 63,
-		"fingerprint": "sha256:75624f6e3ca7b31b49c4bac47912dc865bf4157aec5bc37a00fc4bdc4a85eba1",
+		"fingerprint": "sha256:a60487bc62bce8f0c7329ea53295f66a43ea4f16670d87f7ae23a426b05758b8",
 		"files": {
 			"src/shared/game/character_view.cpp": "sha256:496d9b6be2910f485b504d0ed2f229c31f744138587b023c59097793b9e67779",
 			"src/shared/game/character_view.h": "sha256:f1a9ae5206af3f338d029285e36a911aa0661f71c68dfbd4350c9a512a0d395d",
@@ -212,7 +212,7 @@
 			"src/shared/game_protocol/game_outgoing_packet.cpp": "sha256:88913638e0f40f87ce2ae660f55b276960decab26e51d958e3411553a47b602a",
 			"src/shared/game_protocol/game_outgoing_packet.h": "sha256:68d468d9ec1032ae3b5ec62b9e6866af8ff76ad7f55c52d12785f71df22f2f1d",
 			"src/shared/game_protocol/game_protocol.cpp": "sha256:dc0d41e47fbd35491fca6f5960cad376c1ba961ee8be8734a4db96cfbf03a3e3",
-			"src/shared/game_protocol/game_protocol.h": "sha256:272148bcd6597cea4ee4199ec0407ec702a79764e4644f12e2b1c458473ece04"
+			"src/shared/game_protocol/game_protocol.h": "sha256:2b8ee863b8bbe6e90cb55ab611564419f43590df229b3d9a313c7b9c5e64a611"
 		},
 		"symbols": [
 			"game::ObjectTypeId::Container = 2",
@@ -691,6 +691,7 @@
 			"game::play_sound_source::None = 0",
 			"game::play_sound_source::Position = 1",
 			"game::play_sound_source::Unit = 2",
+			"game::player_login_response::CharacterBeingSaved = 4",
 			"game::player_login_response::ConnectionLost = 3",
 			"game::player_login_response::NoCharacter = 1",
 			"game::player_login_response::NoWorldServer = 0",

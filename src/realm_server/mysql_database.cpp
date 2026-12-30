@@ -580,8 +580,9 @@ namespace mmo
 		const String account = std::to_string(deletion.accountId);
 		ExecuteOrThrow("DELETE FROM `account_tutorial_lessons` WHERE `account_id` = " + account);
 		ExecuteOrThrow("DELETE FROM `account_tutorial` WHERE `account_id` = " + account);
-		ExecuteOrThrow("DELETE FROM `account_bag_items` WHERE `account_id` = " + account);
+		// In the order in which a save locks them.
 		ExecuteOrThrow("DELETE FROM `account_bags` WHERE `account_id` = " + account);
+		ExecuteOrThrow("DELETE FROM `account_bag_items` WHERE `account_id` = " + account);
 		ExecuteOrThrow("REPLACE INTO `account_deletion_progress` (`id`, `deletion_id`, `token`) VALUES (1, " + std::to_string(deletion.position.id) + ", " + std::to_string(deletion.position.token) + ")");
 		transaction.Commit();
 	}
@@ -804,6 +805,43 @@ namespace mmo
 				items.push_back(std::move(data));
 			}
 		}
+	}
+
+	std::optional<uint64> MySQLDatabase::GetRealmBagHolder(const uint64 accountId)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		mysql::Select select(m_connection, std::format(
+			"SELECT c.`id` FROM `account_bags` b JOIN `characters` c ON c.`id` = b.`holder` WHERE b.`account_id` = {0};", accountId));
+		if (!select.Success())
+		{
+			PrintDatabaseError();
+			return std::nullopt;
+		}
+
+		uint64 holder = 0;
+		if (const mysql::Row row(select); row)
+		{
+			row.GetField(0, holder);
+		}
+		return holder;
+	}
+
+	std::optional<uint64> MySQLDatabase::ChangeRealmBagHolder(const uint64 accountId, const uint64 previous, const uint64 next)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		// One statement, so that nobody gets in between, also if there is no row yet. A client may name any character: one of another
+		// account selects nothing. READ COMMITTED reads the characters without locking them, so a save that has its character and waits
+		// for the bags is not in the way.
+		if (!ExecuteWithShortLockWait(std::format(
+			"INSERT INTO `account_bags` (`account_id`, `holder`) SELECT n.`account_id`, n.`id` FROM `characters` n WHERE n.`id` = {2} AND n.`account_id` = {0} "
+			"ON DUPLICATE KEY UPDATE `holder` = IF(`account_bags`.`holder` IN (0, {1}) OR NOT EXISTS (SELECT 1 FROM `characters` h WHERE h.`id` = `account_bags`.`holder`), "
+			"{2}, `account_bags`.`holder`);", accountId, previous, next)))
+		{
+			return std::nullopt;
+		}
+		return GetRealmBagHolder(accountId);
 	}
 
 	std::optional<CharacterData> MySQLDatabase::CharacterEnterWorld(const uint64 characterId, const uint64 accountId)
@@ -1911,25 +1949,11 @@ namespace mmo
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
 
-		// Waits for the writes that are being done with the old number. Not for long: they may be those of a machine that is gone, and
-		// the other characters of this connection have to wait as well.
-		if (!m_connection.Execute("SET SESSION innodb_lock_wait_timeout = 2;"))
-		{
-			PrintDatabaseError();
-			return std::nullopt;
-		}
-		const bool isRaised = m_connection.Execute(played == 0
+		// Waits for the writes that are being done with the old number.
+		const bool isRaised = ExecuteWithShortLockWait(played == 0
 			// MySQL assigns from left to right: the second one gets the new number.
 			? std::format("UPDATE `characters` SET `session_number` = `session_number` + 1, `session_played` = `session_number`, `session_node` = 0 WHERE `id` = {0};", characterId)
 			: std::format("UPDATE `characters` SET `session_number` = `session_number` + 1 WHERE `id` = {0} AND `session_played` = {1};", characterId, played));
-		if (!isRaised)
-		{
-			PrintDatabaseError();
-		}
-		if (!m_connection.Execute("SET SESSION innodb_lock_wait_timeout = DEFAULT;"))
-		{
-			PrintDatabaseError();
-		}
 		if (!isRaised)
 		{
 			return std::nullopt;
@@ -3655,6 +3679,25 @@ namespace mmo
 				"INSERT INTO `account_tutorial` (`account_id`, `enabled`) VALUES ({0}, 1) ON DUPLICATE KEY UPDATE `enabled` = 1;"
 				, accountId),
 		});
+	}
+
+	bool MySQLDatabase::ExecuteWithShortLockWait(const String& query)
+	{
+		if (!m_connection.Execute("SET SESSION innodb_lock_wait_timeout = 2;"))
+		{
+			PrintDatabaseError();
+			return false;
+		}
+		const bool isDone = m_connection.Execute(query);
+		if (!isDone)
+		{
+			PrintDatabaseError();
+		}
+		if (!m_connection.Execute("SET SESSION innodb_lock_wait_timeout = DEFAULT;"))
+		{
+			PrintDatabaseError();
+		}
+		return isDone;
 	}
 
 	void MySQLDatabase::ExecuteOrThrow(const String& query)

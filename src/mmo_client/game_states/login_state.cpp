@@ -175,6 +175,9 @@ namespace mmo
 			case LoginReturnReason::WorldConnectionLost:
 				FrameManager::Get().TriggerLuaEvent("REQUEST_CHAR_LIST", "WORLD_CONNECTION_LOST");
 				break;
+			case LoginReturnReason::CharacterBeingSaved:
+				FrameManager::Get().TriggerLuaEvent("REQUEST_CHAR_LIST", "CHARACTER_BEING_SAVED");
+				break;
 			case LoginReturnReason::Queued:
 			case LoginReturnReason::NormalLogout:
 			default:

@@ -1318,6 +1318,9 @@ namespace mmo
 
 				/// The connection to the world node broke while the character was in the world.
 				ConnectionLost,
+
+				/// The character, or the last one of the account, is still being saved. It is worth trying again in a moment.
+				CharacterBeingSaved,
 			};
 		};
 

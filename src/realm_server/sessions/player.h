@@ -56,6 +56,7 @@ namespace mmo
 	class FollowLinks;
 	class GroupSessions;
 	class HubWait;
+	class RealmBagHandover;
 	class MessageBus;
 	enum class WhisperResult : uint8;
 
@@ -82,7 +83,8 @@ namespace mmo
 			MessageBus &messageBus,
 			const GroupSessions &groupSessions,
 			const FollowLinks &followLinks,
-			HubWait &hubWait);
+			HubWait &hubWait,
+			RealmBagHandover &realmBagHandover);
 
 		/// Disconnects the player if still connected.
 		///
@@ -238,7 +240,7 @@ namespace mmo
 		/// Asks the login server whether the client is who it says.
 		void VerifyClient();
 
-		/// Asks for the character, and goes on with loading it.
+		/// Asks for the character and the realm bags, and goes on with loading them.
 		void ClaimCharacter(uint64 guid);
 
 		/// The gate has answered, or did not in time.
@@ -791,6 +793,9 @@ namespace mmo
 
 		/// Where a login waits while the services are away.
 		HubWait &m_hubWait;
+
+		/// Gives a character together with the realm bags of the account.
+		RealmBagHandover &m_realmBagHandover;
 
 		/// The groups of the characters this worker plays.
 		const GroupSessions &m_groupSessions;

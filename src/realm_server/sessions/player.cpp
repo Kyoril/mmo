@@ -34,6 +34,7 @@
 #include "dungeon_exit.h"
 #include "group_sessions.h"
 #include "hub_wait.h"
+#include "realm_bag_handover.h"
 #include "services/channels/channel_messages.h"
 #include "follow_links.h"
 #include "whisper.h"
@@ -64,8 +65,9 @@ namespace mmo
 		MessageBus &messageBus,
 		const GroupSessions &groupSessions,
 		const FollowLinks &followLinks,
-		HubWait &hubWait)
-		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_database(database), m_project(project), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_modules(modules), m_messageBus(messageBus), m_hubWait(hubWait), m_groupSessions(groupSessions), m_followLinks(followLinks), m_mapChange(messageBus)
+		HubWait &hubWait,
+		RealmBagHandover &realmBagHandover)
+		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_database(database), m_project(project), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_modules(modules), m_messageBus(messageBus), m_hubWait(hubWait), m_realmBagHandover(realmBagHandover), m_groupSessions(groupSessions), m_followLinks(followLinks), m_mapChange(messageBus)
 	{
 		// Generate random seed for packet header encryption & decryption
 		std::uniform_int_distribution<uint32> dist;
@@ -473,10 +475,11 @@ namespace mmo
 	void Player::ClaimCharacter(const uint64 guid)
 	{
 		// A player who comes back quickly can be here before their previous world node saved the
-		// character. If that node hangs, the directory does not give us the character in time.
+		// character. If that node hangs, the directory does not give us the character in time. The same
+		// goes for the character of the account that had the realm bags last.
 		std::weak_ptr weakThis = shared_from_this();
 		CharacterClaims& claims = m_worldManager.GetCharacterClaims();
-		claims.Claim(guid, [weakThis, &claims, guid](const std::optional<uint64> claim)
+		m_realmBagHandover.Claim(m_accountId, guid, [weakThis, &claims, guid](const std::optional<uint64> claim)
 		{
 			const auto strongThis = weakThis.lock();
 			if (!strongThis || strongThis->m_destroyed)
@@ -490,8 +493,8 @@ namespace mmo
 
 			if (!claim)
 			{
-				ELOG("Character " << log_hex_digit(guid) << " was not released by its previous world node in time");
-				strongThis->OnWorldJoinFailed(game::player_login_response::NoWorldServer);
+				ELOG("Character " << log_hex_digit(guid) << " cannot enter the world: it or the last character of account " << strongThis->m_accountId << " is still being saved");
+				strongThis->OnWorldJoinFailed(game::player_login_response::CharacterBeingSaved);
 				return;
 			}
 

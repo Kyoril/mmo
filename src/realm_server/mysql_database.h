@@ -110,6 +110,9 @@ namespace mmo
 		/// @copydoc IDatabase::CharacterEnterWorld
 		std::optional<CharacterData> CharacterEnterWorld(uint64 characterId, uint64 accountId) override;
 
+		std::optional<uint64> GetRealmBagHolder(uint64 accountId) override;
+		std::optional<uint64> ChangeRealmBagHolder(uint64 accountId, uint64 previous, uint64 next) override;
+
 		/// @copydoc IHubDatabase::StartHub
 		std::optional<HubStateData> StartHub() override;
 
@@ -316,6 +319,11 @@ namespace mmo
 		/// Runs a query that gives a character a name.
 		/// @returns false if another character has the name.
 		bool StoreName(const String& query);
+
+		/// Runs a statement that waits only shortly for the locks of others. They may be those of a machine that is gone, and the other
+		/// characters of this connection have to wait as well.
+		/// @returns false if it failed. The error is printed.
+		bool ExecuteWithShortLockWait(const String& query);
 
 		/// Prints the error of the database and throws, unless the last query was a success.
 		void ThrowUnless(bool success);

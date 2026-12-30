@@ -53,6 +53,24 @@ namespace mmo
 				});
 			};
 		}
+
+		RealmBagHandover::FindHolder MakeFindHolder(AsyncDatabase& database)
+		{
+			return [&database](const uint64 account, std::function<void(std::optional<uint64>)> found)
+			{
+				const auto failed = [found]() { found(std::nullopt); };
+				database.asyncRequestKeyedOrFail(account, std::move(found), failed, &IDatabase::GetRealmBagHolder, account);
+			};
+		}
+
+		RealmBagHandover::ChangeHolder MakeChangeHolder(AsyncDatabase& database)
+		{
+			return [&database](const uint64 account, const uint64 previous, const uint64 next, std::function<void(std::optional<uint64>)> changed)
+			{
+				const auto failed = [changed]() { changed(std::nullopt); };
+				database.asyncRequestKeyedOrFail(account, std::move(changed), failed, &IDatabase::ChangeRealmBagHolder, account, previous, next);
+			};
+		}
 	}
 
 	Worker::Worker(const RealmContext& context, RealmDatabases& databases)
@@ -61,6 +79,7 @@ namespace mmo
 		, m_realmState([]() { return GetSystemTimeOfDay(); }, [&timers = context.timers]() { return timers.GetNow(); })
 		, m_playerManager(context.config.maxPlayers, m_realmState, context.bus, MakeAfterWrites(databases.realm))
 		, m_worldManager(context.bus, MakeAfterWrites(databases.realm), MakeStoreNode(databases.realm))
+		, m_realmBagHandover(m_worldManager.GetCharacterClaims(), MakeFindHolder(databases.realm), MakeChangeHolder(databases.realm))
 		, m_characterAdministration(context.bus, m_worldManager.GetCharacterClaims(), databases.characterAdministration)
 		, m_characterWriter(databases.characterSaves, context.project, context.timers)
 		, m_keptSavesWriter(m_characterWriter, databases.pets, databases.mails, [this](const uint64 character) { m_playerManager.NotifyMail(character); })
@@ -222,7 +241,7 @@ namespace mmo
 		connection->SetMaxReceiveBufferSize(64 * 1024);
 
 		auto player = std::make_shared<Player>(m_context.timers, m_playerManager, m_worldManager, m_databases.realm, connection, address.to_string(), m_context.project,
-			m_modules, m_context.bus, m_groupSessions, m_followLinks, m_hubWait);
+			m_modules, m_context.bus, m_groupSessions, m_followLinks, m_hubWait, m_realmBagHandover);
 		ILOG("Incoming player connection from " << address);
 		m_playerManager.AddPlayer(std::move(player));
 

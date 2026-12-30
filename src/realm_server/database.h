@@ -198,6 +198,15 @@ namespace mmo
 		/// Loads character data when entering the world.
 		virtual std::optional<CharacterData> CharacterEnterWorld(uint64 characterId, uint64 accountId) = 0;
 
+		/// Gets the character that has the realm bags of an account, or had them last. Nobody else may load them before it is written.
+		/// @returns 0 if nobody has them or a character that no longer exists, or nothing if the database could not do it.
+		virtual std::optional<uint64> GetRealmBagHolder(uint64 accountId) = 0;
+
+		/// Makes a character of the account the holder of its realm bags, if `previous`, nobody or a character that no longer exists
+		/// has them. May be called by several connections at once.
+		/// @returns Who has them now, as GetRealmBagHolder.
+		virtual std::optional<uint64> ChangeRealmBagHolder(uint64 accountId, uint64 previous, uint64 next) = 0;
+
 		/// Loads the action buttons for a character's given class (multi-class system: each known
 		/// class keeps its own action bar layout).
 		virtual std::optional<ActionButtons> GetActionButtons(uint64 characterId, uint32 classId) = 0;
