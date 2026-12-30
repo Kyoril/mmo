@@ -23,16 +23,20 @@ LUA_LIMIT = 4000
 FILE_LIMIT = 4 * 1024 * 1024
 DATA_DIFF_LIMIT = 20000
 # One picture; a scenario that never ends is killed after this.
-SHOT_SECONDS = 180
+SHOT_SECONDS = 300
 LOCK_WAIT_SECONDS = 120
+PROGRAMS = ("ui_test", "mmo_edit")
 SCENARIOS = "tools/ui_test/scenarios"
 # What the AI may order. Kinds are added here once the tools can take them.
-KINDS = ("window",)
+KINDS = ("window", "place")
 WINDOW_SIZES = ((640, 1920), (360, 1080))
 # Exit code of the tools when what the picture is about does not exist.
 EXIT_MISSING = 3
 # Share of changed pixels up to which a pair counts as the same. ui_test repeats itself exactly.
-SAME_UP_TO = {"window": 0.0}
+# Two runs of the editor differed by at most 0.000035 at water, smoke and grass.
+SAME_UP_TO = {"window": 0.0, "place": 0.0002}
+TARGETS = ("creature", "object", "areaTrigger", "point")
+PLACE_SIZE = "1280x720"
 
 NO_PICTURE_NEEDED = "Die Änderung betrifft nur Server, Tests, Werkzeuge oder Dokumentation."
 GAVE_UP = "Die Bilder ließen sich in {} Versuchen nicht aufnehmen."
@@ -84,7 +88,34 @@ def check_order(order, facts):
 		return "kind must be one of " + ", ".join(KINDS)
 	if not isinstance(order.get("title"), str) or not order["title"].strip():
 		return "title is empty"
-	return _check_window(order, facts)
+	return {"window": _check_window, "place": _check_place}[order["kind"]](order, facts)
+
+
+def _check_place(order, facts):
+	if not _number(order.get("map"), 0, 2 ** 32) or order["map"] not in facts["maps"]:
+		return "there is no map {!r}".format(order.get("map"))[:200]
+	if order.get("target") not in TARGETS:
+		return "target must be one of " + ", ".join(TARGETS)
+	if order["target"] == "point":
+		point = order.get("point")
+		if not isinstance(point, list) or len(point) not in (2, 3) or not all(_number(value, -20000, 20000) for value in point):
+			return "point must be [x, z] or [x, y, z]"
+	elif not all(isinstance(order.get(key), int) and _number(order[key], 0, 2 ** 31) for key in ("id", "index")):
+		return "id and index must be whole numbers from 0"
+	for key, low, high in (("distance", 1, 150), ("yaw", 0, 360), ("pitch", -80, 30), ("time", 0, 1)):
+		if not _number(order.get(key), low, high):
+			return "{} must be {} to {}".format(key, low, high)
+	return None
+
+
+def read_maps(decoder, worktree_path):
+	"""{map id: world name} of the checkout; empty when the data cannot be read."""
+	try:
+		with open(os.path.join(worktree_path, "data", "editor", "data", "maps.data"), "rb") as handle:
+			maps = decoder.decode("maps", handle.read())
+		return {entry.id: entry.directory for entry in maps.entry if _FRAME.fullmatch(entry.directory)}
+	except Exception:  # without the data no places can be ordered; the windows still can
+		return {}
 
 
 def _check_window(order, facts):
@@ -140,18 +171,25 @@ class Photographer:
 			raise PictureError("cannot start {}: {}".format(os.path.basename(command[0]), error)) from error
 
 	def scenario_text(self, order):
-		"""The scenario of an order, from the commit that is checked out now."""
+		"""The scenario of an order, from the commit that is checked out now; "" for the other kinds."""
+		if order["kind"] != "window":
+			return ""
 		if order.get("lua"):
 			return order["lua"]
 		with open(os.path.join(self.root, *SCENARIOS.split("/"), order["scenario"] + ".lua"), "r", encoding="utf-8") as handle:
 			return handle.read()
 
-	def take(self, order, scenario_text, name, timeout=SHOT_SECONDS):
-		"""Takes one picture of the commit that is checked out now, to <folder>/<name>.png."""
-		picture, status = self.path(name), os.path.join(self.folder, "status.json")
-		for stale in (picture, status):
+	def take(self, order, scenario_text, name, world="", timeout=SHOT_SECONDS):
+		"""Takes one picture of the commit that is checked out now, to <folder>/<name>.png. `world`: name of the world of a place."""
+		for stale in (self.path(name), os.path.join(self.folder, "status.json"), os.path.join(self.folder, "capture_view.log")):
 			if os.path.exists(stale):
 				os.remove(stale)
+		if order["kind"] == "window":
+			return self._take_window(order, scenario_text, name, timeout)
+		return self._take_place(order, name, world, timeout)
+
+	def _take_window(self, order, scenario_text, name, timeout):
+		picture, status = self.path(name), os.path.join(self.folder, "status.json")
 		scenario = os.path.join(self.folder, name + ".lua")
 		with open(scenario, "w", encoding="utf-8", newline="\n") as handle:
 			handle.write(scenario_text)
@@ -165,8 +203,49 @@ class Photographer:
 		errors = self._status_errors(status)
 		if completed.returncode == EXIT_MISSING:
 			return Shot(False, True, errors or "there is no frame " + order["frame"])
-		if not os.path.exists(picture) or completed.returncode not in (0, 1):
-			return Shot(False, False, errors or "exit code {} and no picture".format(completed.returncode))
+		if completed.returncode not in (0, 1):
+			return Shot(False, False, errors or "exit code {}".format(completed.returncode))
+		return self._result(picture, errors)
+
+	def _take_place(self, order, name, world, timeout):
+		if not world or not os.path.isfile(os.path.join(self.root, "data", "client", "Worlds", world, world + ".hwld")):
+			return Shot(False, True, "there is no map {}".format(order["map"]))
+		target = {"point": order["point"]} if order["target"] == "point" else {order["target"]: order["id"], "index": order["index"]}
+		shot = dict({key: order[key] for key in ("distance", "yaw", "pitch", "time")}, target=target)
+		with open(os.path.join(self.folder, name + ".json"), "w", encoding="utf-8") as handle:
+			json.dump(shot, handle)
+		return self._take_editor(["--capture-view", "Worlds/{0}/{0}.hwld".format(world), "--aim", name + ".json", "--out", name + ".png",
+			"--size", PLACE_SIZE, "--grass", "--foliage-lods", "--fog", "--repeatable", "--warmup", "90"], name, timeout)
+
+	def _take_editor(self, arguments, name, timeout):
+		config = os.path.join(self.folder, "config")
+		os.makedirs(config, exist_ok=True)
+		data = os.path.join(self.root, "data").replace(os.sep, "/")
+		with open(os.path.join(config, "model_editor.cfg"), "w", encoding="utf-8", newline="\n") as handle:
+			handle.write('version = 1\n\ndata =\n(\n\tassetRegistryPath = "{0}/client"\n\tprojectPath = "{0}/editor/data"\n'
+				'\tclientDataPath = "{0}/client/ClientDB"\n\titemDisplayPreviewCharacter = ""\n)\n'.format(data))
+		command = [os.path.join(self.bin, "mmo_edit.exe")] + arguments
+		completed, error = self._run(command, timeout)
+		if completed is not None and completed.returncode not in (0, 1, EXIT_MISSING):
+			# The editor crashes once in a while on start; a second run settles whether it is this picture.
+			completed, error = self._run(command, timeout)
+		if completed is None:
+			return Shot(False, False, error)
+		try:
+			with open(os.path.join(self.folder, "capture_view.log"), "r", encoding="utf-8", errors="replace") as handle:
+				last = "; ".join(line.strip() for line in handle.readlines()[-3:])[:600]
+		except OSError:
+			last = ""
+		if completed.returncode == EXIT_MISSING:
+			return Shot(False, True, last)
+		if completed.returncode != 0:
+			return Shot(False, False, "exit code {}: {}".format(completed.returncode, last))
+		return self._result(self.path(name), "")
+
+	@staticmethod
+	def _result(picture, errors):
+		if not os.path.exists(picture):
+			return Shot(False, False, errors or "the program wrote no picture")
 		if os.path.getsize(picture) > FILE_LIMIT:
 			return Shot(False, False, "the picture is larger than 4 MB")
 		return Shot(True, False, errors)
@@ -213,13 +292,15 @@ class Session:
 		self.wanted = wanted
 		self.photographer = photographer or Photographer(worktree.path, self.folder, verifier.config)
 		self.deadline = None
+		# Programs built for the commit that is checked out.
+		self.built = set()
 
 	def run(self, verdict, feature, diff_text, base, head, programs_ready, on_programs_ready):
 		"""Returns (picture set for the API, {file name: path}). The first build of the programs may take long and is
 		outside the time of the entry; `on_programs_ready` is called after it."""
 		changes = self.worktree.changes(base, head)
 		self.worktree.checkout(head)
-		facts = {"scenarios": self._scenarios()}
+		facts = self._facts()
 		answer = self._order(verdict, feature, diff_text, changes, base, head, facts)
 		if answer["nothing"]:
 			return self._none(head, answer["nothing"]), {}
@@ -228,11 +309,9 @@ class Session:
 		self.wanted()
 		with self.lock(timeout_seconds=LOCK_WAIT_SECONDS):
 			if not programs_ready:
-				self._build(self.config.step_timeout_seconds)
+				self._build(PROGRAMS, self.config.step_timeout_seconds)
 				on_programs_ready()
 			self.deadline = self.clock() + datetime.timedelta(minutes=self.config.picture_minutes)
-			if programs_ready:
-				self._build(self._remaining())
 			shots = self._take(orders, scenarios, facts, "after")
 		try:
 			for corrections in range(CORRECTIONS, -1, -1):
@@ -279,6 +358,10 @@ class Session:
 					files[name] = self.photographer.path("{}-{}".format(index, side))
 		return {"head": head, "state": "ready", "reason": "", "items": items}, files
 
+	def _facts(self):
+		"""What exists at the commit that is checked out."""
+		return {"scenarios": self._scenarios(), "maps": read_maps(self.decoder, self.worktree.path)}
+
 	def _scenarios(self):
 		folder = os.path.join(self.worktree.path, *SCENARIOS.split("/"))
 		return sorted(name[:-4] for name in os.listdir(folder) if name.endswith(".lua")) if os.path.isdir(folder) else []
@@ -303,11 +386,15 @@ class Session:
 		finally:
 			held.__exit__(None, None, None)
 
-	def _build(self, timeout):
+	def _build(self, programs, timeout):
+		missing = [program for program in programs if program not in self.built]
+		if not missing:
+			return
 		if not self.verifier.ensure_configured():
 			raise PictureError("the worktree build could not be configured: " + self.verifier.last_output[-1000:])
-		if not self.verifier.build(["ui_test"], timeout=timeout, parallel=True):
+		if not self.verifier.build(missing, timeout=timeout, parallel=True):
 			raise PictureError("the picture programs could not be built: " + self.verifier.last_output[-1000:])
+		self.built.update(missing)
 
 	# ---- the AI step
 
@@ -326,7 +413,7 @@ class Session:
 		os.makedirs(self.folder)
 		data_dir = gamedata_text.refresh(self.decoder, self.worktree.path, head, self.data_target, self.log)
 		raw = self.runner.structured(self.prompts["pictures"], inputs.build_pictures_input(verdict, feature, diff_text,
-			data_changes(self.decoder, self.worktree, changes, base, head), data_dir, facts["scenarios"], KINDS),
+			data_changes(self.decoder, self.worktree, changes, base, head), data_dir, facts, KINDS),
 			self.schemas["pictures"], REVIEW_TOOLS, self.worktree.path, self.config.step_timeout_seconds,
 			add_dirs=[data_dir] if data_dir else [])
 		answer = verdicts.parse_pictures(raw)
@@ -364,7 +451,10 @@ class Session:
 				continue
 			if side == "after":
 				scenarios[index] = self.photographer.scenario_text(order)
-			shots[index] = self.photographer.take(order, scenarios[index], "{}-{}".format(index, side), self._remaining(SHOT_SECONDS))
+			# ui_test also compares the pictures.
+			self._build(["ui_test"] if order["kind"] == "window" else PROGRAMS, self._remaining())
+			shots[index] = self.photographer.take(order, scenarios[index], "{}-{}".format(index, side), facts["maps"].get(order.get("map"), ""),
+				self._remaining(SHOT_SECONDS))
 		return shots
 
 	def _add_before(self, accepted, scenarios, changes, base):
@@ -373,12 +463,12 @@ class Session:
 		with self._locked():
 			self.worktree.checkout(base)
 			if needs_rebuild(changes):
-				try:
-					self._build(self._remaining())
-				except PictureError as error:
-					self.log("pictures: no earlier state: " + str(error)[:500])
-					return
-			shots = self._take(orders, scenarios, None, "before")
+				self.built.clear()
+			try:
+				shots = self._take(orders, scenarios, self._facts(), "before")
+			except PictureError as error:
+				self.log("pictures: no earlier state: " + str(error)[:500])
+				return
 		for index, shot in shots.items():
 			if shot.missing:
 				accepted[index]["note"] = "new"

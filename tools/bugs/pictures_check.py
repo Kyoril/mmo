@@ -75,6 +75,7 @@ def main():
 		verifier = types.SimpleNamespace(config="Debug", ensure_configured=lambda: True, build=lambda *args, **kwargs: True)
 		session = pictures.Session(folder, os.path.join(out, "_gamedata"), runner, prompts, schemas, worktree, verifier, decoder, config,
 			lambda timeout_seconds=None: contextlib.nullcontext(), lambda: datetime.datetime.now(datetime.timezone.utc), print, lambda: None)
+		session.built = set(pictures.PROGRAMS)
 		result, orders = None, None
 		try:
 			result, _ = session.run(case["triage"], case["feature"], case["diff"], "check", "check", True, lambda: None)

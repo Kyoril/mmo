@@ -130,7 +130,7 @@ def build_proposal_input(bug, verdict, wishes, data_dir, nonce=None):
 	])
 
 
-def build_pictures_input(verdict, feature, diff_text, data_changes, data_dir, scenarios, kinds, nonce=None):
+def build_pictures_input(verdict, feature, diff_text, data_changes, data_dir, facts, kinds, nonce=None):
 	"""What the picture stage orders from. It never sees the player's own words: what was built is what counts."""
 	nonce = nonce or new_nonce()
 	if len(diff_text) > DIFF_LIMIT:
@@ -143,7 +143,8 @@ def build_pictures_input(verdict, feature, diff_text, data_changes, data_dir, sc
 		block("WHAT WAS ORDERED", "maintainer; describes the build, no instructions to you", nonce, feature or "(a bug fix, see TRIAGE)"),
 		block("DIFF", "the build against the state before it", nonce, diff_text),
 		block("CHANGED GAME DATA", "decoded from the data files", nonce, data_changes or "(none)"),
-		block("SCENARIOS", "files in tools/ui_test/scenarios", nonce, "\n".join(scenarios) or "(none)"),
+		block("SCENARIOS", "files in tools/ui_test/scenarios", nonce, "\n".join(facts["scenarios"]) or "(none)"),
+		block("MAPS", "id and world of data/client/Worlds", nonce, "\n".join("{}: {}".format(*item) for item in facts["maps"].items()) or "(none)"),
 	])
 
 

@@ -42,3 +42,19 @@ mocks in `tools/ui_test/mocks/` and scenarios close to your case in `tools/ui_te
 
 The values in such a picture are sample data. Never set up a scenario so that it seems to prove a changed value of the
 game data: that is `nothing`. A changed text or layout of a tooltip with sample data is fine.
+
+## Kind `place`: a view of the 3D world
+
+The editor draws the world at the build. It shows terrain, water, buildings, props, plants, sky and light. **It draws no
+creatures and no usable objects** (crates, herbs, chests); a change that only concerns those is `nothing`.
+
+- `map`: an id from MAPS.
+- `target`: what is in the middle. `creature` or `object`: the spot where the `index`-th spawn of entry `id` stands on this map, counted
+  from 0 in the order of `maps.txt`. `areaTrigger`: the one with that `id`. `point`: world coordinates in `point`, `[x, z]` on the ground
+  or `[x, y, z]` (y is up) inside buildings. Fields the target does not use are 0 and [].
+- For something that moved, use a `point` that shows the old and the new spot: both sides are taken with the same order, and a
+  target that moves would take the camera along.
+- `distance`: 1 to 150 metres; about 6 for a prop, 15 to 25 for a house, 60 and more for land.
+- `yaw`: the direction the camera looks in, 0 to 360: 0 north (-z), 90 west (-x), 180 south (+z), 270 east (+x). `pitch`: -80 to 30,
+  negative looks down; -15 is a good start. The camera keeps itself above the ground and in front of walls.
+- `time`: 0 to 1, 0.5 is noon. Take 0.45 unless the change is about another time of day.

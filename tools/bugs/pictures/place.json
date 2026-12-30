@@ -1,0 +1,19 @@
+{
+ "name": "place",
+ "triage": {
+  "category": "feature",
+  "severity": "low",
+  "component": "world",
+  "observed": "The square in Oakenshire feels empty",
+  "expected_claim": "A well next to the smith"
+ },
+ "feature": "Neben Thalric Stonehammer in Oakenshire steht jetzt ein Brunnen.",
+ "diff": "Binary files a/data/client/Worlds/Development/Development/31_33.wobj and b/data/client/Worlds/Development/Development/31_33.wobj differ\n",
+ "expect": {
+  "state": "ready",
+  "kinds": [
+   "place"
+  ],
+  "most": 2
+ }
+}
