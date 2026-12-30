@@ -125,9 +125,10 @@ ordered right after a purchase.
 Two safeguards, because this is where items could be duplicated:
 
 1. **Directory.** It already decides which session may use a character, on all workers, and gives it on only when everything is written, also
-   what a world node still keeps after a lost link. A claim to *play* a character additionally claims the realm bags of the account under the
-   same rules. It is granted when both are free. Claims to rename, delete or restore a character do not need the realm bags.
-2. **Database.** Loading a character enters it as the holder in `account_bags`. The save of the character (it contains gold and unlocked slots) and the save
+   what a world node still keeps after a lost link. That is enough: before a worker loads a character, it claims the character that had the realm
+   bags last, makes the new one the holder and gives the old one back. It never holds both, so two logins cannot block each other. The Directory
+   itself does not change, and a restart of the hub is covered as well, because the holder is in the database.
+2. **Database.** The holder is stored in `account_bags`. The save of the character (it contains gold and unlocked slots) and the save
    of the inventory write nothing at all if another character is the holder, not even the character's own items, because half of a move is a duplicate.
    It is handled like an outdated session today. The holder is compared by character only. The session number stays the business of `CheckSession`:
    it is raised once more before saves that a node kept are written, and those must still be accepted. Quests and pets are saved as today.
