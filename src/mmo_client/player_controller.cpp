@@ -25,9 +25,12 @@
 #include "mmo_client/systems/spell_cast.h"
 #include "mmo_client/systems/vendor_client.h"
 #include "mmo_client/systems/bank_client.h"
+#include "mmo_client/systems/quest_client.h"
 #include "mmo_client/systems/unit_gossip_voice.h"
 #include "frame_ui/frame_mgr.h"
+#include "game/guid_utils.h"
 #include "game/loot.h"
+#include "game_client/npc_dialog_rules.h"
 #include "game_client/object_mgr.h"
 #include "game_client/game_world_object_c_base.h"
 #include "terrain/tile.h"
@@ -53,12 +56,13 @@ namespace mmo
 
 	extern Cursor g_cursor;
 
-	PlayerController::PlayerController(Scene& scene, RealmConnector& connector, LootClient& lootClient, VendorClient& vendorClient, TrainerClient& trainerClient, SpellCast& spellCast, BankClient& bankClient)
+	PlayerController::PlayerController(Scene& scene, RealmConnector& connector, LootClient& lootClient, VendorClient& vendorClient, TrainerClient& trainerClient, SpellCast& spellCast, BankClient& bankClient, QuestClient& questClient)
 		: m_scene(scene)
 		, m_lootClient(lootClient)
 		, m_vendorClient(vendorClient)
 		, m_trainerClient(trainerClient)
 		, m_bankClient(bankClient)
+		, m_questClient(questClient)
 		, m_connector(connector)
 		, m_spellCast(spellCast)
 	{
@@ -897,6 +901,48 @@ namespace mmo
 		m_inputLocked = locked;
 	}
 
+	bool PlayerController::CanKeepNpcDialogOpen(const ObjectGuid npcGuid) const
+	{
+		npc_dialog_rules::DialogState state;
+		state.playerAlive = m_controlledUnit->IsAlive();
+
+		if (const auto npc = ObjectMgr::Get<GameUnitC>(npcGuid))
+		{
+			state.npcPresent = true;
+			state.npcInRange = m_controlledUnit->IsWithinRange(*npc, LootDistance);
+			state.npcAlive = npc->IsAlive();
+			state.npcInCombat = npc->IsInCombat();
+			state.npcHostile = m_controlledUnit->IsHostileTo(*npc);
+		}
+
+		return !npc_dialog_rules::MustClose(state);
+	}
+
+	void PlayerController::CloseUnreachableNpcDialogs()
+	{
+		// A quest that starts from an item in the bags has no npc who could be out of reach.
+		if (m_questClient.HasQuestGiver() && !IsItemGUID(m_questClient.GetQuestGiverGuid()) &&
+			!CanKeepNpcDialogOpen(m_questClient.GetQuestGiverGuid()))
+		{
+			m_questClient.CloseQuest();
+		}
+
+		if (m_vendorClient.HasVendor() && !CanKeepNpcDialogOpen(m_vendorClient.GetVendorGuid()))
+		{
+			m_vendorClient.CloseVendor();
+		}
+
+		if (m_trainerClient.HasTrainer() && !CanKeepNpcDialogOpen(m_trainerClient.GetTrainerGuid()))
+		{
+			m_trainerClient.CloseTrainer();
+		}
+
+		if (m_bankClient.HasBank() && !CanKeepNpcDialogOpen(m_bankClient.GetBankerGuid()))
+		{
+			m_bankClient.CloseBank();
+		}
+	}
+
 	void PlayerController::Update(const float deltaSeconds)
 	{
 		if (!m_controlledUnit)
@@ -1006,33 +1052,7 @@ namespace mmo
 			}
 		}
 
-		if (m_controlledUnit->GetMovementInfo().IsChangingPosition())
-		{
-			if (m_vendorClient.HasVendor())
-			{
-				const auto vendorObject = ObjectMgr::Get<GameObjectC>(m_vendorClient.GetVendorGuid());
-				if (vendorObject && !m_controlledUnit->IsWithinRange(*vendorObject, LootDistance))
-				{
-					m_vendorClient.CloseVendor();
-				}
-			}
-			else if(m_trainerClient.HasTrainer())
-			{
-				const auto trainerObject = ObjectMgr::Get<GameObjectC>(m_trainerClient.GetTrainerGuid());
-				if (trainerObject && !m_controlledUnit->IsWithinRange(*trainerObject, LootDistance))
-				{
-					m_trainerClient.CloseTrainer();
-				}
-			}
-			else if (m_bankClient.HasBank())
-			{
-				const auto bankerObject = ObjectMgr::Get<GameObjectC>(m_bankClient.GetBankerGuid());
-				if (bankerObject && !m_controlledUnit->IsWithinRange(*bankerObject, LootDistance))
-				{
-					m_bankClient.CloseBank();
-				}
-			}
-		}
+		CloseUnreachableNpcDialogs();
 
 		// The cursor is hidden while the input is locked, so it must not hover anything either
 		if (m_inputLocked)

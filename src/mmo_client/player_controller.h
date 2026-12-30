@@ -15,6 +15,7 @@ namespace mmo
 	class LootClient;
 	class TrainerClient;
 	class BankClient;
+	class QuestClient;
 	class Scene;
 	class SceneNode;
 	class Camera;
@@ -26,7 +27,7 @@ namespace mmo
 	class PlayerController final : public IInputControl
 	{
 	public:
-		PlayerController(Scene& scene, RealmConnector& connector, LootClient& lootClient, VendorClient& vendorClient, TrainerClient& trainerClient, SpellCast& spellCast, BankClient& bankClient);
+		PlayerController(Scene& scene, RealmConnector& connector, LootClient& lootClient, VendorClient& vendorClient, TrainerClient& trainerClient, SpellCast& spellCast, BankClient& bankClient, QuestClient& questClient);
 
 		~PlayerController() override;
 
@@ -126,6 +127,14 @@ namespace mmo
 		/// camera node on top of its collision-resolved position. Called once per frame.
 		void UpdateCameraShake(float deltaSeconds);
 
+		/// @brief Checks whether the npc would still talk to the player, so its dialog may stay open.
+		/// @param npcGuid Guid of the npc whose dialog is open.
+		[[nodiscard]] bool CanKeepNpcDialogOpen(ObjectGuid npcGuid) const;
+
+		/// @brief Closes the dialogs (gossip and quests, vendor, trainer, bank) of npcs that would not talk to
+		/// the player anymore. Called once per frame, since the npc may move or enter combat on its own.
+		void CloseUnreachableNpcDialogs();
+
 		void SetOrbitModeEnabled(bool enable);
 
 		/// @brief Places the camera for the frame: on the player's camera node, or - while an
@@ -153,6 +162,7 @@ namespace mmo
 		VendorClient& m_vendorClient;
 		TrainerClient& m_trainerClient;
 		BankClient& m_bankClient;
+		QuestClient& m_questClient;
 		std::unique_ptr<RaySceneQuery> m_selectionSceneQuery;
 		RealmConnector& m_connector;
 		SpellCast& m_spellCast;
