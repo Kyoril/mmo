@@ -258,13 +258,14 @@ def build_glint_wave_slope(b):
     scale = b.div(b.const(1.0), b.scalar("GlintWaveScale", 0.45))
     # Plain sines line up into a visible grid. Warping the coordinates with smooth, slowly
     # drifting noise bends every crest differently, so the pattern stops reading as procedural.
+    # From a strength of about 4 on (at this tiling) the waves fold over themselves and look like marble.
     warp_uv = b.mul(b.mul(b.mask(position, r=True, b=True), scale), b.scalar("GlintWarpTiling", 0.03))
 
     def warp(speed_x, speed_y, uv):
         noise = b.out(b.add("TextureParameterNode",
                             {"Name": "GlintNoise", "Texture": "Textures/WaterNoise_01.htex", "Sampler Type": 0},
                             {"UVs": b.panner(uv, speed_x, speed_y)}), "R")
-        return b.mul(b.sub(noise, constant=0.5), b.scalar("GlintWarpStrength", 9.0))
+        return b.mul(b.sub(noise, constant=0.5), b.scalar("GlintWarpStrength", 3.3))
 
     x = b.addn(b.mul(b.mask(position, r=True), scale), warp(0.004, 0.0027, warp_uv))
     z = b.addn(b.mul(b.mask(position, b=True), scale), warp(-0.0031, 0.0042, b.mul(warp_uv, constant=1.31)))
