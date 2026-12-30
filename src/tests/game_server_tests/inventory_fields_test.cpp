@@ -31,10 +31,11 @@ TEST_CASE("Visible item fields exist for the worn slots and the glider slot only
 	CHECK(GetVisibleItemField(player_bank_item_slots::Start) == InvalidField);
 }
 
-TEST_CASE("The glider fields are appended at the end of the player fields", "[inventory_fields]")
+TEST_CASE("The glider and breath fields are appended at the end of the player fields", "[inventory_fields]")
 {
 	CHECK(object_fields::GliderSlot == object_fields::MaxVigor + 1);
-	CHECK(object_fields::PlayerFieldCount == object_fields::VisibleGlider_PROPERTIES + 1);
+	CHECK(object_fields::Breath == object_fields::VisibleGlider_PROPERTIES + 1);
+	CHECK(object_fields::PlayerFieldCount == object_fields::BreathRate + 1);
 }
 
 TEST_CASE("A change of the glider slot field counts as an equipment change", "[inventory_fields]")
