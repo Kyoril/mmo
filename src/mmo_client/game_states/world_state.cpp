@@ -2250,7 +2250,7 @@ namespace mmo
 		m_rayQuery->SetQueryMask(1);
 		m_rayQuery->SetDebugHitTestResults(true);
 
-		m_playerController = std::make_unique<PlayerController>(*m_scene, m_realmConnector, m_lootClient, m_vendorClient, m_trainerClient, m_spellCast, m_bankClient);
+		m_playerController = std::make_unique<PlayerController>(*m_scene, m_realmConnector, m_lootClient, m_vendorClient, m_trainerClient, m_spellCast, m_bankClient, m_questClient);
 		s_inputControl = m_playerController.get();
 		s_playerController = m_playerController.get();
 
