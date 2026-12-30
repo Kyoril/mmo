@@ -267,8 +267,14 @@ parked on another machine by hand: `git fetch origin refs/bugloop/bugfix/<id8>:b
 ## What is it doing right now?
 
 ```powershell
+python tools/bugs/bug_loop.py live            # follow it step by step; Ctrl+C ends the view, not the loop
 python tools/bugs/bug_loop.py status          # from the main checkout; --json for the raw file
 ```
+
+`live` shows every step, what Claude says and which files and commands it uses in the loop's worktree, and what
+the gate has built and tested; a step without news reports once a minute that it still runs. It only reads files
+(`status.json`, Claude Code's session transcripts, the gate's logs), so it works on a running loop. Triage and
+proposals run elsewhere and show as a step only. Results of tool calls are never shown.
 
 The loop rewrites `artifacts/bug-loop/status.json` at every stage change (`status-dry.json` in a
 dry run): its pid, the stage and since when (polling, triaging, preparing the worktree, fixing,

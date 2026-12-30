@@ -26,7 +26,7 @@ RUNTIME_ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
 import bugs  # noqa: E402
-from bugloop import ci, claude, config as loop_config, data_diff, github, gitops, loop, merge_resolve, notify, state as loop_state, status as loop_status, verification, winlock  # noqa: E402
+from bugloop import ci, claude, config as loop_config, data_diff, github, gitops, live, loop, merge_resolve, notify, state as loop_state, status as loop_status, verification, winlock  # noqa: E402
 
 
 def _logger(path):
@@ -119,6 +119,8 @@ def main(argv=None):
 	p_status = sub.add_parser("status", help="what the running loop is doing right now")
 	p_status.add_argument("--json", action="store_true", help="print the raw status.json")
 	p_status.add_argument("--dry-run", action="store_true", help="the shadow loop's status")
+	p_live = sub.add_parser("live", help="follow the running loop step by step (read-only, Ctrl+C ends it)")
+	p_live.add_argument("--seconds", type=float, help="stop after this time")
 	p_replay = sub.add_parser("replay", help="carry out the bug's newest maintainer refix/implement decision again")
 	p_replay.add_argument("bug_id")
 	args = parser.parse_args(argv)
@@ -140,6 +142,10 @@ def main(argv=None):
 		loop.request_replay(artifacts, args.bug_id)
 		print("replay requested for {}; the running loop carries it out at its next poll".format(args.bug_id))
 		return 0
+	if args.command == "live":
+		worktree_path = resolve_worktree(loop_config.load_config(os.path.join(HERE, "bug_loop.json")), repo, os.environ)
+		return live.follow(live.LiveView(artifacts, worktree_path, live.transcript_folder(worktree_path, os.environ),
+			lambda text: print(text, flush=True), loop.utcnow), time.sleep, args.seconds)
 	if args.command == "status":
 		snapshot = loop_status.read(artifacts, loop_status.DRY_STATUS_FILE if args.dry_run else loop_status.STATUS_FILE)
 		if args.json:
