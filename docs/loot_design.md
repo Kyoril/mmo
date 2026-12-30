@@ -76,3 +76,25 @@ Linen cloth (item 68) comes from two tables and no others, so its supply is tune
 Every hostile humanoid up to level 10 links exactly one of them, bosses included; beasts and demons link
 neither. Some level 11 undead of the Hollow Choir link entry 32 as well. Never add linen to another table.
 `tools/tests/test_humanoid_cloth_data.py` checks all of this.
+
+## Animal leather
+
+Leather comes from two tables of its own. Every animal links exactly one of them, bosses included;
+livestock that players cannot attack links none.
+
+| Loot entry | Content | Result per kill | Linked by |
+|---|---|---|---|
+| 79 *Animal Leather - Light - Level 1-4* | 1-2 scraps at 60 %, 1 light leather at 10 % | scraps 55 %, leather 5 % | animals below level 5 |
+| 80 *Animal Leather - Light - Level 5+* | 1-3 scraps at 65 %, 1-3 light leather at 50 % | scraps 40 %, leather 25 % | animals from level 5 on |
+
+The lowest level of a creature decides, so the level 4-5 *Forest Stag* links 79. Scraps and leather share
+one group and exclude each other: when both qualify, one of them is picked at random, which is why
+leather drops at half of its chance.
+
+Leather Scraps (item 362) carry the spell 2009, which combines three of them into one Light Leather
+(item 363). The scraps are the reagents of that spell. The item itself has `charges = 0`: `-1` would use
+up a fourth scrap.
+
+Light leather is the first tier. Animals of a later level band get better leather: scraps, leather, a
+combining spell and a table of their own, linked instead of 80, never in addition to it.
+`tools/tests/test_animal_leather_data.py` checks all of this and has to learn a new tier.

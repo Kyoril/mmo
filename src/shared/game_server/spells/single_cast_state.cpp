@@ -203,6 +203,17 @@ namespace mmo
 			// For channeled spells, apply effects immediately when the channel starts
 			if (m_spell.attributes(0) & spell_attributes::Channeled)
 			{
+				// Before anything is paid, see OnCastFinished.
+				if (!ConsumeItem())
+				{
+					// Unlike the two below, ConsumeItem reports nothing itself, and SpellStart already
+					// put up a cast bar.
+					m_countdown.Cancel();
+					m_hasFinished = true;
+					SendEndCast(spell_cast_result::FailedError);
+					return;
+				}
+
 				// Pay for the channel before announcing it. ChannelStart used to go out first, so a
 				// channel that could not be paid for was announced and then dropped with nothing but a
 				// SpellFailure, and clients kept showing it: only ChannelUpdate(0) ends a channel there.
@@ -218,16 +229,6 @@ namespace mmo
 					m_countdown.Cancel();
 					m_hasFinished = true;
 					NotifyCastEnded(false);
-					return;
-				}
-
-				if (!ConsumeItem())
-				{
-					// Unlike the two above, ConsumeItem reports nothing itself, and SpellStart already
-					// put up a cast bar.
-					m_countdown.Cancel();
-					m_hasFinished = true;
-					SendEndCast(spell_cast_result::FailedError);
 					return;
 				}
 
@@ -1653,17 +1654,21 @@ namespace mmo
 			}
 		}
 
+		// Before anything is paid: a cast whose item is gone must not cost anything. The item can also be
+		// one of its own reagents (scraps combined into leather), so paying may destroy it, which is no
+		// reason to fail afterwards.
+		if (!ConsumeItem())
+		{
+			SendEndCast(spell_cast_result::FailedError);
+			return;
+		}
+
 		if (!ConsumePower()) 
 		{
 			return;
 		}
 
 		if (!ConsumeReagents()) 
-		{
-			return;
-		}
-
-		if (!ConsumeItem()) 
 		{
 			return;
 		}
