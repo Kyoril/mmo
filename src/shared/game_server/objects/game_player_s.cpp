@@ -1071,6 +1071,45 @@ namespace mmo
 		return static_cast<uint8>(std::min(cost, 255.0));
 	}
 
+	uint8 GamePlayerS::GetBagSlotCount(const bag_slot_kind::Type kind) const noexcept
+	{
+		return kind == bag_slot_kind::Realm ? GetRealmBagSlotCount() : GetExtraBagSlotCount();
+	}
+
+	buy_bag_slot_result::Type GamePlayerS::BuyBagSlot(const bag_slot_kind::Type kind, const uint8 expectedCount)
+	{
+		if (!IsAlive() || !GetWorldInstance())
+		{
+			return buy_bag_slot_result::NotNow;
+		}
+
+		const uint8 count = GetBagSlotCount(kind);
+		if (count != expectedCount)
+		{
+			return buy_bag_slot_result::OutOfDate;
+		}
+
+		const uint32 price = GetBagSlotPrice(kind, count);
+		if (price == 0)
+		{
+			return buy_bag_slot_result::AllBought;
+		}
+
+		if (!ConsumeMoney(price))
+		{
+			return buy_bag_slot_result::NotEnoughMoney;
+		}
+
+		UnlockNextBagSlot(kind);
+		return buy_bag_slot_result::Ok;
+	}
+
+	void GamePlayerS::UnlockNextBagSlot(const bag_slot_kind::Type kind)
+	{
+		const uint32 field = kind == bag_slot_kind::Realm ? object_fields::RealmBagSlotCount : object_fields::ExtraBagSlotCount;
+		Set<uint32>(field, GetBagSlotCount(kind) + 1);
+	}
+
 	bool GamePlayerS::HasMoney(const uint32 amount) const
 	{
 		return Get<uint32>(object_fields::Money) >= amount;

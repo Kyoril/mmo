@@ -665,6 +665,10 @@ namespace mmo
 				/// GAME MASTER. Sets the base swim speed of the own character. Payload: float units per second.
 				CheatSwimSpeed,
 
+				/// Buys the next bag slot of a kind. Handled by the world node. Payload: uint8 kind (bag_slot_kind),
+				/// uint8 number of bought slots of this kind the client believes to have.
+				BuyBagSlot,
+
 				/// Counter constant
 				Count_,
 			};
@@ -1186,6 +1190,10 @@ namespace mmo
 
 				/// Answer to GmNodeList. Payload: see game/shard_list.h.
 				GmNodeListResult,
+
+				/// Answer to BuyBagSlot. Payload: uint8 kind (bag_slot_kind), uint8 result (buy_bag_slot_result),
+				/// uint8 number of bought slots of this kind.
+				BuyBagSlotResult,
 
 				/// Counter constant
 				Count_,

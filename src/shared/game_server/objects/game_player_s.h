@@ -15,6 +15,7 @@
 #include "game_server/trade_skill_book.h"
 #include "game_server/quest_status_data.h"
 #include "game_server/pets/persistent_pet.h"
+#include "game/bag_slots.h"
 #include "game/pet_defines.h"
 #include "game/pet_packets.h"
 #include "game/quest.h"
@@ -344,6 +345,14 @@ namespace mmo
 		{
 			return static_cast<uint8>(Get<uint32>(object_fields::RealmBagSlotCount));
 		}
+
+		/// Gets the number of bought bag slots of a kind.
+		uint8 GetBagSlotCount(bag_slot_kind::Type kind) const noexcept;
+
+		/// Buys the next bag slot of a kind. Anything but Ok changes nothing.
+		/// @param kind The kind of the slot.
+		/// @param expectedCount How many slots of this kind the client believes to have, so that a repeated request does not buy another one.
+		buy_bag_slot_result::Type BuyBagSlot(bag_slot_kind::Type kind, uint8 expectedCount);
 
 		/// Notifies the network layer that the player used a mailbox world object.
 		void NotifyMailboxUsed(const uint64 mailboxGuid) const
@@ -1046,6 +1055,9 @@ namespace mmo
 
 		/// Does the work of ApplyAttributeSpending except for refreshing the attribute stages.
 		bool ReplayAttributeSpending(const CharacterClassData& classData);
+
+		/// Unlocks the next bag slot of a kind. Whether there is one, and the payment, are up to the caller.
+		void UnlockNextBagSlot(bag_slot_kind::Type kind);
 
 	private:
 		String m_name;

@@ -576,3 +576,120 @@ TEST_CASE("An item that comes back from a refused mail returns to its realm bag"
 
 	CHECK(f.CountAndVerify()[ClothId] == 5);
 }
+
+TEST_CASE("The price of a bag slot depends on its kind and on how many there are", "[bag_slots]")
+{
+	CHECK(GetBagSlotPrice(bag_slot_kind::Character, 0) == 5000);
+	CHECK(GetBagSlotPrice(bag_slot_kind::Character, 1) == 20000);
+	CHECK(GetBagSlotPrice(bag_slot_kind::Character, 2) == 100000);
+	CHECK(GetBagSlotPrice(bag_slot_kind::Character, 3) == 250000);
+	CHECK(GetBagSlotPrice(bag_slot_kind::Character, 4) == 0);
+
+	CHECK(GetBagSlotPrice(bag_slot_kind::Realm, 0) == 100000);
+	CHECK(GetBagSlotPrice(bag_slot_kind::Realm, 1) == 500000);
+	CHECK(GetBagSlotPrice(bag_slot_kind::Realm, 2) == 1000000);
+	CHECK(GetBagSlotPrice(bag_slot_kind::Realm, 3) == 2000000);
+	CHECK(GetBagSlotPrice(bag_slot_kind::Realm, 4) == 0);
+
+	CHECK(GetBagSlotPrice(bag_slot_kind::Count_, 0) == 0);
+}
+
+TEST_CASE("Buying a bag slot takes its price and unlocks the next one", "[bag_slots]")
+{
+	BagSlotFixture f;
+	const auto kind = GENERATE(bag_slot_kind::Character, bag_slot_kind::Realm);
+	const bool isRealm = kind == bag_slot_kind::Realm;
+	const auto other = isRealm ? bag_slot_kind::Character : bag_slot_kind::Realm;
+	const uint32 price = isRealm ? 100000 : 5000;
+	const InventorySlot slot = Slot(Main, isRealm ? RealmBag : ExtraBag);
+	CAPTURE(kind);
+
+	f.Give(BagId, 1);
+	f.player->Set<uint32>(object_fields::Money, price + 7);
+	REQUIRE(f.Swap(Slot(Main, Pack), slot).GetError() == inventory_change_failure::MustPurchaseThatBagSlot);
+
+	CHECK(f.player->BuyBagSlot(kind, 0) == buy_bag_slot_result::Ok);
+	CHECK(f.player->Get<uint32>(object_fields::Money) == 7);
+	CHECK(f.player->GetBagSlotCount(kind) == 1);
+	CHECK(f.player->GetBagSlotCount(other) == 0);
+	CHECK(f.Swap(Slot(Main, Pack), slot).IsSuccess());
+}
+
+TEST_CASE("A purchase that is refused changes nothing", "[bag_slots]")
+{
+	BagSlotFixture f;
+	uint32 money = 10000000;
+	uint8 characterSlots = 0;
+
+	SECTION("One copper is missing")
+	{
+		money = 4999;
+		f.player->Set<uint32>(object_fields::Money, money);
+		CHECK(f.player->BuyBagSlot(bag_slot_kind::Character, 0) == buy_bag_slot_result::NotEnoughMoney);
+	}
+
+	SECTION("The same request comes twice")
+	{
+		f.player->Set<uint32>(object_fields::Money, money);
+		CHECK(f.player->BuyBagSlot(bag_slot_kind::Character, 0) == buy_bag_slot_result::Ok);
+		CHECK(f.player->BuyBagSlot(bag_slot_kind::Character, 0) == buy_bag_slot_result::OutOfDate);
+		money -= 5000;
+		characterSlots = 1;
+	}
+
+	SECTION("The client expects more slots than there are")
+	{
+		f.player->Set<uint32>(object_fields::Money, money);
+		CHECK(f.player->BuyBagSlot(bag_slot_kind::Character, 1) == buy_bag_slot_result::OutOfDate);
+	}
+
+	SECTION("The character is dead")
+	{
+		f.player->Set<uint32>(object_fields::Money, money);
+		f.player->Set<uint32>(object_fields::Health, 0);
+		CHECK(f.player->BuyBagSlot(bag_slot_kind::Character, 0) == buy_bag_slot_result::NotNow);
+	}
+
+	SECTION("The kind is unknown")
+	{
+		f.player->Set<uint32>(object_fields::Money, money);
+		CHECK(f.player->BuyBagSlot(bag_slot_kind::Count_, 0) != buy_bag_slot_result::Ok);
+		CHECK(f.player->BuyBagSlot(static_cast<bag_slot_kind::Type>(255), 0) != buy_bag_slot_result::Ok);
+	}
+
+	CHECK(f.player->Get<uint32>(object_fields::Money) == money);
+	CHECK(f.player->GetExtraBagSlotCount() == characterSlots);
+	CHECK(f.player->GetRealmBagSlotCount() == 0);
+}
+
+TEST_CASE("A character that is not in the world buys no bag slot", "[bag_slots]")
+{
+	BagSlotFixture f;
+	GamePlayerS player(f.project, f.timers);
+	player.Initialize();
+	player.Set<uint32>(object_fields::Health, 1);
+	player.Set<uint32>(object_fields::Money, 5000);
+
+	CHECK(player.BuyBagSlot(bag_slot_kind::Character, 0) == buy_bag_slot_result::NotNow);
+	CHECK(player.Get<uint32>(object_fields::Money) == 5000);
+	CHECK(player.GetExtraBagSlotCount() == 0);
+}
+
+TEST_CASE("There are four bag slots of each kind to buy", "[bag_slots]")
+{
+	BagSlotFixture f;
+	const auto kind = GENERATE(bag_slot_kind::Character, bag_slot_kind::Realm);
+	CAPTURE(kind);
+	f.player->Set<uint32>(object_fields::Money, 4000000);
+
+	for (uint8 count = 0; count < 4; ++count)
+	{
+		REQUIRE(f.player->BuyBagSlot(kind, count) == buy_bag_slot_result::Ok);
+	}
+	const uint32 money = f.player->Get<uint32>(object_fields::Money);
+	CHECK(money == 4000000 - (kind == bag_slot_kind::Realm ? 3600000 : 375000));
+
+	CHECK(f.player->BuyBagSlot(kind, 4) == buy_bag_slot_result::AllBought);
+	CHECK(f.player->Get<uint32>(object_fields::Money) == money);
+	CHECK(f.player->GetBagSlotCount(kind) == 4);
+}

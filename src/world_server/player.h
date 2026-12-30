@@ -9,6 +9,7 @@
 #include <utility>
 #include "vector_sink.h"
 #include "game_server/character_data.h"
+#include "game/bag_slots.h"
 #include "game/bank.h"
 #include "game/chat_type.h"
 #include "game/character_transit.h"
@@ -776,6 +777,14 @@ namespace mmo
 		/// @param contentReader Reader object used to read the packets content bytes.
 		void OnBuyBankBagSlot(uint16 opCode, uint32 size, io::Reader& contentReader);
 
+		// Bag slot handler, implemented in player_bag_slot_handlers.cpp
+
+		/// Handles the client's request to buy another bag slot, of the character or for realm bags.
+		///	@param opCode The op code of the packet.
+		///	@param size The size of the packet content in bytes, excluding the packet header.
+		/// @param contentReader Reader object used to read the packets content bytes.
+		void OnBuyBagSlot(uint16 opCode, uint32 size, io::Reader& contentReader);
+
 		// Mail handlers, implemented in player_mail_handlers.cpp
 
 		/// Handles the client's request to send a mail. Escrows money and items before the
@@ -1172,6 +1181,8 @@ namespace mmo
 		void SendShowBank(uint64 bankerGuid);
 
 		void SendBuyBankBagSlotResult(buy_bank_bag_slot_result::Type result);
+
+		void SendBuyBagSlotResult(bag_slot_kind::Type kind, buy_bag_slot_result::Type result);
 
 		/// @brief Returns true if the player currently has access to his bank through a nearby, alive banker npc.
 		[[nodiscard]] bool IsBankAccessible() const;

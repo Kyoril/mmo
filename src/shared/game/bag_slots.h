@@ -7,6 +7,77 @@
 
 namespace mmo
 {
+	/// The kinds of bag slots that can be bought.
+	namespace bag_slot_kind
+	{
+		enum Type : uint8
+		{
+			/// An additional bag slot of the character.
+			Character,
+
+			/// A realm bag slot, which the characters of an account share.
+			Realm,
+
+			/// Counter constant
+			Count_
+		};
+	}
+
+	/// The answers to the request for another bag slot.
+	namespace buy_bag_slot_result
+	{
+		enum Type : uint8
+		{
+			/// The slot is paid and unlocked.
+			Ok,
+
+			/// There is no further slot of this kind.
+			AllBought,
+
+			/// The character cannot pay the price.
+			NotEnoughMoney,
+
+			/// The client expected another number of slots, for example because it asked twice.
+			OutOfDate,
+
+			/// The character is dead or not in the world.
+			NotNow
+		};
+	}
+
+	/// Gets the price of a bag slot.
+	/// @param kind The kind of the slot.
+	/// @param slotIndex Counts the bought slots of this kind from 0.
+	/// @returns The price in copper, or 0 if there is no such slot.
+	constexpr uint32 GetBagSlotPrice(const bag_slot_kind::Type kind, const uint8 slotIndex)
+	{
+		constexpr uint32 characterPrices[player_extra_bag_slots::Count_] =
+		{
+			5000,		// 50 silver
+			20000,		// 2 gold
+			100000,		// 10 gold
+			250000		// 25 gold
+		};
+
+		constexpr uint32 realmPrices[player_realm_bag_slots::Count_] =
+		{
+			100000,		// 10 gold
+			500000,		// 50 gold
+			1000000,	// 100 gold
+			2000000		// 200 gold
+		};
+
+		switch (kind)
+		{
+		case bag_slot_kind::Character:
+			return slotIndex < player_extra_bag_slots::Count_ ? characterPrices[slotIndex] : 0;
+		case bag_slot_kind::Realm:
+			return slotIndex < player_realm_bag_slots::Count_ ? realmPrices[slotIndex] : 0;
+		default:
+			return 0;
+		}
+	}
+
 	/// Checks whether a bag slot of bag 255 is unlocked. The first bag slots of a character always are.
 	/// @param subslot The slot of bag 255.
 	/// @param extraBagSlotCount How many of the additional bag slots are unlocked.
