@@ -13,6 +13,8 @@ class LoopConfig:
 	poll_seconds: int = 1800
 	autoship_cap_per_day: int = 5
 	invocation_budget_per_day: int = 40
+	# Wishes the loop writes a proposal for per UTC day; each costs one Claude call.
+	proposal_cap_per_day: int = 50
 	freeze_start_utc: str = "21:30"
 	freeze_end_utc: str = "23:59"
 	max_changed_lines: int = 150

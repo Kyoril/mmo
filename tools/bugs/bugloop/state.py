@@ -15,9 +15,13 @@ _DEFAULT = {
 	"day": "",
 	"invocations": 0,
 	"autoships": 0,
+	# Claude calls for proposals today.
+	"proposals": 0,
 	"outcomes": [],
 	"attempts": {},
 	"triage_failures": {},
+	# Wish -> proposals that failed so far; dropped once one is stored.
+	"proposal_failures": {},
 	"fix_queue": [],
 	"ship_queue": [],
 	"seen_red_reports": [],
@@ -80,6 +84,7 @@ class LoopState:
 			self.data["day"] = today
 			self.data["invocations"] = 0
 			self.data["autoships"] = 0
+			self.data["proposals"] = 0
 			self.data["outcomes"] = []
 
 	def save(self):
@@ -111,6 +116,7 @@ class LoopState:
 		"""A bug the user set back to `new` gets a fresh attempt."""
 		self.data["attempts"].pop(bug_id, None)
 		self.data["triage_failures"].pop(bug_id, None)
+		self.data["proposal_failures"].pop(bug_id, None)
 
 	def triage_failed(self, bug_id):
 		count = self.data["triage_failures"].get(bug_id, 0) + 1

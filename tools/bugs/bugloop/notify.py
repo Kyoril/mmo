@@ -73,6 +73,10 @@ def feature_ready_message(notifier, bug_id, summary, branch):
 	return "**Feature ready for review** — {}\n{}\nBranch: `{}`".format(notifier.bug_link(bug_id), summary[:200], branch)
 
 
+def proposal_ready_message(notifier, bug_id, title, size):
+	return "**Proposal ready** — {}\n{} (size: {})".format(notifier.bug_link(bug_id), title[:200], size)
+
+
 def ci_red_message(notifier, ticket, workflow, step, run_url):
 	return "**develop is red** — {} failed{} ({})\nEmergency ticket: {}\nAuto-shipping is paused.".format(
 		workflow, " in step `{}`".format(step) if step else "", run_url, notifier.bug_link(ticket))

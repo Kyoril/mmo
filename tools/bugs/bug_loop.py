@@ -169,8 +169,8 @@ def main(argv=None):
 	worktree = gitops.Worktree(repo, resolve_worktree(config, repo, os.environ))
 	verifier = verification.Verifier(worktree, os.path.join(repo, "build"), timeout=config.step_timeout_seconds)
 	decoder = make_decoder(RUNTIME_ROOT, repo, log)
-	prompts = {name: _read(os.path.join("prompts", name + ".md")) for name in ("triage", "fix", "review", "merge", "merge_review")}
-	schemas = {name: json.loads(_read(os.path.join("schemas", name + ".json"))) for name in ("triage", "review", "merge_review")}
+	prompts = {name: _read(os.path.join("prompts", name + ".md")) for name in ("triage", "fix", "review", "merge", "merge_review", "proposal")}
+	schemas = {name: json.loads(_read(os.path.join("schemas", name + ".json"))) for name in ("triage", "review", "merge_review", "proposal")}
 	worktree.resolver = merge_resolve.ConflictResolver(gitops.run_git, runner, prompts, schemas,
 		budget_ok=lambda: state.budget_left(config.invocation_budget_per_day, needed=2),
 		timeout=config.step_timeout_seconds, max_usd=config.merge_max_usd, log=log, decoder=decoder)
