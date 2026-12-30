@@ -338,6 +338,12 @@ class Worktree:
 					"--src-prefix=a/{}/".format(sub), "--dst-prefix=b/{}/".format(sub), old, new, cwd=self.sub_path(sub)))
 		return "\n".join(part for part in parts if part)
 
+	def schema_sources(self, rev):
+		"""{file name: text} of the game data schemas at `rev`."""
+		folder = "src/shared/proto_data/"
+		names = [path[len(folder):] for path in self.git("ls-tree", "--name-only", rev, "--", folder).splitlines() if path.endswith(".proto")]
+		return {name: self.file_bytes(rev, folder + name).decode("utf-8") for name in names}
+
 	def file_bytes(self, rev, path):
 		repo, relative = self.path, path
 		for sub in self.submodules:

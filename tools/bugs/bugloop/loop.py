@@ -12,7 +12,7 @@ import re
 import traceback
 import urllib.error
 
-from . import ci_runs, gamedata_text, github, gitops, guard, inputs, notify, state as loop_state, status as loop_status, verdicts, verification
+from . import ci_runs, gamedata_text, github, gitops, guard, inputs, notify, proto_additions, state as loop_state, status as loop_status, verdicts, verification
 from .claude import PROPOSAL_TOOLS, REVIEW_TOOLS, TRIAGE_TOOLS, ClaudeError, ClaudeUnavailable
 
 CO_AUTHOR = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -135,13 +135,14 @@ def proof_exempt(changes):
 # Park reasons the fixer can repair on its own branch: what the reviewer found, a regression proof
 # that failed or is missing, a red gate, a fixer that was only fairly sure. Everything else (the
 # guard, a design question, a weakened security property, an unusable review) needs the maintainer.
-SELF_CORRECTABLE = ("proof: ", "the fast gate is red", "fixer confidence is medium")
+SELF_CORRECTABLE = ("proof: ", "the fast gate is red", "fixer confidence is medium",
+	"guard: " + guard.SCHEMA_VIOLATION)
 NOT_SELF_CORRECTABLE = ("review: design question", "review: the diff reduces a security")
 
 
 def self_correctable(reasons):
-	"""True when every reason (the feature approval aside) is one a further fix round can repair."""
-	relevant = [reason for reason in reasons if reason != FEATURE_REASON]
+	"""True when every reason (the feature approval and new data fields aside) is one a further fix round can repair."""
+	relevant = [reason for reason in reasons if reason != FEATURE_REASON and not reason.startswith("guard: " + guard.SCHEMA_ADDED)]
 	if not relevant:
 		return False
 	for reason in relevant:
@@ -791,11 +792,13 @@ class BugLoop:
 
 	# ---- fix
 
-	def _fix(self, bug_id, guidance=None, feature=None, emergency=None, self_correct=False):
+	def _fix(self, bug_id, guidance=None, feature=None, emergency=None, self_correct=False, rebuild=False):
 		"""`emergency` is the CI context of the red phase when bug_id is its emergency ticket: the
 		fixer then sees only the loop's CI task and log, and a locally green fix goes to CI, not develop.
 		`self_correct`: an automatic round on the candidate's branch; the fixer sees the park reasons
-		of the previous round as untrusted findings (PREVIOUS ATTEMPT), never as maintainer guidance."""
+		of the previous round as untrusted findings (PREVIOUS ATTEMPT), never as maintainer guidance.
+		`rebuild`: such a round for a wish whose build must not be parked as it is; without a better
+		one the wish goes back to where `implement` can be chosen, like a failed first build."""
 		if not valid_bug_id(bug_id):
 			self.state.drop_fix(bug_id)
 			self.log("dropping a queued fix with a malformed bug id: {!r}".format(bug_id)[:200])
@@ -821,8 +824,8 @@ class BugLoop:
 		# a failed feature run goes back to where `implement` can be chosen again; a failed
 		# emergency run goes back to `triaged`, where the loop retries it while attempts remain;
 		# any other failed fix goes to the maintainer's needs-info list (the loop never polls `triaged`).
-		failed_status = "pr_open" if guidance or self_correct else "triaged"
-		fresh_feature = bool(feature) and not guidance and not self_correct
+		failed_status = "pr_open" if (guidance or self_correct) and not rebuild else "triaged"
+		fresh_feature = rebuild or bool(feature) and not guidance and not self_correct
 		if fresh_feature:
 			failed_fields = {"triage": {"category": "design_request"}}
 			again = "; decide again"
@@ -950,10 +953,20 @@ class BugLoop:
 		changes = self.worktree.changes(base, head)
 		diff_text = self.worktree.unified_diff(base, head)
 		self._write(bug_id, "diff.patch", diff_text)
+		wish = self.state.is_feature(bug_id) and emergency is None
 		guard_result = guard.evaluate(changes, diff_text,
 			load_data=lambda path: (self.worktree.file_bytes(base, path), self.worktree.file_bytes(head, path)),
-			decoder=self.decoder, max_lines=self.config.max_changed_lines, max_entries=self.config.max_changed_data_entries)
+			decoder=self.decoder, max_lines=self.config.max_changed_lines, max_entries=self.config.max_changed_data_entries,
+			feature=wish, check_schema=lambda: proto_additions.check(self.worktree.schema_sources(base), self.worktree.schema_sources(head),
+				getattr(self.decoder, "protoc", None)))
 		self._write(bug_id, "guard.json", guard_result)
+		violations = ["guard: " + reason for reason in guard_result["reasons"] if reason.startswith(guard.SCHEMA_VIOLATION)]
+		if violations:
+			# Never parked: shipping it would make existing game data unreadable. No review, no gate either.
+			self._write(bug_id, "decision.json", {"reasons": violations, "head": None})
+			if not self._self_correct(bug_id, branch, violations, guidance, feature, rebuild=True):
+				self._schema_rejected(bug_id, branch, violations)
+			return
 		if len(diff_text) > inputs.DIFF_LIMIT:
 			# The reviewer would only see a truncated diff; nothing that large ships unreviewed.
 			reasons = ["diff too large for review ({} characters, limit {})".format(len(diff_text), inputs.DIFF_LIMIT)]
@@ -1051,7 +1064,14 @@ class BugLoop:
 		self._park(bug_id, branch, blockers + [MANDATE_GAVE_UP + "; decide again"] + [
 			reason for reason in reasons if reason not in blockers], review)
 
-	def _self_correct(self, bug_id, branch, reasons, guidance, feature):
+	def _schema_rejected(self, bug_id, branch, violations):
+		self._drop_queued_ship(bug_id)
+		self._delete_backup(branch)
+		self._release(bug_id, "triaged", "the build changed the game data schema beyond additions; decide again: " + "; ".join(violations),
+			triage={"category": "design_request"}, prUrl="")
+		self._finish(bug_id, "needs-info", reason="schema change beyond additions")
+
+	def _self_correct(self, bug_id, branch, reasons, guidance, feature, rebuild=False):
 		"""Runs another fix round on the branch instead of parking, when the fixer can repair every
 		reason itself and rounds and budget are left. True when it took over the bug."""
 		if not self_correctable(reasons):
@@ -1066,9 +1086,14 @@ class BugLoop:
 		self.state.save()
 		self.log("bug {}: self-correcting, round {} of {}: {}".format(bug_id, round_no, self.config.self_correct_rounds,
 			"; ".join(reasons)[:500]))
+		note = "self-correcting (round {} of {}): {}".format(round_no, self.config.self_correct_rounds, "; ".join(reasons))[:1800]
+		if rebuild:
+			# Nothing here may be offered for shipping, so an interrupted round leaves an unanswered wish.
+			self._release(bug_id, "triaged", note, triage={"category": "design_request"}, prUrl="")
+			self._fix(bug_id, guidance=guidance, feature=feature, self_correct=True, rebuild=True)
+			return True
 		# Parked on paper first: an interrupted or failed round leaves a reviewable candidate behind.
-		self._update(bug_id, status="pr_open", prUrl="branch:" + branch, release_claim=True,
-			note="self-correcting (round {} of {}): {}".format(round_no, self.config.self_correct_rounds, "; ".join(reasons))[:1800])
+		self._update(bug_id, status="pr_open", prUrl="branch:" + branch, release_claim=True, note=note)
 		self._upload_diff(bug_id)
 		self._backup_branch(bug_id, branch)
 		self._fix(bug_id, guidance=guidance, feature=feature, self_correct=True)
@@ -1932,10 +1957,10 @@ class BugLoop:
 			if phase is not None:
 				phase["attempts"] = max(0, phase.get("attempts", 1) - 1)
 			self._safe_release(bug_id, waiting + "the emergency fix runs once it is back")
-		elif self_correct:
+		elif self_correct and not fresh_feature:
 			self._safe_release(bug_id, waiting + "the candidate on the branch waits for a decision", status="pr_open")
 		elif fresh_feature:
-			self._approval_waits(bug_id, feature, waiting + "your approved wish is built once it is back")
+			self._approval_waits(bug_id, "\n\n".join(filter(None, (feature, guidance))), waiting + "your approved wish is built once it is back")
 		elif guidance:
 			self.state.data["refix_rounds"][bug_id] = max(0, self.state.refix_count(bug_id) - 1)
 			self._defer_decision(bug_id, "refix", guidance)

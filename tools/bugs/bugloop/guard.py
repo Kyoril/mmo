@@ -76,6 +76,11 @@ PROTECTED_PREFIXES = (
 	".github/", ".claude/", ".agents/", "deploy/", "cmake/", "deps/",
 	"CLAUDE.md", "compose.yml", ".gitmodules", ".gitignore",
 )
+# The game data schemas: protected, except that an approved wish may add to them (proto_additions.py).
+SCHEMA_FILE = re.compile(r"^src/shared/proto_data/[A-Za-z0-9_]+\.proto$")
+# What such a change did wrong; never shippable, so the loop does not park a candidate with it.
+SCHEMA_VIOLATION = "schema: "
+SCHEMA_ADDED = "adds data fields: "
 PROTECTED_NAMES = re.compile(
 	r"(^|/)Dockerfile|(^|/)CMakeLists\.txt$|\.sql$|cheat|dev_(handlers|commands?)|gm_level|rate_limit"
 	r"|(^|[/_])(auth|srp|session|connector|connection)[_./]|(^|/)login_",
@@ -588,8 +593,12 @@ def is_advisory(reason):
 	return path.startswith(CLIENT_DATA_PREFIX) and finding == "binary file changed"
 
 
-def evaluate(changes, diff_text, load_data=None, decoder=None, max_lines=150, max_entries=5, max_test_lines=MAX_TEST_LINES):
+def evaluate(changes, diff_text, load_data=None, decoder=None, max_lines=150, max_entries=5, max_test_lines=MAX_TEST_LINES,
+		feature=False, check_schema=None):
+	"""`feature`: the maintainer approved this as a wish (the loop's own knowledge, never the fixer's claim);
+	it may add to the game data schema, which `check_schema`, () -> (added, violations), judges."""
 	reasons = []
+	schema_changed = False
 	data = {}
 	changed_lines = 0
 	test_lines = 0
@@ -598,15 +607,19 @@ def evaluate(changes, diff_text, load_data=None, decoder=None, max_lines=150, ma
 	listed = {change.path for change in changes}
 	for change in changes:
 		path = change.path
+		schema = feature and check_schema is not None and SCHEMA_FILE.match(path) is not None
+		schema_changed = schema_changed or schema
 		if path in SUBMODULE_ROOTS:
 			reasons.append("{}: submodule pointer changed".format(path))
 		if path.startswith(TOOL_TESTS_PREFIX):
 			reasons.append("{}: tools/tests changes run on CI and gates; never auto-shipped".format(path))
-		if _protected(path):
+		if _protected(path) and not schema:
 			reasons.append("{}: protected path".format(path))
 		if _client_db_mirror(path, listed):
 			continue  # the editor file it is exported from is judged instead
-		if not _allowed(path):
+		if schema:
+			pass  # judged as a whole below
+		elif not _allowed(path):
 			reasons.append("{}: outside the auto-ship allow-list".format(path))
 		elif not _suffix_allowed(path) and not TEST_CMAKE.match(path):
 			reasons.append("{}: file type not allowed to auto-ship here".format(path))
@@ -622,6 +635,14 @@ def evaluate(changes, diff_text, load_data=None, decoder=None, max_lines=150, ma
 			test_lines += change.added + change.removed
 		else:
 			changed_lines += change.added + change.removed
+	if schema_changed:
+		try:
+			added, violations = check_schema()
+		except Exception as error:  # an unknown answer is no permission
+			added, violations = [], ["cannot be checked: {}".format(str(error)[:300])]
+		if added:
+			reasons.append(SCHEMA_ADDED + "; ".join(added[:20]) + (" and {} more".format(len(added) - 20) if len(added) > 20 else ""))
+		reasons.extend(SCHEMA_VIOLATION + violation for violation in violations[:20])
 	if not changes:
 		reasons.append("empty diff")
 	elif not any(is_production(change.path) for change in changes):

@@ -656,6 +656,36 @@ class DataRules(unittest.TestCase):
 		self.assertFalse(result["auto_ship_allowed"])
 
 
+class SchemaTests(unittest.TestCase):
+	PATH = "src/shared/proto_data/items.proto"
+
+	def run_schema(self, path=PATH, feature=True, result=(["Item.dye = 9 (optional uint32)"], [])):
+		def check():
+			if isinstance(result, Exception):
+				raise result
+			return result
+
+		diff = raw_diff(path, (3, 0, 4, 1, [], ["	optional uint32 dye = 9;"]))
+		return guard.evaluate([FileChange(path, 1, 0, False)], diff, feature=feature, check_schema=check)["reasons"]
+
+	def test_an_approved_wish_may_add_fields(self):
+		self.assertEqual(self.run_schema(), ["adds data fields: Item.dye = 9 (optional uint32)"])
+
+	def test_a_violation_is_named(self):
+		self.assertEqual(self.run_schema(result=([], ["Item.id was removed"])), ["schema: Item.id was removed"])
+
+	def test_a_check_that_fails_is_a_violation(self):
+		self.assertTrue(self.run_schema(result=RuntimeError("git"))[0].startswith("schema: cannot be checked"))
+
+	def test_without_an_approval_the_folder_stays_closed(self):
+		self.assertIn(self.PATH + ": protected path", self.run_schema(feature=False))
+
+	def test_everything_else_there_and_elsewhere_stays_closed(self):
+		for path in ("src/shared/proto_data/project.cpp", "src/shared/proto_data/CMakeLists.txt", "src/shared/proto_data/sub/a.proto",
+				"src/shared/auth_protocol/a.proto"):
+			self.assertIn(path + ": protected path", self.run_schema(path=path))
+
+
 class ParserTests(unittest.TestCase):
 	def test_hunks_carry_path_context_and_lines(self):
 		hunks = guard.parse_unified_diff(ADMIN_BYPASS + BENIGN)

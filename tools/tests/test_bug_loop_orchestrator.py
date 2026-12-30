@@ -308,6 +308,11 @@ class FakeWorktree:
 	def unified_diff(self, base, head):
 		return self.diff
 
+	schemas = None
+
+	def schema_sources(self, rev):
+		return dict((self.schemas or {}).get(rev) or {})
+
 	def file_bytes(self, rev, path):
 		return FILES.get(rev, {}).get(path)
 

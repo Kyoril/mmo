@@ -306,5 +306,79 @@ class ApprovalTests(WishCase):
 		self.assertIn(whole, dict(self.runner.inputs)["fix"])
 
 
+
+PROTO = "src/shared/proto_data/items.proto"
+
+
+class DataFieldTests(WishCase):
+	"""An approved wish may add to the game data schema; anything else there never reaches the maintainer as shippable."""
+
+	def approved(self, *results, action="implement", category="design_request", status="triaged", **options):
+		"""`results`: what the schema check says about each build in turn."""
+		changes = base.BENIGN_CHANGES + [base.guard.FileChange(PROTO, 1, 0, False)]
+		diff = base.BENIGN_DIFF + "diff --git a/{0} b/{0}\n--- a/{0}\n+++ b/{0}\n@@ -40,0 +41 @@ message ItemEntry\n+\toptional uint32 dye = 90;\n".format(PROTO)
+		self.make(wish(BUG_ID, status=status, category=category, proposal={"state": "ready", "title": "x"}, featureDescription="Dyes.",
+			decision={"action": action, "guidance": "Dyes.", "decidedAt": "t", "consumedAt": None}), changes=changes, diff=diff, **options)
+		self.results = list(results)
+		patcher = base.mock.patch.object(loop.proto_additions, "check", lambda before, after, protoc: self.results.pop(0))
+		patcher.start()
+		self.addCleanup(patcher.stop)
+
+	ADDED = (["ItemEntry.dye = 90 (optional uint32)"], [])
+	BROKEN = ([], ["ItemEntry.name = 2 was removed or renumbered"])
+
+	def bug(self):
+		bug = self.api.bugs[BUG_ID]
+		return bug["status"], bug["triage"]["category"], bug.get("prUrl")
+
+	def test_an_addition_parks_and_is_named(self):
+		self.approved(self.ADDED)
+		self.loop.poll_once()
+		self.assertEqual(self.bug(), ("pr_open", "feature", "branch:" + base.BRANCH))
+		self.assertIn("adds data fields: ItemEntry.dye = 90", self.api.notes(BUG_ID)[-1])
+		self.assertNotIn("protected path", self.api.notes(BUG_ID)[-1])
+
+	def test_a_violation_is_repaired_by_the_loop(self):
+		self.approved(self.BROKEN, self.ADDED, self_correct_rounds=2)
+		self.worktree.branch_heads[base.BRANCH] = "head1"
+		self.runner.on_fix = lambda: (setattr(self.worktree, "head_", "head2"), self.worktree.branch_heads.update({base.BRANCH: "head2"})) \
+			if self.calls("fix") == 2 else None
+		self.loop.poll_once()
+		self.assertEqual(self.calls("fix"), 2)
+		self.assertIn("was removed or renumbered", self.runner.inputs[1][1])
+		self.assertEqual(self.calls("review"), 1)
+		self.assertEqual(self.bug(), ("pr_open", "feature", "branch:" + base.BRANCH))
+		self.assertFalse(any(fields.get("status") == "pr_open" for _, fields in self.api.updates[:-1]))
+
+	def test_a_violation_that_stays_goes_back_unbuilt(self):
+		self.approved(self.BROKEN)
+		self.loop.poll_once()
+		self.assertEqual(self.bug(), ("triaged", "design_request", ""))
+		self.assertIn("was removed or renumbered", self.api.notes(BUG_ID)[-1])
+		self.assertEqual(self.api.review_diffs, [])
+		self.assertEqual(self.calls("review"), 0)
+
+	def test_a_repair_round_that_fails_offers_no_branch(self):
+		self.approved(self.BROKEN, self_correct_rounds=2)
+		self.worktree.branch_heads[base.BRANCH] = "head1"
+		self.loop.poll_once()  # the second round leaves no new commit
+		self.assertEqual(self.calls("fix"), 2)
+		self.assertEqual(self.bug(), ("triaged", "design_request", ""))
+
+	def test_a_refix_that_breaks_the_schema_offers_no_branch(self):
+		self.approved(self.BROKEN, action="refix", category="feature", status="pr_open")
+		self.worktree.branch_heads[base.BRANCH] = "head0"
+		self.runner.on_fix = lambda: (setattr(self.worktree, "head_", "head1"), self.worktree.branch_heads.update({base.BRANCH: "head1"}))
+		self.loop.poll_once()
+		self.assertEqual(self.bug(), ("triaged", "design_request", ""))
+
+	def test_a_bug_fix_may_not_touch_the_schema(self):
+		self.approved(self.ADDED)
+		self.api.bugs[BUG_ID].update(status="new", triage=None, decision=None)
+		self.loop.poll_once()
+		self.assertIn(PROTO + ": protected path", self.api.notes(BUG_ID)[-1])
+		self.assertEqual(self.results, [self.ADDED])
+
+
 if __name__ == "__main__":
 	unittest.main()
