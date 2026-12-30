@@ -12,14 +12,14 @@ services:
       - PORTAINER_TOKEN=${PORTAINER_TOKEN}
       - PORTAINER_STACK_ID=${PORTAINER_STACK_ID}
       - PORTAINER_ENDPOINT_ID=${PORTAINER_ENDPOINT_ID}
-      - WAIT_SERVICES=realm_server_01,world_node_01
+      - WAIT_SERVICES=realm_server_01,world_node_01,world_node_02
       - REALMS=${REALMS}
       - LOGIN_URL=http://mmo-dev-login:8090
       - LOGIN_PASSWORD=${LOGIN_PASSWORD}
-      - MYSQL_HOST=host.docker.internal
+      - MYSQL_HOST=mysql
       - MYSQL_USER=${MYSQL_USER}
       - MYSQL_PASSWORD=${MYSQL_PASSWORD}
-      - BACKUP_DATABASES=mmo_login,mmo_realm_01
+      - BACKUP_DATABASES=mmo_login,${REALM_MYSQL_DATABASE:?}
       - MAINTENANCE_AT=04:45
       # Starts the nightly build; GITHUB_TOKEN then needs Actions: write (docs/deployment.md).
       - NIGHTLY_AT=23:00

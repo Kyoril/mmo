@@ -249,6 +249,8 @@ To go back, empty `NODE_PUBLIC_ADDRESS` and restart the node.
 
 ## Before `SHARDS_MAX_PER_MAP` is raised in production
 
+Production runs two nodes with a public address and up to two shards per map. Before there are more:
+
 - `bot_swarm` has to measure how many players a shard and a node carry. The limits above are estimates.
 - Every node needs a public address, else group invitations cost a loading screen.
 

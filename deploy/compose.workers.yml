@@ -11,6 +11,8 @@ x-worker: &worker
   depends_on:
     data-service:
       condition: service_completed_successfully
+    mysql:
+      condition: service_healthy
   extra_hosts:
     host.docker.internal: "172.17.0.1"
   networks:
@@ -27,12 +29,12 @@ x-worker-environment: &worker-environment
   REALM_MAX_PLAYERS: 5000
   # As for the hub.
   LOGIN_HOST_NAME: mmo-dev-login
-  LOGIN_REALM_NAME: REALM_NAME
-  LOGIN_REALM_PASSWORD_HASH: REALM_PASSWORD_HASH_SHA1
-  MYSQL_DATABASE: mmo_realm_01
-  MYSQL_HOST_NAME: host.docker.internal
-  MYSQL_PASSWORD: MYSQL_PASSWORD
-  MYSQL_USER_NAME: MYSQL_USER
+  LOGIN_REALM_NAME: ${REALM_NAME:?}
+  LOGIN_REALM_PASSWORD_HASH: ${REALM_PASSWORD_HASH:?}
+  MYSQL_DATABASE: ${REALM_MYSQL_DATABASE:?}
+  MYSQL_HOST_NAME: mysql
+  MYSQL_PASSWORD: ${LOGIN_MYSQL_PASSWORD:?}
+  MYSQL_USER_NAME: ${LOGIN_MYSQL_USER:?}
   DATA_DIR: /server-data/data
 
 services:
