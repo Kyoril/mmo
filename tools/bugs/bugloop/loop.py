@@ -55,6 +55,8 @@ MERGE_GATE_RED = "the fast gate on the merge is red"
 # The gate on the merge ran out of time: nothing is known about the fix (on 2026-11-26 a gate of more than
 # an hour, 37 minutes of it tool tests, parked four ships as "red").
 GATE_TIMEOUT_REASON = "the fast gate on the merge timed out"
+# How often an entry of the picture queue may fail outside its counted attempts (branch gone, API refuses) before it is dropped.
+PICTURE_STUCK_LIMIT = 20
 # How much of the earlier diff a restarted refix sees.
 EARLIER_DIFF_LIMIT = 40000
 # Every feature parks for the maintainer: only a hash-bound "ship" decision merges one.
@@ -858,7 +860,7 @@ class BugLoop:
 		bug_id = min(queue, key=lambda key: queue[key]["since"])
 		item = queue[bug_id]
 		failed = {"head": item["head"], "state": "none", "reason": pictures.GAVE_UP.format(self.config.picture_attempts), "items": []}
-		session = None
+		session, counted = None, False
 		try:
 			self._check_wanted(bug_id, item)
 			if item["attempts"] >= self.config.picture_attempts:
@@ -867,6 +869,7 @@ class BugLoop:
 				return True
 			# Counted first: a loop that dies in here must not try forever.
 			item["attempts"] += 1
+			counted = True
 			self.state.save()
 			self._stage("picturing", bug_id, item["branch"])
 			self._prepare_worktree()
@@ -896,14 +899,32 @@ class BugLoop:
 			item["error"] = str(error)[:1000]
 			if session is not None:
 				session.forget_orders()
+			if not counted:
+				return self._picture_stuck(bug_id, item)
 			if item["attempts"] < self.config.picture_attempts:
 				return False
 		try:
 			self._publish_pictures(bug_id, item, failed, {}, "pictures-failed")
 			return True
-		except Exception:
+		except Exception as error:
 			self.log(traceback.format_exc())
+			item["error"] = str(error)[:1000]
+			return self._picture_stuck(bug_id, item)
+
+	def _picture_stuck(self, bug_id, item):
+		"""An entry that failed outside its attempts goes to the end of the queue, and leaves it when that never ends."""
+		item["stuck"] = item.get("stuck", 0) + 1
+		item["since"] = self.clock().isoformat()
+		if item["stuck"] < PICTURE_STUCK_LIMIT:
+			self.state.save()
 			return False
+		self.state.data["pictures"].pop(bug_id, None)
+		self.state.record(bug_id, "pictures-failed", reason="", error=item.get("error", ""))
+		self.state.save()
+		self.log("bug {}: its pictures are given up: {}".format(bug_id, item.get("error", "")))
+		if item["ready"]:
+			self._send_feature_ready(bug_id, item["branch"])
+		return True
 
 	def _picture_session(self, bug_id, item):
 		return pictures.Session(self._bug_dir(bug_id), os.path.join(self.artifacts_dir, "_gamedata_pictures"), self.runner, self.prompts,

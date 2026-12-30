@@ -114,7 +114,7 @@ The feedback loop takes its pictures with these options; they work together with
 - `--sandbox` is for scenarios nobody has read: no `io`, `os` (except `clock` and `time`), `package` or `debug`, no
   bytecode, `dofile` only from the scenario folder, screenshots only into `--out`, 512 MB of memory. An endless loop has to
   be stopped from outside.
-- `--require-frame <name>` exits with 3 if that frame does not exist, even if the scenario failed because of that, and
+- `--require-frame <name>` exits with 4 if that frame does not exist, even if the scenario failed because of that, and
   reports an error if it is hidden. 0 is a good picture, 1 one with errors (see `status.json`).
 - `ui_test --compare a.png b.png` prints `{"sameSize": true, "changed": 0.25}`, the share of visibly different pixels.
 

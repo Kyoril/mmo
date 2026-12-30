@@ -32,7 +32,7 @@ SCENARIOS = "tools/ui_test/scenarios"
 KINDS = ("window", "place", "figure")
 WINDOW_SIZES = ((640, 1920), (360, 1080))
 # Exit code of the tools when what the picture is about does not exist.
-EXIT_MISSING = 3
+EXIT_MISSING = 4  # not 3, with which abort() ends a program
 # Share of changed pixels up to which a pair counts as the same. ui_test repeats itself exactly.
 # Two runs of the editor differed by at most 0.000035 at water, smoke and grass.
 SAME_UP_TO = {"window": 0.0, "place": 0.0002, "figure": 0.0002}

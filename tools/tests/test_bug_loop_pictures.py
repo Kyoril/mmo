@@ -177,7 +177,8 @@ class PhotographerTests(unittest.TestCase):
 
 	def test_new_and_broken_are_told_apart(self):
 		self.assertEqual(self.take(), pictures.Shot(True, False, ""))
-		self.assertEqual(self.take(code=3, errors=["nil value"]), pictures.Shot(False, True, "nil value"))
+		self.assertEqual(self.take(code=4, errors=["nil value"]), pictures.Shot(False, True, "nil value"))
+		self.assertEqual(self.take(code=3)[:2], (False, False), "abort() ends a program with 3")
 		self.assertEqual(self.take(code=1, errors=["Lua error"]), pictures.Shot(True, False, "Lua error"))
 		self.assertEqual(self.take(code=1, picture=None, errors=["no device"]), pictures.Shot(False, False, "no device"))
 		self.assertFalse(self.take(code=0xC0000005)[1])
@@ -250,7 +251,7 @@ class EditorTests(unittest.TestCase):
 			self.assertEqual(self.commands[-1][1:], ["--capture-figures", "1-after.json"])
 
 	def test_an_unknown_id_is_named(self):
-		self.assertEqual(self.take([3], FIGURE, world=""), pictures.Shot(False, True, "Figure capture: there is no item 99"))
+		self.assertEqual(self.take([4], FIGURE, world=""), pictures.Shot(False, True, "Figure capture: there is no item 99"))
 
 	def test_differing_copies_of_the_data(self):
 		change = lambda path: [guard.FileChange(path, 1, 1, True)]
@@ -268,7 +269,8 @@ class EditorTests(unittest.TestCase):
 		self.assertFalse(pictures.data_copies_differ(self.root, change("data/editor/data/model_data.data")))
 
 	def test_missing_broken_and_crashed(self):
-		self.assertEqual(self.take([3]), pictures.Shot(False, True, "Capture: not there"))
+		self.assertEqual(self.take([4]), pictures.Shot(False, True, "Capture: not there"))
+		self.assertEqual(self.take([3, 3])[:2], (False, False), "abort() ends a program with 3")
 		self.assertEqual(self.take([1])[:2], (False, False))
 		self.assertEqual(self.take([0], picture=False)[:2], (False, False))
 		self.assertTrue(self.take([0xC0000005, 0]).ok)
@@ -585,6 +587,36 @@ class LoopPictureTests(orchestrator.LoopTests):
 		self.assertEqual(self.states(), ["pending", "none"])
 		self.assertEqual(self.api.pictures[-1][1]["reason"], "Die Bilder ließen sich in 3 Versuchen nicht aufnehmen.")
 		self.assertEqual((len(self.sessions), len(self.forgotten), len(self.ready_messages())), (3, 3, 1))
+
+	def add(self, bug_id, since):
+		self.api.bugs[bug_id] = dict(orchestrator.BUG, _id=bug_id, status="pr_open")
+		self.loop._write(bug_id, "triage.json", orchestrator.GOOD_VERDICT)
+		self.state.data["pictures"][bug_id] = dict(self.state.data["pictures"][BUG_ID], branch="bugfix/" + bug_id[:8], since=since)
+
+	def test_an_entry_that_cannot_even_be_checked_does_not_hold_up_the_others(self):
+		self.parked()
+		broken, head = "65f0aa00bb11cc22dd33ee45", self.worktree.head
+		self.add(broken, "2020-01-01")
+
+		def no_branch(branch):
+			if branch == "bugfix/65f0aa00":
+				raise gitops.GitError("no such branch")
+			return head(branch)
+		self.worktree.head = no_branch
+		self.loop.poll_once()
+		self.loop.poll_once()
+		self.assertEqual((self.sessions, list(self.state.data["pictures"])), ([BUG_ID], [broken]))
+		for _ in range(30):
+			self.loop.poll_once()
+		self.assertEqual((self.state.data["pictures"], len(self.ready_messages())), ({}, 2))
+		self.assertIn("pictures-failed", self.outcomes())
+
+	def test_a_result_the_api_never_takes_is_given_up(self):
+		self.parked()
+		self.api.picture_error = urllib.error.HTTPError("u", 404, "x", {}, None)
+		for _ in range(30):
+			self.loop.poll_once()
+		self.assertEqual((self.state.data["pictures"], len(self.sessions), len(self.ready_messages())), ({}, 3, 1))
 
 	def test_a_kill_between_the_stages_costs_an_attempt_only(self):
 		self.parked()

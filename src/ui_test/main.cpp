@@ -5,12 +5,14 @@
 #include "ui_test_options.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
 #ifdef _WIN32
 #	define WIN32_LEAN_AND_MEAN
 #	include <Windows.h>
+#	include <crtdbg.h>
 #endif
 
 namespace mmo
@@ -29,6 +31,24 @@ namespace mmo
 #endif
 			std::fputs(text.c_str(), stderr);
 			std::fflush(stderr);
+		}
+
+		/// Failed assertions end the app with a line in <out>/asserts.log. The box a GUI app shows instead would wait for
+		/// somebody who is not there.
+		void ReportAssertionsToFile([[maybe_unused]] const std::filesystem::path& outPath)
+		{
+#ifdef _WIN32
+			std::error_code ec;
+			std::filesystem::create_directories(outPath, ec);
+			FILE* stream = nullptr;
+			_wfreopen_s(&stream, (outPath / "asserts.log").c_str(), L"w", stderr);
+			_set_error_mode(_OUT_TO_STDERR);
+			for (const int kind : { _CRT_ASSERT, _CRT_ERROR })
+			{
+				_CrtSetReportMode(kind, _CRTDBG_MODE_FILE);
+				_CrtSetReportFile(kind, _CRTDBG_FILE_STDERR);
+			}
+#endif
 		}
 
 		/// Prints how much two pictures differ. Returns the exit code.
@@ -77,6 +97,11 @@ namespace mmo
 				}
 				PrintToParentConsole(text + "\n" + GetUiTestUsage());
 				return 2;
+			}
+
+			if (options.hidden)
+			{
+				ReportAssertionsToFile(options.outPath);
 			}
 
 			UiTestApp app(options);

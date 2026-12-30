@@ -44,7 +44,7 @@ namespace mmo
 		constexpr size_t SandboxMemory = 512 * 1024 * 1024;
 
 		/// Exit code when the frame of --require-frame does not exist, whatever else went wrong.
-		constexpr int32 ExitCodeFrameMissing = 3;
+		constexpr int32 ExitCodeFrameMissing = 4;
 
 		/// Seconds between two scans of the watched files.
 		constexpr float WatchInterval = 0.25f;

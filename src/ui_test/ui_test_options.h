@@ -59,7 +59,7 @@ namespace mmo
 		/// @brief Lua runs without access to files and processes, and screenshots stay in the output folder.
 		bool sandbox = false;
 
-		/// @brief Frame that has to exist (exit code 3) and be visible (an error) in the one-shot screenshot. Empty for none.
+		/// @brief Frame that has to exist (exit code 4) and be visible (an error) in the one-shot screenshot. Empty for none.
 		std::string requiredFrame;
 
 		/// @brief Errors found while parsing the command line.
