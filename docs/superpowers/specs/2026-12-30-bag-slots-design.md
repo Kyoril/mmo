@@ -1,6 +1,6 @@
 # Purchasable bag slots and realm bags: design
 
-Status: draft, waiting for the user's approval. Size: a project.
+Status: approved by the user on 2026-12-30. Size: a project.
 
 Marks used below: **(user)** was decided by the user, **(proposal)** is our call and can be corrected.
 
@@ -38,7 +38,7 @@ buying one must not be tied to gold for ever.
 | | Slots at the start | Can be bought | Prices **(proposal)** |
 |---|---|---|---|
 | Character | 4 | 4 more, 8 in all **(proposal)** | 50 silver, 2 gold, 10 gold, 25 gold |
-| Realm bags | 0 | 4 **(proposal)** | 1 gold, 5 gold, 25 gold, 50 gold |
+| Realm bags | 0 | 4 **(proposal)** | 10 gold, 50 gold, 100 gold, 200 gold **(user)** |
 
 The bank's slots cost 10 silver, 1, 10 and then 25 gold each (`GetBankBagSlotPrice`). Gold is paid by the character that is being played.
 The server decides price and order; the client only names the kind of slot and the number it expects to get, so that a double click does not buy two.
