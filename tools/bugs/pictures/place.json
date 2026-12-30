@@ -1,0 +1,20 @@
+{
+ "name": "place",
+ "triage": {
+  "category": "feature",
+  "severity": "low",
+  "component": "world",
+  "observed": "The square in Oakenshire feels empty",
+  "expected_claim": "A well next to the smith"
+ },
+ "feature": "Neben Thalric Stonehammer in Oakenshire steht jetzt ein Brunnen.",
+ "diff": "Binary files /dev/null and b/data/client/Worlds/Development/Development/Entities/1055/1.wobj differ\n",
+ "expect": {
+  "state": "ready",
+  "kinds": [
+   "place"
+  ],
+  "most": 2
+ },
+ "data_changes": "world Development: nothing -> Models/FalwynPlains/Props/Village/Well_Fieldstone_01.hmsh at [-52.60, 0.15, 533.20]"
+}

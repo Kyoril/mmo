@@ -20,6 +20,7 @@ STAGE_LABELS = {
 	"polling": "checking decisions, CI and new reports",
 	"triaging": "triaging a new report",
 	"proposing": "writing a proposal for a wish",
+	"picturing": "taking pictures of a parked build",
 	"preparing": "bringing its worktree to origin/develop",
 	"fixing": "the fixer is working on a bug",
 	"reviewing": "the reviewer reads the candidate diff",

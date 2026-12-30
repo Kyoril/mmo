@@ -1,0 +1,20 @@
+{
+ "name": "dressed_creature",
+ "triage": {
+  "category": "feature",
+  "severity": "low",
+  "component": "items",
+  "observed": "The cleric trainer in Oakenshire looks like a farmer",
+  "expected_claim": "She wears a robe"
+ },
+ "feature": "Clarissa Whiteshield, die Klerikerlehrerin in Oakenshire, trägt jetzt eine gelbe Robe.",
+ "diff": "Binary files a/data/client/ClientDB/model_data.data and b/data/client/ClientDB/model_data.data differ\nBinary files a/data/editor/data/model_data.data and b/data/editor/data/model_data.data differ\n",
+ "data_changes": "model_data entry[id=157].item_displays[0]: 12 -> 469",
+ "expect": {
+  "state": "ready",
+  "kinds": [
+   "figure"
+  ],
+  "most": 2
+ }
+}

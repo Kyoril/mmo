@@ -1,0 +1,19 @@
+{
+ "name": "release_button",
+ "triage": {
+  "category": "feature",
+  "severity": "low",
+  "component": "ui",
+  "observed": "After a failed release the button is gone",
+  "expected_claim": "The release button comes back"
+ },
+ "feature": null,
+ "diff": "diff --git a/data/client/Interface/GameUI/GameParent.lua b/data/client/Interface/GameUI/GameParent.lua\nindex 1caf176c0..037d37af2 100644\n--- a/data/client/Interface/GameUI/GameParent.lua\n+++ b/data/client/Interface/GameUI/GameParent.lua\n@@ -348,0 +349,9 @@ end\n+-- What the player asked for is not possible (world_notice 2 and 3). Releasing the body closed the dialog, but the\n+-- player is still dead and has to be able to try again.\n+function GameParent_OnWorldNotice(self, notice)\n+    local player = GetUnit(\"player\");\n+    if ( (notice == 2 or notice == 3) and player and not player:IsAlive() and not StaticDialog:IsVisible() ) then\n+        StaticDialog_Show(\"DEATH\");\n+    end\n+end\n+\n@@ -472,0 +482 @@ function GameParent_OnLoad(self)\n+\tself:RegisterEvent(\"WORLD_NOTICE\", GameParent_OnWorldNotice);\n",
+ "expect": {
+  "state": "ready",
+  "kinds": [
+   "window"
+  ],
+  "most": 2
+ }
+}

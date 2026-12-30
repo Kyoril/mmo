@@ -45,7 +45,7 @@ still has one is not offered for shipping, the wish goes back to `design_request
 
 ### Delivery order
 
-The bug API first, then the web UI, then develop (the loop takes its new code at its next restart, at the
+The bug API first, then the web UI (both need their new image before the pictures of parked builds appear), then develop (the loop takes its new code at its next restart, at the
 latest at the UTC day change). Each step works with the older version of the others.
 
 ## Stages
@@ -56,6 +56,7 @@ latest at the UTC day change). Each step works with the older version of the oth
 | Fix | `claude -p` in the loop worktree | edit, build, run unit tests, commit on `bugfix/<id8>`; never push, never run E2E |
 | Proposal | `claude -p --tools Read,Grep,Glob` | read develop and the readable game data; sees the player's comment, writes nothing |
 | Review | `claude -p --tools Read,Grep,Glob` | read the branch; never sees the report |
+| Pictures | `claude -p --tools Read,Grep,Glob` | order and judge pictures of a parked build; the loop takes them; sees neither the report nor the comment |
 | Guard | `bugloop/guard.py` | protected paths, suspicious patterns, data field rules |
 | Proof | orchestrator | test fails on base, passes on the fix (E2E scenarios run here, under the gate lock) |
 | Gate | `verify.ps1 -Tier fast` | build, unit, tool tests; Linux and E2E run in the nightly before deploy |
@@ -329,6 +330,29 @@ file (`artifacts/bug-loop/replay/<bug id>`) carries nothing itself, so it cannot
 - `artifacts/bug-loop/_runs/<date>.log`: the runner log. `dry-run-journal.jsonl`: the API
   writes a shadow run would have made.
 - The bug's history in the web UI (`actor: bug-loop`). Abuse flags: web UI → Flagged reporters.
+
+## Pictures of a parked build
+
+After a build was parked, the next poll takes up to three pairs of pictures, before and after the change, and shows them above the
+decision in the web UI (`bugloop/pictures.py`). An AI step orders them, looks at the results and may correct each twice.
+
+| Kind | Shows | Taken by |
+|---|---|---|
+| `window` | the 2D interface with sample data | `ui_test` ([README](../tools/ui_test/README.md)) |
+| `place` | a spot of the world with its creatures and objects | `mmo_edit --capture-view ... --aim <shot.json> --spawns 120 --repeatable` |
+| `figure` | a creature, or a character with items, on a plain stage | `mmo_edit --capture-figures <job.json>` |
+
+- **A picture never holds a build.** Parking comes first; the maintainer can decide while pictures are taken, and a decision or a new
+  head drops them. A failed set is tried three times, then the page says so. The "feature ready" message waits for the
+  pictures, at the latest until the daily summary.
+- **No picture** when only server code, tests, tools or docs changed, or when nothing of the change can be seen (chances, prices).
+- **Notes at a pair:** "new" (it did not exist before), "no difference" (at most 0.02 % of the pixels differ), "the earlier state could not
+  be taken", and "editor and client data differ": a changed file under `data/editor/data` and its copy in
+  `data/client/ClientDB` are not the same, so players may see something else.
+- **What the pictures cannot show:** fights, spells in action, movement, and creatures that a trigger switches on, unless the picture is about them.
+- The programs are built in Debug in the loop's worktree, the first time that takes many minutes. `picture_minutes` in `bug_loop.json` limits
+  the rest. Files lie in `artifacts/bug-loop/<bug id>/pictures/`: the orders, the pictures and the logs of the tools.
+- After a change to `prompts/pictures.md` or `prompts/pictures_look.md` run `python tools/bugs/pictures_check.py`: fixed cases against the real model.
 
 ## Reviewing a parked fix
 

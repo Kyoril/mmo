@@ -102,6 +102,12 @@ class FakeApi:
 		self.ignores_pending_again = False
 		self.proposal_error = None
 		self.proposals = []
+		# Pictures: off by default, like an API from before them.
+		self.supports_pictures = False
+		self.picture_checks = 0
+		self.pictures = []
+		self.picture_files = []
+		self.picture_error = None
 
 	def list(self, status=None, subject=None, since=None, page=1, limit=20, decision_pending=False, awaiting_decision=False,
 			triage_category=None, proposal_missing=False):
@@ -169,6 +175,20 @@ class FakeApi:
 			raise self.proposal_error
 		self.proposals.append((bug_id, proposal))
 		self.bugs[bug_id]["proposal"] = proposal
+		return dict(self.bugs[bug_id])
+
+	def pictures_supported(self):
+		self.picture_checks += 1
+		return self.supports_pictures
+
+	def put_picture_file(self, bug_id, head, name, data, mime="image/png"):
+		self.picture_files.append((bug_id, head, name, data))
+
+	def put_pictures(self, bug_id, pictures, actor="unknown"):
+		if self.picture_error:
+			raise self.picture_error
+		self.pictures.append((bug_id, pictures))
+		self.bugs[bug_id]["pictures"] = pictures
 		return dict(self.bugs[bug_id])
 
 	def notes(self, bug_id):

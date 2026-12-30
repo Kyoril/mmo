@@ -87,6 +87,11 @@ namespace mmo
 			"  --screenshot <png>     one-shot: load, settle, write the PNG and status.json, exit (1 on errors)\n"
 			"  --settle <frames>      frames rendered before a screenshot (default 10)\n"
 			"  --no-watch             do not reload on file changes\n"
+			"  --hidden               never show the window\n"
+			"  --fixed-step           same time per frame and same random numbers, for repeatable screenshots\n"
+			"  --sandbox              no files or processes for Lua, for scenarios nobody has read\n"
+			"  --require-frame <name> one-shot: exit with 4 if this frame does not exist, with 1 if it is hidden\n"
+			"  --compare <a> <b>      print how much two PNG files differ as JSON and exit\n"
 			"  --backdrop <RRGGBB>    colour behind the UI (default 2B3038)\n"
 			"  --background <file>    texture drawn behind the UI, e.g. Interface/Loading.htex\n"
 			"  --data <dir>           client data folder (default: nearest data/client upwards)\n"
@@ -152,6 +157,22 @@ namespace mmo
 			else if (arg == "--no-watch")
 			{
 				options.watch = false;
+			}
+			else if (arg == "--hidden")
+			{
+				options.hidden = true;
+			}
+			else if (arg == "--fixed-step")
+			{
+				options.fixedStep = true;
+			}
+			else if (arg == "--sandbox")
+			{
+				options.sandbox = true;
+			}
+			else if (arg == "--require-frame")
+			{
+				options.requiredFrame = next();
 			}
 			else if (arg == "--backdrop")
 			{

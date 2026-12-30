@@ -8,6 +8,7 @@
 #include "queued_renderable_visitor.h"
 #include "render_queue.h"
 #include "render_operation.h"
+#include "base/render_clock.h"
 #include "base/non_copyable.h"
 #include "base/typedefs.h"
 #include "graphics/shader_types.h"
@@ -840,7 +841,7 @@ namespace mmo
 
 		/// Wall-clock timestamp of the previous particle-system update, used to compute a single
 		/// shared deltaTime for all emitters per frame (avoids per-emitter timing drift).
-		std::chrono::high_resolution_clock::time_point m_lastParticleUpdate;
+		RenderClock::TimePoint m_lastParticleUpdate;
 		bool m_particleTimerInitialized { false };
 
 		typedef std::map<String, std::unique_ptr<RibbonTrail>> RibbonTrailMap;

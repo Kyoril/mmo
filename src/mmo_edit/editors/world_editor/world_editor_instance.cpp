@@ -77,6 +77,7 @@
 #include "tex/png_writer.h"
 #include "graphics/material_instance.h"
 #include "base/clock.h"
+#include "base/render_clock.h"
 #include "base/profiler.h"
 #include "pcg/placement.h"
 #include "section_panel.h"
@@ -2492,12 +2493,17 @@ namespace mmo
 				UpdateEnvironment(frameTime);
 			}
 			UpdateOcean();
+			for (AnimationState* animation : m_captureAnimations)
+			{
+				animation->AddTime(frameTime);
+			}
 
 			gx.Reset();
 			gx.SetViewport(0, 0, width, height, 0.0f, 1.0f);
 			m_camera->SetFillMode(FillMode::Solid);
 			m_camera->InvalidateView();
 			m_deferredRenderer->Render(m_scene, *m_camera);
+			RenderClock::Advance(frameTime);
 		};
 
 		for (uint32 frame = 0; frame <= warmupFrames; ++frame)
@@ -2609,6 +2615,52 @@ namespace mmo
 
 		SetViewpoint(previous);
 		return written;
+	}
+
+	void WorldEditorInstance::LoadSurroundings(const EditorViewpoint& viewpoint)
+	{
+		SetViewpoint(viewpoint);
+		WaitForStreaming(120.0f);
+		m_camera->InvalidateView();
+		GraphicsDevice::Get().Reset();
+		m_deferredRenderer->Render(m_scene, *m_camera);
+	}
+
+	std::optional<EditorViewpoint> WorldEditorInstance::AimViewpoint(const CaptureShot& shot)
+	{
+		constexpr float aboveGround = 1.2f;
+
+		CaptureAim aim = shot.aim;
+		EditorViewpoint viewpoint;
+		viewpoint.position = aim.target;
+		SetViewpoint(viewpoint);
+		WaitForStreaming(120.0f);
+
+		const auto ground = [this](const float x, const float z) -> std::optional<float>
+		{
+			float height = 0.0f;
+			return m_hasTerrain && m_terrain && m_terrain->TryGetSmoothHeightAt(x, z, height) ? std::optional(height) : std::nullopt;
+		};
+		if (shot.onGround)
+		{
+			const auto height = ground(aim.target.x, aim.target.z);
+			if (!height)
+			{
+				ELOG("Capture: there is no terrain at " << aim.target.x << ", " << aim.target.z);
+				return std::nullopt;
+			}
+			aim.target.y = *height + aboveGround;
+		}
+
+		viewpoint.position = aim.target;
+		LoadSurroundings(viewpoint);
+
+		std::vector<Vector3> vertices;
+		std::vector<uint32> indices;
+		CollectCollisionAround(aim.target, aim.distance + 1.0f, vertices, indices);
+		viewpoint = AimCamera(aim, ground, [&](const Vector3& from, const Vector3& to) { return FirstTriangleHit(vertices, indices, from, to); });
+		viewpoint.timeOfDay = shot.timeOfDay;
+		return viewpoint;
 	}
 
 	void WorldEditorInstance::CollectCollisionAround(const Vector3 &center, const float radius, std::vector<Vector3> &vertices, std::vector<uint32> &indices)

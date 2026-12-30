@@ -773,7 +773,7 @@ namespace mmo
 		// Create an automatic render window if requested
 		if (desc.customWindowHandle == nullptr)
 		{
-			m_autoCreatedWindow = std::make_shared<RenderWindowD3D11>(*this, "__auto_window__", desc.width, desc.height, !desc.windowed, desc.monitor);
+			m_autoCreatedWindow = std::make_shared<RenderWindowD3D11>(*this, "__auto_window__", desc.width, desc.height, !desc.windowed, desc.monitor, desc.hidden);
 		}
 		else
 		{

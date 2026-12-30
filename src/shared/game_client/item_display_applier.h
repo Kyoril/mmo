@@ -3,20 +3,12 @@
 #pragma once
 
 #include "base/typedefs.h"
-#include "game/item.h"
-#include "item_bone_attachment.h"
+#include "character_outfit/outfit_applier.h"
 
-#include <map>
 #include <vector>
 
 namespace mmo
 {
-	/// Shirts and chest armor replace the same torso mesh. The outer garment takes precedence.
-	[[nodiscard]] constexpr bool ShouldShowEquipmentSlot(uint32 slot, bool hasChestArmor)
-	{
-		return slot != player_equipment_slots::Body || !hasChestArmor;
-	}
-
 	/// @brief Resolves the mesh file a model data entry renders (the base mesh of customizable
 	///	models). Empty for unknown models. Used to match item display variants to models.
 	String ResolveModelMeshFile(uint32 modelId);
@@ -24,43 +16,7 @@ namespace mmo
 	namespace proto_client
 	{
 		class ItemDisplayEntry;
-		class ItemDisplayVariant;
 	}
-
-	class Entity;
-	class Scene;
-	class TagPoint;
-
-	/// A mesh which was attached to a character entity because of an equipped item's display data.
-	struct ItemDisplayAttachment
-	{
-		/// The entity which was created for the attached mesh.
-		Entity* entity{ nullptr };
-
-		/// The tag point the entity is attached to.
-		TagPoint* attachment{ nullptr };
-
-		/// The display variant this attachment was created from. Used to re-resolve the correct
-		/// bone (drawn vs. sheathed) when the combat state changes.
-		const proto_client::ItemDisplayVariant* variant{ nullptr };
-	};
-
-	/// Identifies an attachment on a character entity. The hand is part of it because both hands can
-	/// hold the same weapon.
-	struct ItemDisplayAttachmentKey
-	{
-		/// The item display which created the attachment.
-		uint32 displayId{ 0 };
-
-		/// The hand the item is worn in.
-		ItemHand hand{ item_hand::Main };
-
-		/// Orders keys by display id, then by hand.
-		auto operator<=>(const ItemDisplayAttachmentKey&) const = default;
-	};
-
-	/// Maps an item display and hand to the attachment it created on a character entity.
-	using ItemDisplayAttachmentMap = std::map<ItemDisplayAttachmentKey, ItemDisplayAttachment>;
 
 	/// Applies the visual effects of a single item display entry to a character entity: sub entity
 	/// visibility changes, sub entity material overrides, material layers and attached meshes.
@@ -83,17 +39,4 @@ namespace mmo
 	/// @param display The item display entry.
 	/// @param outFiles Receives the file names. May contain duplicates.
 	void CollectItemDisplayFiles(const proto_client::ItemDisplayEntry& display, std::vector<String>& outFiles);
-
-	/// Detaches and destroys every attachment mesh in the given map and clears the map.
-	/// @param scene The scene the attachment entities were created in.
-	/// @param entity The character entity the attachments are attached to.
-	/// @param attachments The attachments to remove.
-	void ClearItemDisplayAttachments(Scene& scene, Entity& entity, ItemDisplayAttachmentMap& attachments);
-
-	/// Re-attaches every weapon attachment to the bone which matches the given draw state.
-	/// Attachments which only define a default bone (armor) are left untouched.
-	/// @param entity The character entity the attachments are attached to.
-	/// @param attachments The attachments to update.
-	/// @param weaponsDrawn Whether the character currently has its weapons drawn.
-	void RefreshItemDisplayAttachmentBones(Entity& entity, ItemDisplayAttachmentMap& attachments, bool weaponsDrawn);
 }

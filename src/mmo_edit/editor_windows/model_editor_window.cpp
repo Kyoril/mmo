@@ -12,29 +12,27 @@
 
 #include "asset_picker_widget.h"
 #include "assets/asset_registry.h"
+#include "base/non_copyable.h"
+#include "character_outfit/entity_customization.h"
+#include "character_outfit/outfit_applier.h"
 #include "game/character_customization/avatar_definition_mgr.h"
 #include "game/character_customization/customizable_avatar_definition.h"
-#include "game/item_display_model_match.h"
 #include "graphics/graphics_device.h"
 #include "log/default_log_levels.h"
 #include "scene_graph/camera.h"
 #include "scene_graph/entity.h"
-#include "scene_graph/material_layer.h"
-#include "scene_graph/material_manager.h"
 #include "scene_graph/scene.h"
 #include "scene_graph/scene_node.h"
 #include "scene_graph/sub_entity.h"
 #include "scene_graph/sub_mesh.h"
 #include "scene_graph/mesh.h"
-#include "scene_graph/skeleton.h"
-#include "scene_graph/tag_point.h"
 #include "scene_graph/animation_state.h"
 #include "scene_graph/world_grid.h"
 #include "scene_graph/axis_display.h"
 
 namespace mmo
 {
-	class ModelPreview final : public CustomizationPropertyGroupApplier
+	class ModelPreview final : public NonCopyable
 	{
 	public:
 		explicit ModelPreview(EditorHost& host, const proto::Project& project)
@@ -58,7 +56,7 @@ namespace mmo
 			m_renderConnection = m_host.beforeUiUpdate.connect(this, &ModelPreview::Render);
 		}
 
-		~ModelPreview() override
+		~ModelPreview()
 		{
 			if (m_entity)
 			{
@@ -118,89 +116,6 @@ namespace mmo
 			DrawViewport();
 
 			ImGui::PopStyleVar(2);
-		}
-
-	public:
-		void Apply(const VisibilitySetPropertyGroup& group, const AvatarConfiguration& configuration) override
-		{
-			if (!m_entity)
-			{
-				return;
-			}
-
-			if (!group.subEntityTag.empty())
-			{
-				for (uint16 i = 0; i < m_entity->GetNumSubEntities(); ++i)
-				{
-					SubMesh& subMesh = m_entity->GetMesh()->GetSubMesh(i);
-					if (subMesh.HasTag(group.subEntityTag))
-					{
-						if (SubEntity* subEntity = m_entity->GetSubEntity(i))
-						{
-							subEntity->SetVisible(false);
-						}
-					}
-				}
-			}
-
-			const auto it = configuration.chosenOptionPerGroup.find(group.GetId());
-			if (it == configuration.chosenOptionPerGroup.end())
-			{
-				return;
-			}
-
-			for (const auto& value : group.possibleValues)
-			{
-				if (value.valueId != it->second)
-				{
-					continue;
-				}
-
-				for (const auto& subEntityName : value.visibleSubEntities)
-				{
-					if (SubEntity* subEntity = m_entity->GetSubEntity(subEntityName))
-					{
-						subEntity->SetVisible(true);
-					}
-				}
-			}
-		}
-
-		void Apply(const MaterialOverridePropertyGroup& group, const AvatarConfiguration& configuration) override
-		{
-			if (!m_entity)
-			{
-				return;
-			}
-
-			const auto it = configuration.chosenOptionPerGroup.find(group.GetId());
-			if (it == configuration.chosenOptionPerGroup.end())
-			{
-				return;
-			}
-
-			for (const auto& value : group.possibleValues)
-			{
-				if (value.valueId != it->second)
-				{
-					continue;
-				}
-
-				for (const auto& pair : value.subEntityToMaterial)
-				{
-					if (SubEntity* subEntity = m_entity->GetSubEntity(pair.first))
-					{
-						if (MaterialPtr material = MaterialManager::Get().Load(pair.second))
-						{
-							subEntity->SetMaterial(material);
-						}
-					}
-				}
-			}
-		}
-
-		void Apply(const ScalarParameterPropertyGroup&, const AvatarConfiguration&) override
-		{
 		}
 
 	private:
@@ -343,7 +258,8 @@ namespace mmo
 
 			if (m_avatarDefinition)
 			{
-				m_avatarConfiguration.Apply(*this, *m_avatarDefinition);
+				EntityCustomization customization(*m_entity);
+				m_avatarConfiguration.Apply(customization, *m_avatarDefinition);
 			}
 
 			// Dress the model after the customization, like the client does, so a helmet can
@@ -355,40 +271,7 @@ namespace mmo
 			m_cameraNode->SetPosition(Vector3(0.0f, radius * 0.2f, radius * 2.2f));
 		}
 
-		/// Resolves the mesh a model data entry renders, see ModelMeshResolver.
-		String ResolveModelMesh(const uint32 modelId) const
-		{
-			const proto::ModelDataEntry* model = m_project.models.getById(modelId);
-			if (!model)
-			{
-				return String();
-			}
-
-			if (Path(model->filename()).extension() != ".char")
-			{
-				return model->filename();
-			}
-
-			const auto definition = AvatarDefinitionManager::Get().Load(model->filename());
-			return definition ? definition->GetBaseMesh() : String();
-		}
-
-		void SetSubEntitiesVisibleByTag(const String& tag, const bool visible)
-		{
-			for (uint16 i = 0; i < m_entity->GetNumSubEntities(); ++i)
-			{
-				if (m_entity->GetMesh()->GetSubMesh(i).HasTag(tag))
-				{
-					if (SubEntity* subEntity = m_entity->GetSubEntity(i))
-					{
-						subEntity->SetVisible(visible);
-					}
-				}
-			}
-		}
-
-		/// Mirrors the client's ApplyItemDisplay (game_client/item_display_applier.cpp) for the
-		/// editor's proto types: sub entity visibility, material overrides and layers and attached meshes.
+		/// Dresses the model like the client does while the creature is not fighting.
 		void ApplyItemDisplays()
 		{
 			if (!m_entity || !m_currentEntry)
@@ -396,120 +279,25 @@ namespace mmo
 				return;
 			}
 
-			const ModelMeshResolver resolveMesh = [this](const uint32 modelId) { return ResolveModelMesh(modelId); };
+			const ModelMeshResolver resolveMesh = [this](const uint32 modelId)
+			{
+				const proto::ModelDataEntry* model = m_project.models.getById(modelId);
+				return model ? GetRenderedMeshFile(model->flags(), model->filename()) : String();
+			};
 
 			for (const uint32 itemDisplayId : m_currentEntry->item_displays())
 			{
-				const proto::ItemDisplayEntry* display = m_project.itemDisplays.getById(itemDisplayId);
-				if (!display)
+				if (const proto::ItemDisplayEntry* display = m_project.itemDisplays.getById(itemDisplayId))
 				{
-					continue;
-				}
-
-				for (const auto& variant : display->variants())
-				{
-					if (!ItemDisplayVariantAppliesToModel(variant.model(), m_currentEntry->id(), resolveMesh))
-					{
-						continue;
-					}
-
-					for (const auto& name : variant.hidden_by_name())
-					{
-						if (SubEntity* subEntity = m_entity->GetSubEntity(name))
-						{
-							subEntity->SetVisible(false);
-						}
-					}
-
-					for (const auto& tag : variant.hidden_by_tag())
-					{
-						SetSubEntitiesVisibleByTag(tag, false);
-					}
-
-					for (const auto& name : variant.shown_by_name())
-					{
-						if (SubEntity* subEntity = m_entity->GetSubEntity(name))
-						{
-							subEntity->SetVisible(true);
-						}
-					}
-
-					for (const auto& tag : variant.shown_by_tag())
-					{
-						SetSubEntitiesVisibleByTag(tag, true);
-					}
-
-					for (const auto& materialOverride : variant.material_overrides())
-					{
-						if (SubEntity* subEntity = m_entity->GetSubEntity(materialOverride.first))
-						{
-							if (MaterialPtr material = MaterialManager::Get().Load(materialOverride.second))
-							{
-								subEntity->SetMaterial(material);
-							}
-						}
-					}
-
-					for (const auto& layer : variant.material_layers())
-					{
-						if (MaterialPtr material = MaterialManager::Get().Load(layer.material()))
-						{
-							ApplyMaterialLayer(*m_entity, layer.sub_entity(), layer.layer(), material);
-						}
-					}
-
-					AttachItemMesh(variant);
+					ApplyOutfitDisplay(m_scene, *m_entity, m_currentEntry->id(), itemDisplayId, ToOutfitDisplay(*display), false,
+						item_hand::Main, resolveMesh, m_itemAttachments);
 				}
 			}
-		}
-
-		/// Attaches a variant's mesh (weapons, shields, ...) the way an NPC wears it: at the
-		/// default bone, falling back to the sheathed one.
-		void AttachItemMesh(const proto::ItemDisplayVariant& variant)
-		{
-			if (!variant.has_mesh() || variant.mesh().empty() || !m_entity->HasSkeleton())
-			{
-				return;
-			}
-
-			const proto::ItemDisplayBoneAttachment* bone = nullptr;
-			if (variant.has_attached_bone_default())
-			{
-				bone = &variant.attached_bone_default();
-			}
-			else if (variant.has_attached_bone_sheath())
-			{
-				bone = &variant.attached_bone_sheath();
-			}
-			else if (variant.has_attached_bone_drawn())
-			{
-				bone = &variant.attached_bone_drawn();
-			}
-
-			if (!bone || !m_entity->GetSkeleton()->HasBone(bone->bone_name()))
-			{
-				return;
-			}
-
-			Entity* attachment = m_scene.CreateEntity("ModelEditorPreviewItem_" + std::to_string(m_itemAttachments.size()), variant.mesh());
-			if (TagPoint* tagPoint = m_entity->AttachObjectToBone(bone->bone_name(), *attachment))
-			{
-				tagPoint->SetPosition(Vector3(bone->offset_x(), bone->offset_y(), bone->offset_z()));
-				tagPoint->SetOrientation(Quaternion(bone->rotation_w(), bone->rotation_x(), bone->rotation_y(), bone->rotation_z()));
-				tagPoint->SetScale(Vector3(bone->scale_x(), bone->scale_y(), bone->scale_z()));
-			}
-			m_itemAttachments.push_back(attachment);
 		}
 
 		void ClearItemAttachments()
 		{
-			for (Entity* attachment : m_itemAttachments)
-			{
-				m_entity->DetachObjectFromBone(attachment->GetName());
-				m_scene.DestroyEntity(*attachment);
-			}
-
-			m_itemAttachments.clear();
+			ClearItemDisplayAttachments(m_scene, *m_entity, m_itemAttachments);
 		}
 
 		void DrawViewport()
@@ -592,7 +380,7 @@ namespace mmo
 		AnimationState* m_animState{ nullptr };
 
 		/// Meshes the outfit's item displays attached to m_entity's bones.
-		std::vector<Entity*> m_itemAttachments;
+		ItemDisplayAttachmentMap m_itemAttachments;
 
 		proto::ModelDataEntry* m_currentEntry{ nullptr };
 		String m_lastEntrySerialized;
