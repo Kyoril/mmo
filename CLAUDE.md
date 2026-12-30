@@ -397,8 +397,13 @@ matters:
   slices per tick, once per map. All instances share one `dtNavMeshQuery`, so nav queries are world
   thread only. Door state lives per instance in a `nav::InstanceQueryFilter`. Until a map is
   complete, `NavMapData` path/random-point queries load the pages they touch on demand, so
-  any new nav query must go through `EnsureNavLoaded` first. The reader thread must not log
-  (the log signal is main-thread-only and servers do not buffer off-thread entries).
+  any new nav query must go through `EnsureNavLoaded` first.
+- **Map loading (world server)** — static collision and water come from thousands of small files, which
+  takes long while no file is in the system's cache. `MapStaticDataRegistry::Prepare` loads them on a
+  thread of its own (with short-lived reader threads, `parallel_load.h`), started for the hosted
+  persistent maps when the node starts and otherwise when the realm orders a shard; the shard opens in a
+  later world tick (`CreateInstanceWhenLoaded`). Never load a persistent map on the world thread: a node
+  that is silent for 15 s counts as dead. These threads only use the asset registry and the log.
 
 Anything owning an asio timer, acceptor, or work guard needs a `Stop()` wired into its tier's
 shutdown handler, or the process will not exit. Verify with `python tools/shutdown_check.py`.

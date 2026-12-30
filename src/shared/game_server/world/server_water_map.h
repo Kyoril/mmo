@@ -7,6 +7,8 @@
 #include "terrain/constants.h"
 
 #include <array>
+#include <atomic>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -31,7 +33,8 @@ namespace mmo
 	public:
 		/// @brief Loads all water data for the given map.
 		/// @param mapName The map directory name (same as proto::MapEntry::directory()).
-		explicit ServerWaterMap(const std::string& mapName);
+		/// @param stop Ends the loading early once it is true, the map is of no use then. May be null.
+		explicit ServerWaterMap(const std::string& mapName, const std::atomic<bool>* stop = nullptr);
 		~ServerWaterMap() override = default;
 
 		/// @brief Returns true when the map has terrain (and therefore at least its open ocean) or at
@@ -61,8 +64,9 @@ namespace mmo
 			std::vector<float> vertexHeights;
 		};
 
-		/// Loads and parses the water chunk of a single page file. Returns true if water was found.
-		bool LoadPage(uint32 pageX, uint32 pageZ, const std::string& mapName);
+		/// Loads and parses the water chunk of a single page file. Called by several threads at once.
+		/// @returns Nothing if the page has no water.
+		[[nodiscard]] static std::optional<PageWater> LoadPage(const std::string& pageFile);
 
 		/// Returns the page record for the given page indices, or nullptr if not loaded.
 		[[nodiscard]] const PageWater* GetPage(uint32 pageX, uint32 pageZ) const;

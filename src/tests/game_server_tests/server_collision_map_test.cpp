@@ -10,6 +10,7 @@
 #include "math/vector3.h"
 
 #include <memory>
+#include <random>
 
 using namespace mmo;
 
@@ -385,4 +386,58 @@ TEST_CASE("ServerCollisionMap - dynamic instances stay with their instance view"
 	REQUIRE(instanceA.GetDynamicInstanceLocalBounds(handle, bounds));
 	CHECK(bounds.max.x == Approx(1.0f));
 	CHECK_FALSE(instanceB.GetDynamicInstanceLocalBounds(handle, bounds));
+}
+
+TEST_CASE("ServerCollisionMap - the index changes no result", "[server_collision_map]")
+{
+	std::mt19937 random(11);
+	std::uniform_real_distribution<float> coordinate(-200.0f, 200.0f);
+	std::uniform_real_distribution<float> scale(0.5f, 6.0f);
+
+	ServerCollisionMap linear;
+	ServerCollisionMap indexed;
+	const auto wall = buildWallTree();
+	const auto place = [&](const Vector3& position, const float size)
+	{
+		Matrix4 transform;
+		transform.MakeTransform(position, Vector3(size, size, size), Quaternion(Radian(coordinate(random)), Vector3::UnitY));
+		REQUIRE(linear.AddInstance(wall, transform, "wall"));
+		REQUIRE(indexed.AddInstance(wall, transform, "wall"));
+	};
+	for (int32 i = 0; i < 600; ++i)
+	{
+		place(Vector3(coordinate(random), coordinate(random) * 0.05f, coordinate(random)), scale(random));
+	}
+	place(Vector3::Zero, 80.0f);
+	for (int32 i = 0; i < 20; ++i)
+	{
+		// The same place several times: nothing to split them by.
+		place(Vector3(50.0f, 0.0f, 50.0f), 1.0f);
+	}
+	indexed.BuildIndex();
+
+	// Added afterwards, so the index does not know it.
+	place(Vector3(-60.0f, 0.0f, 20.0f), 5.0f);
+
+	uint32 blocked = 0;
+	const auto compare = [&](const Vector3& from, const Vector3& to)
+	{
+		Vector3 linearHit;
+		Vector3 indexedHit;
+		const bool isClear = linear.LineOfSightEx(from, to, linearHit);
+		blocked += isClear ? 0 : 1;
+		REQUIRE(indexed.LineOfSightEx(from, to, indexedHit) == isClear);
+		REQUIRE(indexedHit == linearHit);
+		REQUIRE(indexed.LineOfSight(from, to) == linear.LineOfSight(from, to));
+	};
+	for (int32 i = 0; i < 3000; ++i)
+	{
+		const Vector3 from(coordinate(random) * 1.5f, coordinate(random) * 0.05f, coordinate(random) * 1.5f);
+		const Vector3 nearby(from.x + coordinate(random) * 0.1f, from.y, from.z + coordinate(random) * 0.1f);
+		compare(from, nearby);
+		compare(from, Vector3(coordinate(random), coordinate(random) * 0.05f, coordinate(random)));
+		compare(Vector3(from.x, 100.0f, from.z), Vector3(from.x, -100.0f, from.z));
+		compare(from, Vector3(from.x + 30.0f, from.y, from.z));
+	}
+	CHECK(blocked > 500);
 }
