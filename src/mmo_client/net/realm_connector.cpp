@@ -1276,6 +1276,17 @@ namespace mmo
 			});
 	}
 
+	void RealmConnector::BuyBagSlot(const bag_slot_kind::Type kind, const uint8 boughtCount)
+	{
+		sendSinglePacket([kind, boughtCount](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::BuyBagSlot);
+			packet
+				<< io::write<uint8>(kind)
+				<< io::write<uint8>(boughtCount);
+			packet.Finish();
+			});
+	}
+
 	void RealmConnector::MailListRequest()
 	{
 		sendSinglePacket([](game::OutgoingPacket& packet) {

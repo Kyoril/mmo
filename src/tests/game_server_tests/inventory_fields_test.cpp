@@ -63,3 +63,11 @@ TEST_CASE("A change of an additional bag or realm bag slot counts as an equipmen
 	CHECK(FieldRangeChangesEquipment(object_fields::RealmBagSlot_1 + 7, 1));
 	CHECK_FALSE(FieldRangeChangesEquipment(object_fields::ExtraBagSlotCount, 2));
 }
+
+TEST_CASE("A change of the number of bag slots is recognized", "[inventory_fields]")
+{
+	CHECK(FieldRangeChangesBagSlotCount(object_fields::ExtraBagSlotCount, 1));
+	CHECK(FieldRangeChangesBagSlotCount(object_fields::RealmBagSlotCount, 1));
+	CHECK(FieldRangeChangesBagSlotCount(object_fields::RealmBagSlot_1, object_fields::PlayerFieldCount - object_fields::RealmBagSlot_1));
+	CHECK_FALSE(FieldRangeChangesBagSlotCount(object_fields::RealmBagSlot_1 + 6, 2));
+}

@@ -59,6 +59,7 @@
 #include "math/sphere.h"
 #include "systems/trainer_client.h"
 #include "systems/vendor_client.h"
+#include "systems/bag_slot_client.h"
 #include "systems/bank_client.h"
 #include "systems/mail_client.h"
 #include "environment_apply.h"
@@ -2663,6 +2664,10 @@ namespace mmo
 		{
 			petInfo->Initialize();
 		}
+		if (BagSlotClient* bagSlotClient = GetClientContext().bagSlotClient.get())
+		{
+			bagSlotClient->Initialize();
+		}
 		if (TutorialClient* tutorialClient = GetClientContext().tutorialClient.get())
 		{
 			tutorialClient->Initialize();
@@ -2827,6 +2832,10 @@ namespace mmo
 		if (PetInfo* petInfo = GetClientContext().petInfo.get())
 		{
 			petInfo->Shutdown();
+		}
+		if (BagSlotClient* bagSlotClient = GetClientContext().bagSlotClient.get())
+		{
+			bagSlotClient->Shutdown();
 		}
 		if (TutorialClient* tutorialClient = GetClientContext().tutorialClient.get())
 		{
@@ -3462,6 +3471,11 @@ namespace mmo
 							if (FieldRangeChangesEquipment(fieldIndex, fieldCount))
 							{
 								FrameManager::Get().TriggerLuaEvent("EQUIPMENT_CHANGED");
+							}
+
+							if (FieldRangeChangesBagSlotCount(fieldIndex, fieldCount))
+							{
+								FrameManager::Get().TriggerLuaEvent("BAG_SLOTS_CHANGED");
 							}
 
 							if ((object_fields::BankSlot_1 > fieldIndex && object_fields::InvSlotHead <= fieldIndex + fieldCount))

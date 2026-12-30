@@ -1,13 +1,12 @@
 
 #include "cursor.h"
-#include "game/inventory_fields.h"
 
 #include "frame_ui/frame_mgr.h"
 #include "graphics/texture_mgr.h"
 #include "log/default_log_levels.h"
 #include "spell_entry.h"
 #include "shared/game_client/game_item_c.h"
-#include "shared/game_client/game_bag_c.h"
+#include "shared/game_client/inventory_lookup.h"
 #include "shared/game_client/item_handle.h"
 #include "shared/game_client/object_mgr.h"
 #include "shared/game/item.h"
@@ -207,82 +206,12 @@ namespace mmo
 	std::shared_ptr<GameItemC> Cursor::ResolveItemFromSlot(uint32 slot) const
 	{
 		const auto player = ObjectMgr::GetActivePlayer();
-		if (!player || player->GetTypeId() != ObjectTypeId::Player)
+		if (!player)
 		{
 			return nullptr;
 		}
 
-		// Resolve the slot to an item GUID using the same logic as in game_script.cpp
-		uint64 itemGuid = 0;
-		
-		// Backpack?
-		if ((static_cast<uint16>(slot) >> 8) == player_inventory_slots::Bag_0 && 
-			(slot & 0xFF) >= player_inventory_pack_slots::Start && 
-			(slot & 0xFF) < player_inventory_pack_slots::End)
-		{
-			const uint8 slotFieldOffset = (static_cast<uint8>(slot & 0xFF) - player_inventory_slots::End) * 2;
-			itemGuid = player->Get<uint64>(object_fields::PackSlot_1 + slotFieldOffset);
-		}
-		else if ((static_cast<uint16>(slot) >> 8) == player_inventory_slots::Bag_0 &&
-			IsGliderSlot(static_cast<uint8>(slot & 0xFF)))
-		{
-			itemGuid = player->Get<uint64>(GetInventorySlotField(static_cast<uint8>(slot & 0xFF)));
-		}
-		else if ((static_cast<uint16>(slot) >> 8) == player_inventory_slots::Bag_0 &&
-			(slot & 0xFF) >= player_equipment_slots::Start &&
-			(slot & 0xFF) < player_equipment_slots::End)
-		{
-			const uint8 slotFieldOffset = static_cast<uint8>(slot & 0xFF) * 2;
-			itemGuid = player->Get<uint64>(object_fields::InvSlotHead + slotFieldOffset);
-		}
-		else if ((static_cast<uint16>(slot) >> 8) == player_inventory_slots::Bag_0 &&
-			(slot & 0xFF) >= player_inventory_slots::Start &&
-			(slot & 0xFF) < player_inventory_slots::End)
-		{
-			const uint8 slotFieldOffset = static_cast<uint8>(slot & 0xFF) * 2;
-			itemGuid = player->Get<uint64>(object_fields::InvSlotHead + slotFieldOffset);
-		}
-		else if (static_cast<uint16>(slot) >> 8 >= player_inventory_slots::Start &&
-			static_cast<uint16>(slot) >> 8 < player_inventory_slots::End)
-		{
-			// Bag slots, get bag item first
-			const uint8 slotFieldOffset = (static_cast<uint16>(slot) >> 8) * 2;
-			itemGuid = player->Get<uint64>(object_fields::InvSlotHead + slotFieldOffset);
-
-			if (itemGuid == 0)
-			{
-				return nullptr;
-			}
-
-			// The actual bag item
-			std::shared_ptr<GameBagC> bag = ObjectMgr::Get<GameBagC>(itemGuid);
-			if (!bag)
-			{
-				return nullptr;
-			}
-
-			// Out of bag bounds?
-			if ((slot & 0xFF) >= bag->Get<uint32>(object_fields::NumSlots))
-			{
-				return nullptr;
-			}
-
-			itemGuid = bag->Get<uint64>(object_fields::Slot_1 + (slot & 0xFF) * 2);
-			if (itemGuid == 0)
-			{
-				return nullptr;
-			}
-
-			return ObjectMgr::Get<GameItemC>(itemGuid);
-		}
-
-		if (itemGuid == 0)
-		{
-			return nullptr;
-		}
-
-		// Get item at the specified slot
-		return ObjectMgr::Get<GameItemC>(itemGuid);
+		return ObjectMgr::Get<GameItemC>(GetItemGuidAtSlot(*player, static_cast<uint16>(slot)));
 	}
 
 	void Cursor::UpdateCursorIcon()

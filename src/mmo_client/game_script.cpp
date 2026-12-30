@@ -1,7 +1,6 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "game_script.h"
-#include "game/inventory_fields.h"
 #include "base/chat_text.h"
 #include "base/localization.h"
 #include "client_locale.h"
@@ -57,6 +56,7 @@
 #include "game/weapon_requirement.h"
 #include "game_client/game_bag_c.h"
 #include "game_client/game_item_c.h"
+#include "game_client/inventory_lookup.h"
 #include "game_client/object_mgr.h"
 #include "game_client/game_player_c.h"
 #include "game_client/game_world_object_c_base.h"
@@ -595,6 +595,26 @@ namespace mmo
 			return (static_cast<uint16>(player_inventory_slots::Start + bagIndex - 1) << 8) | static_cast<uint16>(slotId);
 		}
 
+		int32 Script_GetBagSlotId(int32 index)
+		{
+			if (index < 0 || index >= static_cast<int32>(CarriedBagSlots.size()))
+			{
+				return -1;
+			}
+
+			return MakeAbsoluteSlot(player_inventory_slots::Bag_0, CarriedBagSlots[index]);
+		}
+
+		int32 Script_GetRealmBagSlotId(int32 index)
+		{
+			if (index < 0 || index >= player_realm_bag_slots::Count_)
+			{
+				return -1;
+			}
+
+			return MakeAbsoluteSlot(player_inventory_slots::Bag_0, static_cast<uint8>(player_realm_bag_slots::Start + index));
+		}
+
 		std::shared_ptr<GameItemC> GetItemFromSlot(const char *unitName, uint32 slotId)
 		{
 			if (const auto unit = Script_GetUnitByName(unitName))
@@ -604,88 +624,16 @@ namespace mmo
 					return nullptr;
 				}
 
-				// Backpack?
-				uint64 itemGuid = 0;
-				if ((static_cast<uint16>(slotId) >> 8) == player_inventory_slots::Bag_0 &&
-					(slotId & 0xFF) >= player_inventory_pack_slots::Start &&
-					(slotId & 0xFF) < player_inventory_pack_slots::End)
-				{
-					const uint8 slotFieldOffset = (static_cast<uint8>(slotId & 0xFF) - player_inventory_slots::End) * 2;
-					itemGuid = unit->Get<uint64>(object_fields::PackSlot_1 + slotFieldOffset);
-				}
-				else if ((static_cast<uint16>(slotId) >> 8) == player_inventory_slots::Bag_0 &&
-						 IsGliderSlot(static_cast<uint8>(slotId & 0xFF)))
-				{
-					itemGuid = unit->Get<uint64>(GetInventorySlotField(static_cast<uint8>(slotId & 0xFF)));
-				}
-				else if ((static_cast<uint16>(slotId) >> 8) == player_inventory_slots::Bag_0 &&
-						 (slotId & 0xFF) >= player_equipment_slots::Start &&
-						 (slotId & 0xFF) < player_equipment_slots::End)
-				{
-					const uint8 slotFieldOffset = static_cast<uint8>(slotId & 0xFF) * 2;
-					itemGuid = unit->Get<uint64>(object_fields::InvSlotHead + slotFieldOffset);
-				}
-				else if ((static_cast<uint16>(slotId) >> 8) == player_inventory_slots::Bag_0 &&
-						 (slotId & 0xFF) >= player_inventory_slots::Start &&
-						 (slotId & 0xFF) < player_inventory_slots::End)
-				{
-					const uint8 slotFieldOffset = static_cast<uint8>(slotId & 0xFF) * 2;
-					itemGuid = unit->Get<uint64>(object_fields::InvSlotHead + slotFieldOffset);
-				}
-				else if ((static_cast<uint16>(slotId) >> 8) == player_inventory_slots::Bag_0 &&
-						 (slotId & 0xFF) >= player_bank_item_slots::Start &&
-						 (slotId & 0xFF) < player_bank_bag_slots::End)
-				{
-					// Bank item and bank bag slots share the contiguous player item field range
-					const uint8 slotFieldOffset = static_cast<uint8>(slotId & 0xFF) * 2;
-					itemGuid = unit->Get<uint64>(object_fields::InvSlotHead + slotFieldOffset);
-				}
-				else if ((static_cast<uint16>(slotId) >> 8 >= player_inventory_slots::Start &&
-						  static_cast<uint16>(slotId) >> 8 < player_inventory_slots::End) ||
-						 (static_cast<uint16>(slotId) >> 8 >= player_bank_bag_slots::Start &&
-						  static_cast<uint16>(slotId) >> 8 < player_bank_bag_slots::End))
-				{
-					// Bag slots (equipped bags and bank bags), get bag item first
-					const uint8 slotFieldOffset = (static_cast<uint16>(slotId) >> 8) * 2;
-					itemGuid = unit->Get<uint64>(object_fields::InvSlotHead + slotFieldOffset);
-
-					if (itemGuid == 0)
-					{
-						return nullptr;
-					}
-
-					// The actual bag item
-					std::shared_ptr<GameBagC> bag = ObjectMgr::Get<GameBagC>(itemGuid);
-					if (!bag)
-					{
-						return nullptr;
-					}
-
-					// Out of bag bounds?
-					if ((slotId & 0xFF) >= bag->Get<uint32>(object_fields::NumSlots))
-					{
-						return nullptr;
-					}
-
-					itemGuid = bag->Get<uint64>(object_fields::Slot_1 + (slotId & 0xFF) * 2);
-					if (itemGuid == 0)
-					{
-						return nullptr;
-					}
-
-					return ObjectMgr::Get<GameItemC>(itemGuid);
-				}
-
-				if (itemGuid == 0)
-				{
-					return nullptr;
-				}
-
-				// Get item at the specified slot
-				return ObjectMgr::Get<GameItemC>(itemGuid);
+				return ObjectMgr::Get<GameItemC>(GetItemGuidAtSlot(unit->AsPlayer(), static_cast<uint16>(slotId)));
 			}
 
 			return nullptr;
+		}
+
+		int32 Script_GetSlotContainerSize(int32 slotId)
+		{
+			const std::shared_ptr<GameItemC> item = GetItemFromSlot("player", slotId);
+			return item ? item->GetBagSlots() : 0;
 		}
 
 		/// Empties the cursor if the picked up item is no longer in the slot it was taken from, which
@@ -1903,6 +1851,9 @@ namespace mmo
 					   luabind::def("GetBackpackSlot", &Script_GetBackpackSlot),
 					   luabind::def("IsBackpackSlot", &Script_IsBackpackSlot),
 					   luabind::def("GetBagSlot", &Script_GetBagSlot),
+					   luabind::def("GetBagSlotId", &Script_GetBagSlotId),
+					   luabind::def("GetRealmBagSlotId", &Script_GetRealmBagSlotId),
+					   luabind::def("GetSlotContainerSize", &Script_GetSlotContainerSize),
 
 					   luabind::def<std::function<std::shared_ptr<ItemHandle>(const char *, int32)>>("GetInventorySlotItem", [this](const char *unitName, int32 slotId)
 																									 {
@@ -3050,21 +3001,7 @@ namespace mmo
 			return 0;
 		}
 
-		// Check if the container is a bag
-		uint16 slotId = (static_cast<uint16>(player_inventory_slots::Bag_0) << 8) | static_cast<uint16>(container + player_inventory_slots::Start);
-		std::shared_ptr<GameItemC> item = GetItemFromSlot("player", slotId);
-		if (!item)
-		{
-			return 0;
-		}
-
-		std::shared_ptr<GameBagC> bag = std::dynamic_pointer_cast<GameBagC>(item);
-		if (!bag)
-		{
-			return 0;
-		}
-
-		return bag->Get<uint32>(object_fields::NumSlots);
+		return Script_GetSlotContainerSize(MakeAbsoluteSlot(player_inventory_slots::Bag_0, static_cast<uint8>(player_inventory_slots::Start + container)));
 	}
 
 	int32 GameScript::GetBankBagNumSlots(int32 container) const
@@ -3074,21 +3011,7 @@ namespace mmo
 			return 0;
 		}
 
-		// Check if the container is a bag
-		const uint16 slotId = (static_cast<uint16>(player_inventory_slots::Bag_0) << 8) | static_cast<uint16>(container + player_bank_bag_slots::Start);
-		const std::shared_ptr<GameItemC> item = GetItemFromSlot("player", slotId);
-		if (!item)
-		{
-			return 0;
-		}
-
-		const std::shared_ptr<GameBagC> bag = std::dynamic_pointer_cast<GameBagC>(item);
-		if (!bag)
-		{
-			return 0;
-		}
-
-		return bag->Get<uint32>(object_fields::NumSlots);
+		return Script_GetSlotContainerSize(MakeAbsoluteSlot(player_inventory_slots::Bag_0, static_cast<uint8>(player_bank_bag_slots::Start + container)));
 	}
 
 	void GameScript::BuyVendorItem(uint32 slot, uint8 count) const

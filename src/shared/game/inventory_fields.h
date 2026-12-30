@@ -54,6 +54,14 @@ namespace mmo
 		return regular || glider || bags;
 	}
 
+	/// @brief Checks whether a changed player field range touches one of the numbers of bought bag slots.
+	/// @param fieldIndex First changed field.
+	/// @param fieldCount Number of changed fields.
+	constexpr bool FieldRangeChangesBagSlotCount(const uint32 fieldIndex, const uint32 fieldCount)
+	{
+		return fieldIndex <= object_fields::RealmBagSlotCount && fieldIndex + fieldCount > object_fields::ExtraBagSlotCount;
+	}
+
 	/// Number of fields of one visible item block.
 	constexpr uint32 VisibleItemFieldStride = object_fields::VisibleItem2_CREATOR - object_fields::VisibleItem1_CREATOR;
 
