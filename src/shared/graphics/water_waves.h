@@ -19,7 +19,7 @@ namespace mmo
 		constexpr uint32 CascadeCount = 2;
 
 		/// @brief Size in metres of the patch each cascade repeats after.
-		constexpr std::array<float, CascadeCount> PatchSizes { 83.0f, 9.7f };
+		constexpr std::array<float, CascadeCount> PatchSizes { 127.0f, 13.7f };
 
 		/// @brief Records that a surface with these waves was drawn just now.
 		void NotifyDrawn();

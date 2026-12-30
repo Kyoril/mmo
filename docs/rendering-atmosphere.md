@@ -226,5 +226,9 @@ ripples, used for the sun's glint). `Water_River.hmat` and `Fountain_Water.hmat`
 - `WaveSize` makes the waves longer (2 = twice as long).
 - `WaveStrength` makes them steeper. 0 gives flat water, as in fountains, wells and troughs.
 
+The node also varies the waves from place to place: slowly drifting gusts leave some areas calm and make
+others rough. Without them the waves are the same everywhere, which looks repetitive although nothing
+repeats. Stronger waves break up the reflection of the shore; lower `ReflectionDistortion` to calm it.
+
 The waves only change how the light falls on the surface; the surface itself stays flat. In material previews
 the simulation is missing and the water has no waves.

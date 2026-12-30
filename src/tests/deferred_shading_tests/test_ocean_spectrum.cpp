@@ -88,8 +88,8 @@ TEST_CASE("Waves of lakes and rivers are short and do not repeat visibly", "[oce
 	const OceanSettings inland = MakeInlandWaveSettings();
 	const JonswapParameters jonswap = ComputeJonswap(inland.windSpeed, inland.fetch);
 	const float peakWaveLength = 2.0f * ocean_spectrum::Pi * Gravity / (jonswap.peakOmega * jonswap.peakOmega);
-	CHECK(peakWaveLength > 1.0f);
-	CHECK(peakWaveLength < 4.0f);
+	CHECK(peakWaveLength > 2.0f);
+	CHECK(peakWaveLength < 8.0f);
 
 	// The waves one sees lie in the large patch, which has to resolve all of its band. The small patch
 	// repeats often and only holds ripples, and the third cascade does not exist here.

@@ -9,7 +9,7 @@
 namespace mmo
 {
 	/// @brief The waves of lakes and rivers: a light wind over a short stretch of water, so the waves
-	///        are about two metres long and come from many directions. How large and how strong a
+	///        are some metres long, with shorter ones on top, and come from many directions. How large and how strong a
 	///        particular water shows them is up to its material.
 	inline OceanSettings MakeInlandWaveSettings()
 	{
@@ -18,7 +18,7 @@ namespace mmo
 		OceanSettings settings;
 		settings.windSpeed = 5.0f;
 		settings.windDirection = 35.0f;
-		settings.fetch = 1.2f;
+		settings.fetch = 4.0f;
 		settings.spread = 2.5f;
 		settings.waveScale = 1.0f;
 		settings.choppiness = 1.0f;
