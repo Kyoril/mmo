@@ -184,6 +184,26 @@ TEST_CASE("Two streams join without a dam between them", "[river_network]")
 	}
 }
 
+TEST_CASE("A brook down a steep hillside follows the ground to the river it joins", "[river_network]")
+{
+	const RiverTemplate look = PlainTemplate();
+	// Level valley along x, a hillside that rises by 15 % behind it.
+	const Ground hillside = [](const float, const float z)
+	{
+		return 20.0f + 0.15f * std::max(0.0f, -z - 10.0f);
+	};
+	const Solved solved({ MakeCourse(look, { { 100.0f, -310.0f }, { 100.0f, -160.0f }, { 104.0f, -4.0f } }, 2, 5.0f, hillside), MakeCourse(look, { { 0.0f, 0.0f }, { 400.0f, 0.0f } }, 1, 8.0f, hillside) }, hillside);
+	const std::vector<RiverCourseOutline> courses = solved.network.GetOutlines();
+	REQUIRE(courses[0].joins);
+	CheckNeverClimbs(courses[0]);
+
+	// The junction holds its level, but it does not pull the brook into a gorge further up.
+	for (const Vector3& p : courses[0].surface)
+	{
+		CHECK(hillside(p.x, p.z) - p.y < 3.0f);
+	}
+}
+
 TEST_CASE("A river forks and an arm comes back around an island", "[river_network]")
 {
 	const RiverTemplate look = PlainTemplate();

@@ -1023,6 +1023,10 @@ namespace mmo
 		///        of its passes, in milliseconds, into a JSON file next to the picture (0: no measurement).
 		void SetCaptureTimedFrames(const uint32 frames) { m_captureTimedFrames = frames; }
 
+		/// @brief Draws the ground in merged pieces, like the client does, instead of tile by tile. The ground cannot
+		///        be edited then. Only for pages which are loaded afterwards.
+		void SetMergedTerrain(bool enabled);
+
 		/// @brief Makes CaptureViewpoint advance these animations with every frame it draws.
 		void SetCaptureAnimations(std::vector<AnimationState*> animations) { m_captureAnimations = std::move(animations); }
 

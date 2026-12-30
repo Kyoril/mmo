@@ -419,6 +419,192 @@ the client (6.2 km). About 80 frames took longer than 33 ms on the way, mostly f
 
 Built plots name their world model in the plan (`"built"`); the test no longer asks for a clearing there.
 
+## The Misty Gorge
+
+The sample piece for the rest of the Nordwald (x −1290…−840, z −1330…−970). The story behind it: the forest brook has cut
+through the plateau. On the northern rim a tarn runs over, its water falls 30 m into the gorge, and long ago a giant fell
+across it. The brook itself has almost no fall here (its level drops by 1.2 m on the whole way), so the big drop comes from the
+side.
+
+| Room | At (x, z) | What to look at |
+|---|---|---|
+| East entrance | −858 / −1037 | the walls close in, the fall is heard before it is seen |
+| Lookout (Kanzel) | −989 / −1064 | a ledge at half height, view of the fall, the pool and the trunk |
+| Fall and pool | −1062 / −1122 | 30 m of water in front of a grotto; a trail leads through behind it |
+| Fallen giant | −1106 / −1083 | the bridge between both rims, 28 m above the brook, 3 to 3.5 m wide |
+| Cauldron and green ground | −1140…−1240 / −1120…−1210 | giants on the floor, tree ferns, butterbur |
+| Tarn on the northern rim | −1050 / −1172 | the water that feeds the fall |
+| Ford of the southern rim | −941 / −995 | stepping stones through the forest brook |
+
+Three ways: along the bottom, the round over both rims and the trunk, and the short climb to the lookout. The walls and the
+trunk are world models (`Site_Gorge_NW`, `_NO`, `_SW`, `_SO`, `_Fall`, `_Stamm`, `_Steine`), the plants come from `gorge(g)` in
+`RingLand` with the controls `GorgeFloor`, `GorgeRock` and `GorgeWater`.
+
+- **Steep faces are rock models, the terrain only fills them from behind.** A rock wall has an open back. The ground is drawn up
+  to the back of every wall, and it is kept under the skin of the rock at the front. Otherwise it shows as dark holes between
+  the stones, because steep terrain in the shade is almost black. The materials of the rock are two-sided for the places
+  where one can look over the edge.
+- **Keep the line of sight free on purpose.** Raised ground and two walls had closed the view from the lookout to the fall. Below
+  a viewpoint stand only low ledges, and two plots keep the trees away.
+- **Water and ground of two levels in one place need a mask.** The tarn is filled by a second import. Without a mask at the edge its
+  quads stood as white slivers over the grotto.
+- **A ford is a flat stretch in the bed.** The height of the ground is held at 0.4 to 0.55 m below the water, 3 to 6 m to each side of
+  the way. Both fords are in `plan.json`, so the test wades through them.
+- **A mask that depends on the water level must end at the bank.** The trail faded out wherever the ground lay below the level of
+  the nearest water, even far away from it. Three gaps in the ways came from that.
+- **Clear the plants of the old brook before you build a new one.** The pages kept 1,200 reeds, stones and black bushes that no
+  generator owned any more.
+- **The names of the ways start with "Ring road / "**, so that the tests for grade, gaps and obstacles follow them.
+
+Frame times at 2560 x 1440 (median of three rounds, ms), against the market square of Haven (18.4 to 20.2 GPU, 18.1 to 20.6 CPU):
+
+| | East entrance | From afar | Lookout | Fall | Pool | Behind the fall | Trunk from below | On the trunk | Cauldron | Green ground | West exit | Tarn |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| GPU | 11.3 | 11.0 | 9.4 | 9.3 | 13.9 | 12.2 | 9.6 | 9.0 | 14.1 | 12.9 | 11.6 | 10.0 |
+| CPU | 13.1 | 14.2 | 12.0 | 11.9 | 18.8 | 14.4 | 12.2 | 10.8 | 17.8 | 15.8 | 12.0 | 12.2 |
+
+A figure walked all ways in the client with collision and real servers (1.3 km) and arrived everywhere without getting stuck.
+
+## The Greycrown
+
+The mountain in the west of the Nordwald (x −2080…−870, z −1040…−40, working title "Graukrone"). It is there for two reasons:
+from Haven's hill, the mill hill, the Grainlands and the Holzweg the horizon was a straight line, and the Kornbach had no source.
+Now the range stands behind the fields, and the brook comes from a tarn below its summits.
+
+| Room | At (x, z) | What to look at |
+|---|---|---|
+| Valley mouth | −1375 / −187 | the brook leaves the mountain, spruces on both sides |
+| Pool below the fall | −1404 / −350 | the tarn runs over a wall of 30 m in two steps |
+| Tarn | −1402 / −424, level 86 m | the summits stand behind the water, walls all along its northern shore |
+| High pasture (Hochalm) | −1216 / −408, 102 m | an open plot for later content, lupines round it |
+| Shoulder | −1188 / −524 | the view over the Nordstraße to the Bergsee |
+| Himmelstor | −1390 / −545, 156 m | a natural arch on the saddle; south the Grainlands and the sea, north the gorge |
+
+One way, the `Graukrone Steig`: 1.3 km from the Holzweg to the arch, nowhere steeper than 13 degrees. Everything else is
+steeper than 40 degrees or wood; the summits (up to 273 m) cannot be climbed.
+
+The land comes from ridges and valleys that were drawn by hand, then twenty steps of erosion and cliff bands. The rock is the
+generator of the gorge's walls with other seeds, less moss and a lighter stone (`Models/FalwynRing/Berg`): two summits that
+stand free on all sides, two slabs, the arch and the two-step fall. The plants are nodes in `RingLand` (`berg(g)`) with the
+controls `BergWood`, `BergGlade`, `BergMeadow` and `BergScree`.
+
+- **From far away only the terrain is drawn.** Models and trees end with the loaded pages. The ground inside a summit model has
+  the same outline as the model, so the peak looks the same from 2 km and from 200 m, and the wood is painted into the vertex
+  colours of the slopes.
+- **A peak is a group, never a cone.** Single round cones looked like hats on a hill. Three to five tops of different height that
+  touch each other, with edges that run down into the crest, read as a mountain.
+- **Seat a slab by its real lower edge.** Slabs lean back as far as the slope does, otherwise a gap opens behind them. In front the
+  ground falls away, and a guessed depth left dark gaps under every third slab. The generator now tries places and angles for
+  each slab, lowers it until its whole lower edge is in the ground, and takes the one that shows most of its front.
+- **No tree near a way that is meant for looking.** The lowest branches of an old spruce reach out 5 m. Old spruces keep 9.5 m from the way,
+  above 100 m the wood keeps 20 m, and five wedges from the viewpoints stay free of trees.
+- **A brook that joins another one follows the ground.** The river tool allowed 7 % of fall before a junction, on the whole
+  length. It cut a gorge of 17 m into the valley. It now takes the slope of the ground where that is steeper
+  (`kSteepGroundGain` in `river_network.cpp`).
+
+Frame times at 2560 x 1440 (median of three rounds, ms), against the market square of Haven (21.3 GPU, 20.6 CPU in the same run):
+
+| | Valley mouth | Pool | Path below the arch | Tarn | High pasture | Shoulder | Saddle | Arch | From the Nordstraße | From the south |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GPU | 14.4 | 11.9 | 11.1 | 10.0 | 7.0 | 12.4 | 8.8 | 9.0 | 15.0 | 9.2 |
+| CPU | 16.3 | 13.3 | 13.8 | 12.3 | 7.7 | 16.9 | 10.3 | 11.5 | 17.8 | 11.2 |
+
+A figure walked the path, to the pool and to the tarn in the client with collision and real servers and arrived everywhere
+without getting stuck.
+
+## The rest of the Northwood
+
+Five pieces close the gaps between the forest road, the gorge, the lake mountain and the edge of the ring. Four of them are
+composed forest and come from one set of scripts, the fifth is the second mountain range of the ring.
+
+| Piece | Area (x, z) | What is there |
+|---|---|---|
+| Timber forest (Holzwald) | −1066…−196, −905…−100 | the sawmill at its raft pond, the felled slope above it, the charcoal burners, a plantation, a windthrow |
+| Border forest (Grenzforst) | −1596…−537, −1925…−900 | a hall of giants, a hollow of umbrella mushrooms, the beacon of the forest watch on the Falkenstein, boundary stones along the river |
+| The Greystones | 656…2075, −1385…−10 | the eastern mountains: tilted beds of rock one behind the other, like fallen books |
+| Silent Grove (Stiller Hain) | −343…1062, −1978…−1072 | the four Old Ones at the quiet brook, two root gates, the ridge above the border river, the deer hollow |
+| Eastwood (Ostwald) | 506…972, −1158…−300 | a still pool below the rock wall, a rockfall, a lookout over the valley, a long valley meadow |
+
+### Who lives here
+
+The spruces are felled on the slope at −868 / −748, slide down to the mill and wait in the raft pond. The mill at −840 / −640
+runs on a brook from the Greycrown; a flume on trestles carries its water over the Holzweg to the wheel. The waste goes to the
+charcoal burners at −776 / −768, whose coal goes to Haven. The forest watch walks a round from its clearing through the hall of
+giants to the gorge, and keeps dry wood on the Falkenstein. Nobody cuts, camps or shouts in the Silent Grove.
+
+The models for this (mill, wheel, flume, slide, kilns, hut, rafts, stacks, stumps, beacon, boundary stones, footbridge) are in
+`Models/FalwynRing/Holz` and are made for these places only.
+
+### Ways
+
+| Way | Length | From … to |
+|---|---|---|
+| Köhlerpfad, Uferpfad, Wackelsteinpfad, Windwurfpfad | 140, 317, 604, 303 m | side ways of the Holzweg: charcoal burners, raft pond, rocking stone, quiet clearing |
+| Wachtpfad | 931 m | clearing of the forest watch to the northern rim of the gorge |
+| Falkensteig | 452 m | from the Wachtpfad up to the beacon |
+| Grenzpfad, Lupinenpfad, Zwillingspfad | 1.2 km, 233, 184 m | along the boundary stones and down to them |
+| Kammpfad | 666 m | over the ridge south of the border river |
+| Uferpfad Ost, Bachpfad | 884, 379 m | along the border river, up the quiet brook into the grove |
+| Quellpfad, Talpfad, Hangsteig | 374, 770, 339 m | the valley floor from the Greystoneweg to the grove, and the link up to the Eastwood path |
+| Greystones Rundweg | 1.85 km | from the Eastwood path over the high pasture and the notch at 156 m to the pass |
+
+### The Greystones
+
+The Greycrown in the west is a crown of spires. This range is built differently, so that a player knows from the horizon which
+way is east: beds of rock that all lean the same way, with steep walls to the west and long grassy backs to the east. The summits
+rise to 308 m. The Greystoneweg runs through a gap between two walls at the southern end; the open ground behind it at 931 / 52
+is the plot "Greystone-Pass".
+
+### Lessons
+
+- **Every piece takes over the land that belonged to nobody.** The old sectors left strips of several hectares round the lake
+  mountain without an owner, and no tree grew there. A piece now claims its whole field and fits its outline to its neighbours.
+- **Do not raise land to meet an old step.** The rim of the old Bergsee blockout is a straight step of up to 10 m. New land that
+  joined it at the same height turned it into a wall. The new land runs out flat before it, and the step is a slope now.
+- **The river tool does not know about ways.** It plants trees on its banks and lays grass over them. A path that crosses a brook
+  bends round the trees behind the bridge; roads and paths are painted again after the river.
+- **Earth paint is pebbles on a tile of the brook bed.** Tiles that the river tool will take over get no earth away from the
+  water, or a square of gravel lies in the meadow.
+- **The river's own ground has no trodden earth.** `Greenvale_RiverBed` holds gravel, slabs and silt, and a path painted there
+  is not to be seen. The tiles that a path crosses become `Ring_Bachbett` (`mend.py`, run after all pieces are built).
+- **A path gets its height last.** Cushions of moss and rock bands were added on top of the finished path and made parts of it
+  steeper than 25 %.
+- **Rocks are not in the plant files.** The data test sees trees, not the stones of a site. `wald/walkcheck.py` measures every way
+  against the triangles of all models beside it; it found the ledge that the Wachtpfad touched, and the client confirmed it.
+- **A piece of land must not end in a wall.** The hills of the Holzwald rose right up to the edge of their pages and left a
+  straight drop of 13 m next to the Greycrown's meadow; the shades of the ground ended there as well. `wald/kanten.py` finds cut
+  slopes at page borders, `wald/farbnaht.py` finds colour edges. Run both after every piece. Real rock faces show up in the
+  first one, too: look at each place once.
+- **Building a forest section again gives its ground back as it was before the section.** The brook at the sawmill lost its river bed
+  that way. Compare materials and paint with the state before and put back what is missing.
+- **Look where a new path runs past an old landmark.** The first brook path led straight through one of the four Old Ones. The
+  data test found it, the pictures did not.
+- **World models have no simpler levels for the distance.** The walls of the Greystones brought 13 million triangles into every view
+  of the eastern wood, from more than a kilometre away. `stein/leicht.py` puts a lighter model where nobody comes close: more than
+  15 m from the nearest way, clearing or camp a fifth of the triangles, beyond 160 m 6 %. Same shape, material and collision. The
+  Silent Grove went from 20.1 to 16.4 ms, the hollow from 20.4 to 16.7 ms (GPU, ground drawn tile by tile).
+
+A player walked all 21 ways of the piece in the real client on 2026-12-30.
+
+Frame times at 2560 x 1440 on 2026-12-30, Ultra with grass and fog, in ms: the lowest of one to five rounds, because other programs
+disturbed some. Measured with `--merged-terrain` and one run per view (see [foliage_system.md](foliage_system.md#measuring)), so
+these values are lower than those of the older tables and compare only with each other.
+
+| View | Haven's square | sawmill | charcoal piles | rest place | forest meadow | hall of the giants | mushroom hollow | beacon hill | lake shore | Greystone Pass |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GPU | 12.7 | 8.2 | 10.1 | 9.7 | 12.0 | 10.1 | 7.9 | 11.6 | 7.5 | 7.5 |
+| CPU | 9.8 | 8.4 | 10.8 | 10.6 | 14.7 | 11.7 | 9.8 | 10.7 | 9.6 | 6.1 |
+
+| View | Haven's square | high pasture | west wall | Silent Grove | pine stand | hollow | deer hollow | wood pond | beech hall | valley way | view over the valley |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| GPU | 12.7 | 6.4 | 9.0 | 11.8 | 8.6 | 11.5 | 11.0 | 11.5 | 10.5 | 11.5 | 11.9 |
+| CPU | 9.8 | 5.5 | 9.6 | 11.2 | 9.5 | 11.6 | 12.4 | 9.4 | 9.9 | 12.2 | 11.1 |
+
+What a frame takes is the higher of the two. Every view stays below Haven's square (12.7) except the forest meadow of the Holzwald: its
+CPU time is 2 ms higher. The CPU looks at every group of plants there, each level of detail being a group of its own, and most of
+them draw nothing (`FindVisibleObjects`, 5.7 ms). In the client on Ultra the meadow took
+12.1 ms and Haven 14.1, best values of one visit on a busy machine: a hint, not a measurement.
+
 ## Frame times
 
 GPU time in ms, measured on 2026-12-26 with `mmo_edit --capture-view … --frames 90` at 2560x1440 on an RTX 2080 Ti: the median

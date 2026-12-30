@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <functional>
 #include <limits>
 #include <optional>
 #include <vector>
@@ -522,8 +523,10 @@ namespace mmo
 			///			the fill of the pages beyond, and that one covers a whole edge of the page.
 			/// @param colors Packed vertex colours of the page (0xAARRGGBB), row by row.
 			/// @param side Number of vertices per row and column.
+			/// @param colorsAround Gives the vertex colours of the pages around, in any order. Only asked when the page is
+			///			painted so completely that nothing of its own fill is left: then it has the fill of its neighbours.
 			/// @return Both ends of the fade, or the same shade twice when the page has only one fill.
-			inline PageFill FindPageFill(const std::vector<uint32>& colors, const uint32 side)
+			inline PageFill FindPageFill(const std::vector<uint32>& colors, const uint32 side, const std::function<std::vector<uint32>()>& colorsAround = {})
 			{
 				const Rgb base = BaseShade(colors);
 				PageFill result{ base, base };
@@ -575,6 +578,13 @@ namespace mmo
 				const std::optional<uint32> fill = findFill(colors, fillShare, fillTolerance);
 				if (!fill)
 				{
+					const std::vector<uint32> around = colorsAround ? colorsAround() : std::vector<uint32>{};
+					const std::optional<uint32> fillAround = around.empty() ? std::nullopt : findFill(around, fillShare, fillTolerance);
+					if (fillAround)
+					{
+						result.from = BaseShade({ *fillAround });
+						result.to = result.from;
+					}
 					return result;
 				}
 

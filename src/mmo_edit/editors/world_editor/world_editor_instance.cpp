@@ -2431,6 +2431,14 @@ namespace mmo
 		std::ofstream(path, std::ios::trunc) << times.dump(1, '\t');
 	}
 
+	void WorldEditorInstance::SetMergedTerrain(const bool enabled)
+	{
+		if (m_terrain)
+		{
+			m_terrain->SetBatchRenderingEnabled(enabled);
+		}
+	}
+
 	bool WorldEditorInstance::CaptureViewpoint(const EditorViewpoint& viewpoint, const uint32 width, const uint32 height,
 		const std::filesystem::path& path, const bool showGrass, const uint32 warmupFrames)
 	{

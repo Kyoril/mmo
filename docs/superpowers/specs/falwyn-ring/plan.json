@@ -46,6 +46,7 @@
   {"name": "Windmühlen und Höfe", "course": [[-1600, 1150], [-1800, 850], [-1900, 620], [-1700, 170], [-1430, 400], [-1400, 690], [-1350, 800]]},
   {"name": "Nebelschlucht", "course": [[-610, -1130], [-850, -1060], [-1010, -1080], [-1150, -1150]]},
   {"name": "Waldwacht", "course": [[-590, -1480], [-700, -1480]]},
+  {"name": "Graukrone Steig", "course": [[-1024, -157], [-1136, -137], [-1221, -118], [-1307, -134], [-1377, -187], [-1375, -268], [-1359, -337], [-1295, -319], [-1332, -397], [-1278, -358], [-1226, -405], [-1194, -486], [-1232, -513], [-1318, -525], [-1391, -559]]},
   {"name": "Ostwald", "course": [[-393, -1869], [-50, -1760], [250, -1700], [780, -1500], [900, -900], [620, -440], [600, -364]]},
   {"name": "Ruine und Schlachtfeld", "course": [[1500, 720], [1480, 560], [1560, 380], [1800, 230], [2030, 130], [2150, 400], [2150, 650]]},
   {"name": "Reiterposten", "course": [[1500, 720], [1600, 850], [1560, 960], [1250, 1040], [980, 1130]]},
@@ -61,7 +62,24 @@
   {"name": "Lotfeld", "course": [[1281, 1578], [1294, 1585], [1301, 1583], [1302, 1577], [1300, 1567], [1299, 1553]]},
   {"name": "Rippenschmiede", "course": [[1158, 689], [1157, 687]]},
   {"name": "Segelwiese", "course": [[-1418, 903], [-1385, 922], [-1345, 941], [-1305, 971], [-1272, 995], [-1252, 1013], [-1236, 1027], [-1229, 1050], [-1238, 1094], [-1252, 1140], [-1268, 1186], [-1281, 1232], [-1290, 1262], [-1296, 1287]]},
-  {"name": "Schilfsee", "course": [[-1553, 2246], [-1514, 2240], [-1470, 2220], [-1424, 2198], [-1378, 2184], [-1330, 2190], [-1286, 2203], [-1246, 2196], [-1204, 2174], [-1150, 2166], [-1094, 2176], [-1040, 2200], [-994, 2236], [-958, 2280], [-932, 2326], [-926, 2366], [-933, 2404], [-952, 2440], [-974, 2484], [-1004, 2526], [-1046, 2556], [-1086, 2590], [-1080, 2644]]}
+  {"name": "Schilfsee", "course": [[-1553, 2246], [-1514, 2240], [-1470, 2220], [-1424, 2198], [-1378, 2184], [-1330, 2190], [-1286, 2203], [-1246, 2196], [-1204, 2174], [-1150, 2166], [-1094, 2176], [-1040, 2200], [-994, 2236], [-958, 2280], [-932, 2326], [-926, 2366], [-933, 2404], [-952, 2440], [-974, 2484], [-1004, 2526], [-1046, 2556], [-1086, 2590], [-1080, 2644]]},
+  {"name": "Holzwald Köhlerpfad", "course": [[-714, -745], [-738, -750], [-758, -760], [-776, -768], [-798, -774], [-822, -775], [-846, -764]]},
+  {"name": "Holzwald Uferpfad", "course": [[-786, -640], [-772, -612], [-744, -600], [-712, -594], [-688, -579], [-672, -556], [-660, -528], [-636, -514], [-600, -508], [-566, -503], [-531, -508]]},
+  {"name": "Holzwald Wackelsteinpfad", "course": [[-894, -462], [-872, -452], [-850, -441], [-820, -420], [-796, -396], [-768, -368], [-742, -352], [-712, -342], [-686, -345], [-660, -352], [-646, -348], [-637, -341], [-622, -336], [-596, -333], [-556, -326], [-512, -330], [-470, -346], [-440, -372], [-432, -410], [-434, -461]]},
+  {"name": "Holzwald Windwurfpfad", "course": [[-597, -713], [-560, -706], [-520, -700], [-470, -699], [-424, -694], [-394, -706], [-372, -732], [-350, -762], [-336, -782]]},
+  {"name": "Grenzforst Wachtpfad", "course": [[-698, -1480], [-740, -1478], [-790, -1484], [-846, -1486], [-900, -1470], [-948, -1456], [-1002, -1458], [-1054, -1462], [-1086, -1452], [-1120, -1464], [-1148, -1490], [-1192, -1536], [-1226, -1562], [-1268, -1560], [-1302, -1532], [-1322, -1494], [-1332, -1450], [-1331, -1404], [-1318, -1362], [-1300, -1326], [-1300, -1310], [-1298, -1298], [-1291, -1287], [-1284, -1281]]},
+  {"name": "Grenzforst Falkensteig", "course": [[-900, -1470], [-906, -1500], [-898, -1536], [-892, -1572], [-896, -1610], [-908, -1638], [-926, -1672], [-958, -1698], [-1000, -1702], [-1032, -1682], [-1040, -1648], [-1022, -1622], [-997, -1628], [-984, -1646]]},
+  {"name": "Grenzforst Zwillingspfad", "course": [[-896, -1610], [-886, -1642], [-875, -1674], [-872, -1708], [-875, -1736], [-882, -1762], [-892, -1786]]},
+  {"name": "Grenzforst Lupinenpfad", "course": [[-1200, -1543], [-1194, -1574], [-1184, -1606], [-1178, -1642], [-1174, -1682], [-1178, -1720], [-1188, -1746], [-1200, -1768]]},
+  {"name": "Grenzforst Grenzpfad", "course": [[-513, -1743], [-545, -1766], [-590, -1796], [-640, -1812], [-700, -1810], [-760, -1796], [-820, -1787], [-892, -1786], [-960, -1791], [-1030, -1793], [-1100, -1785], [-1150, -1774], [-1200, -1768], [-1260, -1760], [-1320, -1742], [-1380, -1719], [-1436, -1698], [-1456, -1668], [-1440, -1632], [-1408, -1602], [-1378, -1578], [-1350, -1548], [-1322, -1494]]},
+  {"name": "Stillerhain Kammpfad", "course": [[56, -1719], [78, -1732], [104, -1744], [136, -1757], [176, -1768], [222, -1768], [262, -1763], [296, -1760], [336, -1752], [390, -1742], [450, -1727], [510, -1712], [556, -1700], [586, -1680], [606, -1648], [622, -1614], [636, -1580]]},
+  {"name": "Stillerhain Grenzblick", "course": [[296, -1760], [293, -1776], [297, -1792], [300, -1804]]},
+  {"name": "Stillerhain Uferpfad Ost", "course": [[104, -1744], [92, -1772], [92, -1806], [102, -1840], [118, -1872], [146, -1890], [196, -1897], [246, -1912], [296, -1928], [350, -1918], [410, -1906], [470, -1893], [530, -1876], [590, -1858], [646, -1842], [700, -1834], [752, -1824], [800, -1796], [828, -1776]]},
+  {"name": "Stillerhain Quellpfad", "course": [[557, -1147], [566, -1172], [584, -1200], [606, -1226], [634, -1250], [676, -1301], [728, -1367], [764, -1407], [797, -1427]]},
+  {"name": "Stillerhain Bachpfad", "course": [[896, -1786], [894, -1752], [893, -1716], [882, -1676], [869, -1636], [861, -1598], [860, -1562], [855, -1536], [840, -1510], [822, -1492], [808, -1462], [800, -1428]]},
+  {"name": "Ostwald Talpfad", "course": [[588, -384], [578, -420], [566, -470], [558, -524], [560, -590], [566, -650], [570, -710], [566, -770], [566, -830], [576, -884], [586, -936], [584, -990], [576, -1046], [570, -1100], [560, -1128], [557, -1145]]},
+  {"name": "Ostwald Hangsteig", "course": [[847, -853], [816, -876], [780, -902], [742, -902], [714, -872], [698, -846], [676, -868], [650, -890], [622, -902], [594, -906], [578, -896]]},
+  {"name": "Greystones Rundweg", "course": [[768, -574], [840, -539], [910, -501], [987, -492], [1050, -539], [1081, -613], [1097, -691], [1129, -760], [1149, -694], [1186, -685], [1228, -716], [1293, -681], [1358, -639], [1400, -571], [1426, -496], [1417, -417], [1373, -351], [1311, -301], [1246, -254], [1191, -196], [1149, -128], [1091, -74], [1014, -57], [937, -77], [925, -80]]}
  ],
  "pois": [
   {"name": "Windmühlenhügel", "kind": "supply", "centre": [-1900, 620]},
@@ -86,9 +104,15 @@
   {"name": "Bergsee, Magierturm", "kind": "magic", "centre": [20, -1060], "exists": true},
   {"name": "Sägewerk", "kind": "supply", "centre": [-810, -620]},
   {"name": "Waldwacht", "kind": "military", "centre": [-700, -1480]},
+  {"name": "Himmelstor", "kind": "magic", "centre": [-1390, -545]},
+  {"name": "Hochalm", "kind": "supply", "centre": [-1216, -408]},
   {"name": "Grenzbrücke, Herberge", "kind": "travel", "centre": [-318, -1882]},
   {"name": "Stiller Hain", "kind": "magic", "centre": [780, -1500]},
-  {"name": "Nebelschlucht", "kind": "conflict", "centre": [-1150, -1150]}
+  {"name": "Nebelschlucht", "kind": "conflict", "centre": [-1150, -1150]},
+  {"name": "Köhlerei", "kind": "supply", "centre": [-776, -768]},
+  {"name": "Falkenstein", "kind": "military", "centre": [-986, -1652]},
+  {"name": "Spiegelteich", "kind": "magic", "centre": [836, -1016]},
+  {"name": "Hochweide", "kind": "supply", "centre": [1100, -706]}
  ],
  "bridges": [
   {"way": "Nordstraße", "water": "Grenzfluss Nord", "at": [-375.6, -1946.2], "radius": 28.0},
@@ -100,14 +124,18 @@
   {"way": "Seestraße", "water": "heutiges Wasser", "at": [-623.8, 2599.0], "radius": 42.0},
   {"way": "Südstraße", "water": "Ablauf Rohrsee", "at": [-459.0, 2492.8], "radius": 30.0},
   {"way": "Südstraße", "water": "heutiges Wasser", "at": [-494.2, 1992.7], "radius": 28.0},
-  {"way": "Schilfsee", "water": "Ablauf Schilfsee", "at": [-928.5, 2346.2], "radius": 24.0}
+  {"way": "Schilfsee", "water": "Ablauf Schilfsee", "at": [-928.5, 2346.2], "radius": 24.0},
+  {"way": "Holzweg", "water": "Sägebach", "at": [-847.2, -604.4], "radius": 14.0},
+  {"way": "Holzwald Wackelsteinpfad", "water": "Sägebach", "at": [-653.1, -350.4], "radius": 12.0}
  ],
  "fords": [
   {"way": "Windmühlen und Höfe", "water": "Kornbach", "at": [-1586.5, 175.3], "radius": 22.0},
   {"way": "Ostwald", "water": "Stiller Bach", "at": [769.5, -1500.9], "radius": 22.0},
-  {"way": "Furt nach Greenvale", "water": "Grenzfluss Greenvale", "at": [-1891.7, 2237.7], "radius": 27.0}
+  {"way": "Furt nach Greenvale", "water": "Grenzfluss Greenvale", "at": [-1891.7, 2237.7], "radius": 27.0},
+  {"way": "Nebelschlucht", "water": "Abfluss des Fallbeckens", "at": [-1068.5, -1083.0], "radius": 11.0},
+  {"way": "Nebelschlucht Suedrand", "water": "Waldbach", "at": [-941.0, -995.0], "radius": 13.0}
  ],
- "plots": {"Windmühlenhügel": {"at": [-1900, 620], "radius": 42, "built": "Site_Kornland_Mitte"}, "Wegkreuz mit Kornspeicher": {"at": [-1600, 1150], "radius": 48, "built": "Site_Kornland_Mitte"}, "Höfe und Weiden": {"at": [-1400, 690], "radius": 50, "built": "Site_Kornland_Hof"}, "Grenzkaserne": {"at": [-2130, 1330], "radius": 55, "built": "Site_Kornland_Kaserne"}, "Verlassener Hof": {"at": [-1700, 170], "radius": 38, "built": "Site_Kornland_Wuestung"}, "Fischerhafen": {"at": [-528, 2690], "radius": 46, "built": "Site_Meres_Hafen"}, "Schilfmoor, Aalwehre": {"at": [-830, 2045], "radius": 26, "built": "Site_Meres_Moor"}, "Pfahlbauten im Schilf": {"at": [-115, 2441], "radius": 38, "built": "Site_Meres_Schilfdorf"}, "Wassermühle": {"at": [-484, 1840], "radius": 28, "built": "Site_Meres_Wassermuehle"}, "Akademie der Magister": {"at": [950, 1780], "radius": 70}, "Gutshof, Obstgärten": {"at": [470, 2380], "radius": 55}, "Zollburg": {"at": [1520, 2330], "radius": 48}, "Greystone-Pass": {"at": [860, -200], "radius": 26}, "Eisenmine, Schmelze": {"at": [960, 680], "radius": 45}, "Reiterposten": {"at": [1560, 960], "radius": 48}, "Festungsruine": {"at": [2030, 130], "radius": 48}, "Altes Schlachtfeld": {"at": [1560, 380], "radius": 65}, "Sägewerk": {"at": [-810, -620], "radius": 45}, "Waldwacht": {"at": [-700, -1480], "radius": 32}, "Grenzbrücke, Herberge": {"at": [-318, -1882], "radius": 38}, "Stiller Hain": {"at": [780, -1500], "radius": 32}, "Nebelschlucht": {"at": [-1150, -1150], "radius": 25}},
+ "plots": {"Himmelstor": {"at": [-1390, -545], "radius": 14, "built": "Site_Berg_Tor"}, "Hochalm": {"at": [-1216, -408], "radius": 15}, "Windmühlenhügel": {"at": [-1900, 620], "radius": 42, "built": "Site_Kornland_Mitte"}, "Wegkreuz mit Kornspeicher": {"at": [-1600, 1150], "radius": 48, "built": "Site_Kornland_Mitte"}, "Höfe und Weiden": {"at": [-1400, 690], "radius": 50, "built": "Site_Kornland_Hof"}, "Grenzkaserne": {"at": [-2130, 1330], "radius": 55, "built": "Site_Kornland_Kaserne"}, "Verlassener Hof": {"at": [-1700, 170], "radius": 38, "built": "Site_Kornland_Wuestung"}, "Fischerhafen": {"at": [-528, 2690], "radius": 46, "built": "Site_Meres_Hafen"}, "Schilfmoor, Aalwehre": {"at": [-830, 2045], "radius": 26, "built": "Site_Meres_Moor"}, "Pfahlbauten im Schilf": {"at": [-115, 2441], "radius": 38, "built": "Site_Meres_Schilfdorf"}, "Wassermühle": {"at": [-484, 1840], "radius": 28, "built": "Site_Meres_Wassermuehle"}, "Akademie der Magister": {"at": [950, 1780], "radius": 70}, "Gutshof, Obstgärten": {"at": [470, 2380], "radius": 55}, "Zollburg": {"at": [1520, 2330], "radius": 48}, "Greystone-Pass": {"at": [931, 52], "radius": 20}, "Eisenmine, Schmelze": {"at": [960, 680], "radius": 45}, "Reiterposten": {"at": [1560, 960], "radius": 48}, "Festungsruine": {"at": [2030, 130], "radius": 48}, "Altes Schlachtfeld": {"at": [1560, 380], "radius": 65}, "Sägewerk": {"at": [-810, -620], "radius": 45, "built": "Site_Holzwald_West"}, "Waldwacht": {"at": [-700, -1480], "radius": 32}, "Grenzbrücke, Herberge": {"at": [-318, -1882], "radius": 38}, "Stiller Hain": {"at": [780, -1500], "radius": 32}, "Nebelschlucht": {"at": [-1150, -1150], "radius": 25}, "Grenzblick": {"at": [300, -1806], "radius": 9}, "Bachmündung": {"at": [861, -1778], "radius": 31}, "Stille Lichtung": {"at": [-330, -792], "radius": 14}, "Schlaghang": {"at": [-856, -758], "radius": 16, "built": "Site_Holzwald_West"}, "Falkenstein": {"at": [-986, -1652], "radius": 9, "built": "Site_Grenzforst_Falkenstein"}},
  "old_ground": [
   {"way": "Königsstraße West", "at": [-560, 370], "radius": 75, "why": "the road starts on the meadow of today, whose ground stays as it is"}
  ]
