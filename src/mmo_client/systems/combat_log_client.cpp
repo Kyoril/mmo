@@ -356,11 +356,11 @@ namespace mmo
 			}
 			else if (victimState == victim_state::Dodge)
 			{
-				damageText = "DODGED";
+				damageText = Localize(FrameManager::Get().GetLocalization(), "COMBAT_DODGED");
 			}
 			else if (victimState == victim_state::Parry)
 			{
-				damageText = "PARRIED";
+				damageText = Localize(FrameManager::Get().GetLocalization(), "COMBAT_PARRIED");
 			}
 			else if (victimState == victim_state::Blocks)
 			{
@@ -376,7 +376,7 @@ namespace mmo
 			}
 			else if (hitInfo & hit_info::Miss)
 			{
-				damageText = "MISSED"; // Localize
+				damageText = Localize(FrameManager::Get().GetLocalization(), "COMBAT_MISSED");
 			}
 			else
 			{
