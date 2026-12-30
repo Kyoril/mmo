@@ -316,8 +316,8 @@ TEST_CASE("A closed worker is lost after 5 seconds, a worker waits 30 seconds fo
 
 	// Once a second.
 	const uint32 attempts = f.wire.attempts;
-	f.Pass(constants::OneSecond * 4);
-	CHECK(f.wire.attempts <= attempts + 5);
+	f.Pass(constants::OneSecond * 3);
+	CHECK(f.wire.attempts <= attempts + 4);
 	CHECK(f.signals == std::vector<int32>{ 1 });
 	CHECK_FALSE(f.hub.IsConnected(1));
 	CHECK(f.hub.Has(1));
@@ -325,9 +325,10 @@ TEST_CASE("A closed worker is lost after 5 seconds, a worker waits 30 seconds fo
 
 	SECTION("The connection comes back in time")
 	{
+		// The next attempt comes within a second, so before the hub gives up. The clock stands still during the login.
 		f.wire.SetBroken(false);
 		worker.bus.Send(worker.bus.GetWorker(), Directory, Note{ 7 });
-		REQUIRE(f.PassUntil([&]() { return !f.received.empty(); }));
+		REQUIRE(f.ReconnectUntil([&]() { return !f.received.empty(); }));
 		f.Pass(constants::OneSecond * 40);
 		CHECK(f.signals == std::vector<int32>{ 1 });
 		CHECK(worker.hubLost == 0);
@@ -339,6 +340,8 @@ TEST_CASE("A closed worker is lost after 5 seconds, a worker waits 30 seconds fo
 
 	SECTION("It comes back after the hub gave up")
 	{
+		f.Pass(constants::OneSecond);
+		CHECK(f.hub.Has(1));
 		f.Pass(constants::OneSecond * 2);
 		CHECK(f.signals == std::vector<int32>{ 1, -1 });
 		CHECK_FALSE(f.hub.Has(1));
@@ -362,7 +365,7 @@ TEST_CASE("A closed worker is lost after 5 seconds, a worker waits 30 seconds fo
 			CHECK_FALSE(answer);
 			++completed;
 		}, constants::OneMinute * 10);
-		f.Pass(constants::OneSecond * 24);
+		f.Pass(constants::OneSecond * 25);
 		CHECK(f.signals == std::vector<int32>{ 1, -1 });
 		CHECK(worker.hubLost == 0);
 		f.Pass(constants::OneSecond * 4);
