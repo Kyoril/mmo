@@ -58,7 +58,7 @@ class RenderTests(unittest.TestCase):
 
 	def test_a_dead_process_says_not_running(self):
 		text = status.render(SNAPSHOT, NOW, alive=False)
-		self.assertTrue(text.startswith("bug loop: NOT RUNNING (pid 4242 is gone; last update 60 s ago)"))
+		self.assertTrue(text.startswith("feedback loop: NOT RUNNING (pid 4242 is gone; last update 60 s ago)"))
 
 	def test_sleeping_shows_the_next_poll(self):
 		snapshot = dict(SNAPSHOT, stage="sleeping", stage_since=at(2), bug=None, until=(NOW + datetime.timedelta(seconds=180)).isoformat(),
@@ -101,7 +101,7 @@ class FileTests(unittest.TestCase):
 class ModeMessageTests(unittest.TestCase):
 	def test_busy(self):
 		self.assertEqual(notify.mode_message("busy", {"name": "idle"}, NOW, 3, "", 5),
-			"**Bug loop busy** — 3 bug(s) queued; working through them without waiting")
+			"**Feedback loop busy** — 3 bug(s) queued; working through them without waiting")
 
 	def test_paused_quotes_the_reason(self):
 		text = notify.mode_message("paused", {"name": "busy"}, NOW, 7, "daily Claude budget used up (400 of 400); resumes at 00:00 UTC", 5)
@@ -131,7 +131,7 @@ class StatusCommandTests(unittest.TestCase):
 			status.write(os.path.join(repo, "artifacts", "bug-loop"), dict(SNAPSHOT, pid=os.getpid()))
 			code, text = self.run_command(repo)
 			self.assertEqual(code, 0)
-			self.assertIn("bug loop: running", text)
+			self.assertIn("feedback loop: running", text)
 			self.assertIn("bugfix/b36cd451", text)
 
 	def test_a_dead_loop_exits_1(self):

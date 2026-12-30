@@ -166,7 +166,7 @@ def build_emergency_fix_input(ticket_id, ci_context, branch, fix_path, nonce=Non
 		"branch of the same name)\nWrite FIX.json to: {2}\n".format(ticket_id, branch, fix_path))
 	instruction = _CI_TASK.format(**{key: _trusted_value(ci_context, key) for key in _CI_VALIDATORS})
 	suspects = "\n".join(str(line) for line in ci_context.get("suspects") or []) or "(unknown)"
-	parts = [_header(nonce), task, block("CI FAILURE", "bug loop; trusted", nonce, instruction),
+	parts = [_header(nonce), task, block("CI FAILURE", "feedback loop; trusted", nonce, instruction),
 		block("SUSPECT COMMITS", _CI_PROVENANCE, nonce, suspects),
 		block("CI LOG EXCERPT", _CI_PROVENANCE, nonce, (ci_context.get("excerpt") or "")[-LOG_LIMIT:])]
 	if ci_context.get("retry"):

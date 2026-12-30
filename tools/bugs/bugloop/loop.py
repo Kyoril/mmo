@@ -41,14 +41,14 @@ RESTART_NOTE = ("the earlier fix branch could not be merged with today's develop
 	"today's develop: re-apply the earlier change (earlier_diff) on the current code, adapting it where develop "
 	"changed the same places, together with any guidance.")
 # The guidance of an automatic re-application after a ship conflict nothing could resolve.
-REAPPLY_GUIDANCE = ("From the bug loop, not the maintainer: this fix could not be merged with today's develop ({}). "
+REAPPLY_GUIDANCE = ("From the feedback loop, not the maintainer: this fix could not be merged with today's develop ({}). "
 	"Re-apply the same fix on today's develop: keep its intent and its regression test, adapt it to what develop "
 	"changed in the same places, and change nothing else.")
-GATE_REAPPLY_GUIDANCE = ("From the bug loop, not the maintainer: the maintainer decided to ship this fix, but merged "
+GATE_REAPPLY_GUIDANCE = ("From the feedback loop, not the maintainer: the maintainer decided to ship this fix, but merged "
 	"with today's develop it fails the fast gate ({}). Make the fix pass the fast gate on today's develop: keep its "
 	"intent and its regression test, adapt it to what develop changed, and change nothing else.")
 # The note of a ship decision the loop could not carry out; only then the maintainer decides again.
-MANDATE_GAVE_UP = "the bug loop could not carry out your ship decision"
+MANDATE_GAVE_UP = "the feedback loop could not carry out your ship decision"
 # A maintainer's ship whose merge gate is red while develop is red in CI: develop's breakage, not the fix's.
 WAIT_GREEN_REASON = "the fast gate on the merge is red while develop is red"
 MERGE_GATE_RED = "the fast gate on the merge is red"
@@ -83,7 +83,7 @@ CI_NAMES = {"push": "Linux Servers", "nightly": "Nightly Release"}
 # The triage verdict written for an emergency ticket (for the operator; the loop reads its context from state).
 EMERGENCY_VERDICT = {"category": "defect", "severity": "critical", "component": "ci", "observed": "develop is red in CI",
 	"expected_claim": "develop is green in CI", "duplicate_of": None, "abuse_evidence": "",
-	"reasoning": "written by the bug loop from a red CI run"}
+	"reasoning": "written by the feedback loop from a red CI run"}
 
 
 _CI_ACCEPT = {
@@ -497,7 +497,7 @@ class BugLoop:
 				except Exception:  # the loop must survive a bad emergency run too
 					self.log(traceback.format_exc())
 					self._delay_emergency_retry()
-					self._safe_release(ticket, "needs-info: the bug loop hit an internal error on the emergency fix; see artifacts/bug-loop/{}{}".format(
+					self._safe_release(ticket, "needs-info: the feedback loop hit an internal error on the emergency fix; see artifacts/bug-loop/{}{}".format(
 						ticket, self._retry_note()))
 					self._finish(ticket, "loop-error")
 				return self._end_poll(True)
@@ -511,7 +511,7 @@ class BugLoop:
 				pass
 			except Exception:  # the loop must survive one bad bug
 				self.log(traceback.format_exc())
-				self._safe_release(bug_id, "needs-info: the bug loop hit an internal error; see artifacts/bug-loop/" + bug_id)
+				self._safe_release(bug_id, "needs-info: the feedback loop hit an internal error; see artifacts/bug-loop/" + bug_id)
 				self._finish(bug_id, "loop-error")
 				worked = True
 		# Proposals come last: only with no bug to fix.
@@ -576,7 +576,7 @@ class BugLoop:
 		if self.state.triage_failed(bug_id) < 2:
 			return
 		try:
-			self._update(bug_id, note="the bug loop could not triage this bug (internal error); needs a human")
+			self._update(bug_id, note="the feedback loop could not triage this bug (internal error); needs a human")
 		except Exception:
 			self.log(traceback.format_exc())
 		self._finish(bug_id, "loop-error")
@@ -597,7 +597,7 @@ class BugLoop:
 				parked = (bug.get("prUrl") or "").startswith("branch:")
 				if parked and self.state.ship_mandate(bug_id) is not None and self._resume_mandate(bug_id, bug["prUrl"][len("branch:"):]):
 					continue
-				note = "needs-info: the bug loop was interrupted while fixing; see artifacts/bug-loop/" + bug_id
+				note = "needs-info: the feedback loop was interrupted while fixing; see artifacts/bug-loop/" + bug_id
 				if self.state.is_feature(bug_id) and not parked:
 					# An interrupted first feature run goes back to where `implement` can be chosen again.
 					self._release(bug_id, "triaged", note + "; decide again", triage={"category": "design_request"})
@@ -1202,10 +1202,10 @@ class BugLoop:
 					continue
 				if action == "implement":
 					# No branch is parked yet: back to where `implement` can be chosen again.
-					self._safe_release(bug_id, "the bug loop failed to implement the feature; see artifacts/bug-loop/" + bug_id + "; decide again",
+					self._safe_release(bug_id, "the feedback loop failed to implement the feature; see artifacts/bug-loop/" + bug_id + "; decide again",
 						status="triaged", triage={"category": "design_request"})
 				else:
-					self._safe_release(bug_id, "the bug loop failed to carry out the maintainer decision; see artifacts/bug-loop/" + bug_id, status="pr_open")
+					self._safe_release(bug_id, "the feedback loop failed to carry out the maintainer decision; see artifacts/bug-loop/" + bug_id, status="pr_open")
 				self._finish(bug_id, "loop-error")
 			worked = True
 		return worked
@@ -1568,15 +1568,18 @@ class BugLoop:
 	def _send_daily_summary(self, snapshot):
 		try:
 			waiting = self.api.list(awaiting_decision=True, limit=1).get("pagination", {}).get("total", 0)
+			# Wishes with a proposal wait too, but nothing is parked for them.
+			wishes = self.api.list(triage_category="design_request", awaiting_decision=True, limit=1).get("pagination", {}).get("total", 0)
+			waiting = max(0, waiting - wishes)
 		except Exception:
 			self.log(traceback.format_exc())
-			waiting = None
+			waiting = wishes = None
 		try:
 			needs_info = self.api.list(status="triaged", triage_category=NEEDS_INFO_CATEGORY, limit=1).get("pagination", {}).get("total", 0)
 		except Exception:
 			self.log(traceback.format_exc())
 			needs_info = None
-		self.notifier.send(notify.daily_summary(snapshot, self.config.invocation_budget_per_day, waiting, needs_info))
+		self.notifier.send(notify.daily_summary(snapshot, self.config.invocation_budget_per_day, waiting, needs_info, wishes))
 
 	def _ship_blockers(self, by_maintainer=False):
 		blockers = []
@@ -1703,11 +1706,11 @@ class BugLoop:
 			self._delete_backup(branch)
 			if emergency:
 				self._update(bug_id, status="resolved", release_claim=True,
-					note="emergency fix shipped by the bug loop in {} after {} was green on {}; waiting for CI on develop".format(
+					note="emergency fix shipped by the feedback loop in {} after {} was green on {}; waiting for CI on develop".format(
 						result.commit, CI_NAMES["push"], head[:8]))
 			else:
 				self._update(bug_id, status="resolved", release_claim=True,
-					note="shipped by the bug loop{} in {}{}; reaches players with the next nightly deploy".format(
+					note="shipped by the feedback loop{} in {}{}; reaches players with the next nightly deploy".format(
 						" on the maintainer's decision" if by_maintainer else "", result.commit,
 						" (merge conflicts with develop resolved in {})".format(", ".join(resolved[:5])) if resolved else ""))
 			self._finish(bug_id, outcome, branch=branch, commit=result.commit)
@@ -2080,10 +2083,10 @@ class BugLoop:
 			return ""
 		attempts, limit = phase.get("attempts", 0), self.config.emergency_attempts
 		if attempts < limit and self._emergency_retry_pending(phase):
-			return "; the bug loop retries at {} UTC (attempt {} of {})".format(
+			return "; the feedback loop retries at {} UTC (attempt {} of {})".format(
 				datetime.datetime.fromisoformat(phase["retry_after"]).strftime("%H:%M"), attempts, limit)
 		if attempts < limit:
-			return "; the bug loop retries (attempt {} of {})".format(attempts, limit)
+			return "; the feedback loop retries (attempt {} of {})".format(attempts, limit)
 		return "; attempt {} of {}, none left".format(attempts, limit)
 
 	def _park_emergency(self, bug_id, reason):

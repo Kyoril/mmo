@@ -108,7 +108,7 @@ class FakeApi:
 		self.lists.append(dict(status=status, limit=limit, decision_pending=decision_pending, awaiting_decision=awaiting_decision,
 			triage_category=triage_category))
 		result = list(self.bugs.values())
-		if status:
+		if status and not awaiting_decision:  # the API lets "awaiting" override a status filter
 			result = [bug for bug in result if bug["status"] == status]
 		if triage_category:
 			result = [bug for bug in result if (bug.get("triage") or {}).get("category") == triage_category]
@@ -118,7 +118,7 @@ class FakeApi:
 		if decision_pending and not self.ignores_decision_filter:
 			result = [bug for bug in result if bug.get("decision") and not bug["decision"].get("consumedAt")]
 		if awaiting_decision:
-			result = [bug for bug in result if bug["status"] in ("pr_open", "needs_decision")
+			result = [bug for bug in result if (bug["status"] in ("pr_open", "needs_decision") or bug["status"] == "triaged" and bug.get("proposal"))
 				and not (bug.get("decision") and not bug["decision"].get("consumedAt"))]
 		if proposal_missing and not self.ignores_proposal_filter:
 			result = [bug for bug in result if not bug.get("proposal") and bug["status"] == "triaged"
@@ -864,12 +864,12 @@ class LoopTests(unittest.TestCase):
 		self.loop.poll_once()
 		self.assertNotEqual((self.api.bugs[BUG_ID].get("triage") or {}).get("category"), loop.NEEDS_INFO_CATEGORY)
 		self.assertTrue(self.state.data["claude_down"])
-		self.assertEqual(sum("Bug loop paused" in m for m in self.notifier.messages), 1)
+		self.assertEqual(sum("Feedback loop paused" in m for m in self.notifier.messages), 1)
 		self.assertNotIn(BUG_ID, self.state.data["triage_failures"])
 		# While the pause holds, nothing calls Claude, not even the probe.
 		self.loop.poll_once()
 		self.assertEqual(self.runner.calls, [])
-		self.assertEqual(sum("Bug loop paused" in m for m in self.notifier.messages), 1)
+		self.assertEqual(sum("Feedback loop paused" in m for m in self.notifier.messages), 1)
 
 	def test_a_fix_cut_off_by_a_logout_is_queued_again(self):
 		self.make()
@@ -895,7 +895,7 @@ class LoopTests(unittest.TestCase):
 		self.now += datetime.timedelta(minutes=self.loop.config.claude_retry_minutes + 1)
 		self.loop.poll_once()
 		self.assertIsNone(self.state.data["claude_down"])
-		self.assertTrue(any("Bug loop resumed" in m for m in self.notifier.messages))
+		self.assertTrue(any("Feedback loop resumed" in m for m in self.notifier.messages))
 		self.assertIn("Exclude terrain from line of sight.", dict(self.runner.inputs)["fix"])
 
 	def test_a_refix_cut_off_by_a_logout_is_replayed_without_using_a_round(self):
@@ -958,7 +958,7 @@ class LoopTests(unittest.TestCase):
 		self.runner.on_fix = refixed
 		self.loop.poll_once()
 		fix_input = dict(self.runner.inputs)["fix"]
-		self.assertIn("From the bug loop, not the maintainer", fix_input)
+		self.assertIn("From the feedback loop, not the maintainer", fix_input)
 		self.assertIn("data/maps.data", fix_input)
 		self.assertEqual(self.worktree.shipped_heads, ["head1", "head2"])
 		self.assertEqual(self.state.reapply_count(BUG_ID), 1)
@@ -997,7 +997,7 @@ class LoopTests(unittest.TestCase):
 		return refixed
 
 	def reapply_inputs(self):
-		return [text for kind, text in self.runner.inputs if kind == "fix" and "From the bug loop, not the maintainer" in text]
+		return [text for kind, text in self.runner.inputs if kind == "fix" and "From the feedback loop, not the maintainer" in text]
 
 	def test_red_merge_gate_reapplies_and_ships_under_the_decision(self):
 		# Before 2026-11-25 a red gate on the merge parked the bug: "decide again".
@@ -1397,7 +1397,7 @@ class LoopTests(unittest.TestCase):
 		self.assertIn("the fast gate is red", self.notifier.messages[2])
 		self.assertTrue(all(BUG_ID in m for m in self.notifier.messages[:3]))
 		# The queue ran empty: busy (recorded silently, the first mode) -> idle, with the stretch's work.
-		self.assertIn("Bug loop idle", self.notifier.messages[3])
+		self.assertIn("Feedback loop idle", self.notifier.messages[3])
 		self.assertIn("parked 1", self.notifier.messages[3])
 
 	def test_design_question_replaces_the_park_status_message(self):
@@ -1460,7 +1460,7 @@ class LoopTests(unittest.TestCase):
 		self.now = utc("2026-10-08 00:05")
 		self.loop.poll_once()
 		self.loop.poll_once()
-		summaries = [m for m in self.notifier.messages if "Bug loop summary" in m]
+		summaries = [m for m in self.notifier.messages if "Feedback loop summary" in m]
 		self.assertEqual(len(summaries), 1)
 		self.assertIn("2026-10-07", summaries[0])
 
@@ -1471,7 +1471,7 @@ class LoopTests(unittest.TestCase):
 		self.loop._send_daily_summary(self.state.data)
 		self.assertEqual(self.api.lists[0], dict(status=None, limit=1, decision_pending=False, awaiting_decision=True,
 			triage_category=None))
-		self.assertIn("waiting for a decision: 2 parked, 0 needs-info", self.notifier.messages[-1])
+		self.assertIn("waiting for a decision: 2 parked, 0 wishes, 0 needs-info", self.notifier.messages[-1])
 
 	def test_daily_summary_counts_needs_info_bugs(self):
 		self.make(bugs=[dict(BUG, _id="c" * 24, status="pr_open"),
@@ -1481,7 +1481,7 @@ class LoopTests(unittest.TestCase):
 		self.loop._send_daily_summary(self.state.data)
 		self.assertIn(dict(status="triaged", limit=1, decision_pending=False, awaiting_decision=False,
 			triage_category="needs_info"), self.api.lists)
-		self.assertIn("waiting for a decision: 1 parked, 1 needs-info", self.notifier.messages[-1])
+		self.assertIn("waiting for a decision: 1 parked, 0 wishes, 1 needs-info", self.notifier.messages[-1])
 
 	def test_daily_summary_survives_a_restart(self):
 		self.make(verdict=dict(GOOD_VERDICT, category="not_a_bug"), notify_status_changes=False)
@@ -1494,7 +1494,7 @@ class LoopTests(unittest.TestCase):
 			self.artifacts, self.reports, clock=lambda: self.now, log=lambda message: None, notifier=self.notifier)
 		restarted.poll_once()
 		restarted.poll_once()
-		summaries = [m for m in self.notifier.messages if "Bug loop summary" in m]
+		summaries = [m for m in self.notifier.messages if "Feedback loop summary" in m]
 		self.assertEqual(len(summaries), 1)
 		self.assertIn("2026-10-07", summaries[0])
 
@@ -2993,7 +2993,7 @@ class StatusAndModeTests(LoopTests):
 		mode = self.state.data["mode"]
 		self.assertEqual(mode["name"], "holding")
 		self.assertIn("CI is red on develop", mode["reason"])
-		self.assertTrue(any("Bug loop holding" in m for m in self.notifier.messages))
+		self.assertTrue(any("Feedback loop holding" in m for m in self.notifier.messages))
 		self.assertIn("holding", loop.loop_status.MODE_LABELS)
 
 	def test_status_lists_the_next_fix_first(self):
@@ -3028,11 +3028,11 @@ class StatusAndModeTests(LoopTests):
 		self.make(gate_ok=False)
 		self.state.data["mode"] = {"name": "idle", "since": "2026-10-07T09:00:00+00:00", "reason": "", "counts": {}}
 		self.loop.poll_once()
-		modes = [m for m in self.notifier.messages if m.startswith("**Bug loop")]
+		modes = [m for m in self.notifier.messages if m.startswith("**Feedback loop")]
 		self.assertEqual(len(modes), 2)
-		self.assertIn("Bug loop busy", modes[0])
+		self.assertIn("Feedback loop busy", modes[0])
 		self.assertIn("1 bug(s) queued", modes[0])
-		self.assertIn("Bug loop idle", modes[1])
+		self.assertIn("Feedback loop idle", modes[1])
 		self.assertIn("parked 1", modes[1])
 		self.assertEqual(self.state.data["mode"]["name"], "idle")
 
@@ -3041,7 +3041,7 @@ class StatusAndModeTests(LoopTests):
 		self.state.data["mode"] = {"name": "idle", "since": "2026-10-07T09:00:00+00:00", "reason": "", "counts": {}}
 		self.loop.poll_once()
 		self.loop.poll_once()
-		self.assertFalse(any(m.startswith("**Bug loop") for m in self.notifier.messages))
+		self.assertFalse(any(m.startswith("**Feedback loop") for m in self.notifier.messages))
 
 	def test_the_first_mode_is_recorded_silently(self):
 		self.make(bugs=[dict(BUG, status="resolved")])
@@ -3059,7 +3059,7 @@ class StatusAndModeTests(LoopTests):
 		self.loop.poll_once()
 		self.assertNotIn("fix", self.runner.calls)
 		self.assertEqual(self.state.data["mode"]["name"], "paused")
-		paused = [m for m in self.notifier.messages if "Bug loop paused" in m]
+		paused = [m for m in self.notifier.messages if "Feedback loop paused" in m]
 		self.assertEqual(len(paused), 1)
 		self.assertIn("daily Claude budget used up (3 of 4)", paused[0])
 		self.assertIn("2 bug(s) wait", paused[0])

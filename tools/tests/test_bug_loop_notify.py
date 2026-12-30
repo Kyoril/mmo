@@ -163,5 +163,22 @@ class StatusMessageTests(unittest.TestCase):
 		self.assertIn("**something-new**", text)
 
 
+class FeedbackLoopTests(unittest.TestCase):
+	def test_no_message_says_bug_loop(self):
+		with open(notify.__file__, encoding="utf-8") as handle:
+			texts = [line for line in handle if '"' in line and not line.lstrip().startswith(("#", '"""')) and "USER_AGENT" not in line]
+		self.assertEqual([line for line in texts if "bug loop" in line.lower()], [])
+
+	def test_every_outcome_of_a_wish_has_a_label(self):
+		for outcome in ("proposed", "proposal-failed", "wish-duplicate"):
+			self.assertIn(outcome, notify.STATUS_LABELS)
+
+	def test_a_proposal_message_names_title_size_and_link(self):
+		notifier = notify.Notifier("", "https://ui.test")
+		text = notify.proposal_ready_message(notifier, "a" * 24, "Eberragout", "medium")
+		for part in ("Eberragout", "medium", notifier.bug_link("a" * 24)):
+			self.assertIn(part, text)
+
+
 if __name__ == "__main__":
 	unittest.main()

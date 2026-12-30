@@ -201,6 +201,13 @@ class ProposalTests(WishCase):
 		self.assertEqual(self.notifier.messages, [])
 
 
+	def test_the_summary_counts_wishes_apart_from_parked_work(self):
+		self.make(wish(OLD, proposal={"state": "ready", "title": "x"}), wish(NEW, status="pr_open", category="feature"))
+		self.loop._send_daily_summary({"day": "2026-10-06", "outcomes": [{"bug": OLD, "outcome": "proposed"}]})
+		self.assertIn("proposals written 1", self.notifier.messages[-1])
+		self.assertIn("1 parked, 1 wishes", self.notifier.messages[-1])
+
+
 class ApprovalTests(WishCase):
 	TEXT = "Ein Rezept beim Händler."
 

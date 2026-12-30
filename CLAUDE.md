@@ -70,7 +70,7 @@ The following systems are fully implemented and should not be suggested as futur
   publishes a `nightly-*` release; `mmo-deployer` on the root server ships it at 04:45 with a
   15-minute realm countdown and rolls back on failed health checks. Anything merged to
   develop reaches players the next morning — see [docs/deployment.md](docs/deployment.md).
-- **Bug loop:** the scheduled task "MMO Bug Loop" runs `tools/bugs/bug_loop.py`, which works
+- **Feedback loop** (files and task still say bug loop): the scheduled task "MMO Bug Loop" runs `tools/bugs/bug_loop.py`, which works
   the bug API backlog (see [docs/bug-loop.md](docs/bug-loop.md)). It owns its worktree `mmo-bugloop`
   and `mmo-bugloop-runtime` (siblings of the main checkout unless `MMO_BUGLOOP_WORKTREE` /
   `MMO_BUGLOOP_RUNTIME` say otherwise); no session may use or edit them. It may push `develop` and the

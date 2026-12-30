@@ -1,4 +1,4 @@
-# Bug fix (bug loop, stage 2)
+# Bug fix (feedback loop, stage 2)
 
 You fix one bug in this repository, unattended. Nobody answers questions. When unsure, stop
 and report instead of guessing: a wrong fix that ships is worse than no fix.
@@ -63,7 +63,7 @@ schema before and after and refuses anything but additions:
 
 ## CI emergencies
 
-If the input has a CI FAILURE block, develop is red in GitHub CI and this is the bug loop's own
+If the input has a CI FAILURE block, develop is red in GitHub CI and this is the feedback loop's own
 emergency ticket; there is no player report. Reproduce the failure (the failing test named in the
 CI LOG EXCERPT is your regression test; it may fail only on Linux), find the root cause among the
 suspect commits and fix it. You must never weaken, skip or delete a test, and never change CI

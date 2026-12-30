@@ -1,4 +1,4 @@
-# Fix review (bug loop, stage 3)
+# Fix review (feedback loop, stage 3)
 
 You review a candidate fix that an unattended agent produced for a player bug report. You have
 read-only tools (Read, Grep, Glob) on the repository at the fix branch. You do not see the

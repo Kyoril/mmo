@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
-"""Autonomous bug loop over the central bug API. Operator guide: docs/bug-loop.md.
+"""Autonomous feedback loop over the central bug API. Operator guide: docs/bug-loop.md.
 
     python tools/bugs/bug_loop.py [--repo <main checkout>] watch [--dry-run] [--once]
     python tools/bugs/bug_loop.py [--repo <main checkout>] breaker on|off|status [--reason "..."]
@@ -107,7 +107,7 @@ def main(argv=None):
 	for stream in (sys.stdout, sys.stderr):
 		if hasattr(stream, "reconfigure"):
 			stream.reconfigure(errors="replace")
-	parser = argparse.ArgumentParser(description="Autonomous bug loop over the central bug API")
+	parser = argparse.ArgumentParser(description="Autonomous feedback loop over the central bug API")
 	parser.add_argument("--repo", default=os.path.dirname(os.path.dirname(HERE)), help="main checkout: artifacts, reports, build")
 	sub = parser.add_subparsers(dest="command", required=True)
 	p_watch = sub.add_parser("watch", help="poll and work the backlog")
@@ -155,7 +155,7 @@ def main(argv=None):
 		return 2
 	instance = winlock.acquire_single_instance("Local\\MMOBugLoop")
 	if instance is None:
-		print("another bug loop is already running", file=sys.stderr)
+		print("another feedback loop is already running", file=sys.stderr)
 		return 3
 
 	config = loop_config.load_config(os.path.join(HERE, "bug_loop.json"))
@@ -183,7 +183,7 @@ def main(argv=None):
 	bug_loop = loop.BugLoop(api, runner, worktree, verifier, decoder, config, state, prompts, schemas,
 		artifacts, os.path.join(repo, "tools", "gate", "reports"), lock=winlock.named_mutex, dry_run=args.dry_run, log=log,
 		notifier=make_notifier(os.environ, log), github=gh, nightly=ci.github_nightly(repo))
-	log("bug loop started ({}, {})".format("dry run" if args.dry_run else "live", HERE))
+	log("feedback loop started ({}, {})".format("dry run" if args.dry_run else "live", HERE))
 	if not args.dry_run:
 		for path in worktree.clear_stale_locks():
 			log("removed a stale git lock left by an earlier run: " + path)
