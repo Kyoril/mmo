@@ -81,6 +81,19 @@ def leaf_items(message, prefix=""):
 	return items
 
 
+def text_lines(message):
+	"""A decoded data file as lines: one headline per entry, then its fields."""
+	rows = getattr(message, "entry", None)
+	if rows is None:
+		return ["{}: {!r}".format(path, value) for path, value in leaf_items(message).items()]
+	lines = []
+	for index, row in enumerate(rows):
+		name = getattr(row, "name", "")
+		lines.append("[{}] {}".format(getattr(row, "id", index), name if isinstance(name, str) else name.decode("utf-8", "replace")).rstrip())
+		lines += ["  {}: {!r}".format(path, value) for path, value in leaf_items(row).items()]
+	return lines
+
+
 def _is_text(path, value):
 	if "<unknown " in path:
 		return False

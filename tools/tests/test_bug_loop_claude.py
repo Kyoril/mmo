@@ -37,6 +37,14 @@ def result(**fields):
 
 
 class RunnerTests(unittest.TestCase):
+	def test_structured_reads_extra_folders_only_when_given(self):
+		run = FakeRun(result(structured_output={"a": 1}))
+		runner = claude.ClaudeRunner("claude", run=run)
+		runner.structured("p", "i", {}, claude.PROPOSAL_TOOLS, ".", 1)
+		runner.structured("p", "i", {}, claude.PROPOSAL_TOOLS, ".", 1, add_dirs=["D:/data"])
+		self.assertNotIn("--add-dir", run.calls[0][0])
+		self.assertEqual(run.calls[1][0], run.calls[0][0] + ["--add-dir", "D:/data"])
+
 	def test_structured_triage_has_no_tools_and_a_schema(self):
 		run = FakeRun(result(structured_output={"category": "defect"}))
 		runner = claude.ClaudeRunner("claude", run=run)

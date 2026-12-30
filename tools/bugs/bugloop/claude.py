@@ -17,6 +17,8 @@ from .procs import run_with_tree_kill
 
 TRIAGE_TOOLS = ""
 REVIEW_TOOLS = "Read,Grep,Glob"
+# The proposal stage reads player text and the project; it can write and run nothing.
+PROPOSAL_TOOLS = REVIEW_TOOLS
 
 # Never passed to any stage.
 SECRET_ENV = ("MMO_BUG_API_KEY", "MMO_BUG_API_URL", "MMO_BUGLOOP_WEBHOOK", "MMO_BUGLOOP_UI_URL")
@@ -129,9 +131,11 @@ class ClaudeRunner:
 			raise ClaudeError("claude reported an error: " + str(result.get("result"))[:2000])
 		return result
 
-	def structured(self, prompt, input_text, schema, tools, cwd, timeout):
-		"""One answer validated against `schema`, with only `tools` available ("" = none)."""
-		command = self._command(["--tools", tools, "--json-schema", json.dumps(schema)])
+	def structured(self, prompt, input_text, schema, tools, cwd, timeout, add_dirs=()):
+		"""One answer validated against `schema`, with only `tools` available ("" = none).
+		`add_dirs`: folders outside cwd the tools may read."""
+		extra = [argument for folder in add_dirs for argument in ("--add-dir", folder)]
+		command = self._command(["--tools", tools, "--json-schema", json.dumps(schema)] + extra)
 		result = self._invoke(command, prompt + "\n\n" + input_text, cwd, timeout)
 		value = result.get("structured_output")
 		if value is None:
