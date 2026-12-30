@@ -65,12 +65,16 @@ latest at the UTC day change). Each step works with the older version of the oth
 Every Claude stage runs with `--strict-mcp-config` (no MCP servers) and a scrubbed environment:
 no stage gets `MMO_BUG_API_KEY` or `MMO_BUG_API_URL`; only the fixer gets
 `MMO_E2E_MYSQL_PASSWORD`. The fixer also runs with `--disallowedTools "Bash(git push:*)"
-"Bash(git -C * push:*)"` and git settings that make a push fail even if attempted:
+"Bash(git -C * push:*)"`, the same two for PowerShell, and git settings that make a push fail even if attempted:
 `remote.origin.pushurl` and `remote.upstream.pushurl` set to
 `blocked://bug-loop-fixer-cannot-push`, an empty `credential.helper`, a failing
 `GIT_SSH_COMMAND` and `GIT_TERMINAL_PROMPT=0` (all through `GIT_CONFIG_*` variables of the
 fixer process only; the orchestrator's own git calls are unaffected). Every build, test, gate and
 Claude step that times out is killed with its whole process tree.
+
+The plugin `agenten-postfach` is off in this repository (`.claude/settings.json`). An organization can force it on all
+the same; its waiting hook then holds every `claude -p` open until the step times out ("claude timed out after
+5400 s"). The loop therefore also gives every stage `AGENT_POSTFACH_WAIT_SECONDS=0` and `AGENT_POSTFACH_BROKER=off`.
 
 Proof, gate and ship all judge one commit, the fixer's `HEAD`: the branch must point at it
 (otherwise needs-info, "fixer moved the branch"), the proof and the gate check it out detached,
@@ -96,29 +100,27 @@ The guard is an allow-list: only paths under these roots (each with its own file
   lines, `if (MMO_...)`, `if (EXISTS "${CMAKE_SOURCE_DIR}/...")`, `else()`, `endif()`, comments). Any other
   CMake line parks; every other `CMakeLists.txt` stays protected
 
-The guard also parks: edits within 20 lines of a security-sensitive identifier or a rejection
-path; changed server-code lines containing economy words (xp, reward, loot, drop, credit,
-price, cost, ...) even without numbers; numeric literals in conditions or tuned values in server
-code (client code cannot cheat the server, and comment lines never count); added or removed
-preprocessor directives other than an `#include` of a header by a plain path and `#pragma once`
-in a header; Lua `require`, `dofile` and
-`loadstring`; an added `return true;` or `return PacketParseResult::...` in server code;
-control characters; unparseable diff headers; and submodule pointer changes.
+The guard also parks: edits that touch a permission identifier (GM level, cheat, rate limit, protocol version,
+admin) or lie within 20 lines of one; a removed check condition or rejection path in server code; a check function
+that now returns true; added or removed preprocessor directives other than an `#include` of a header by a plain path
+and `#pragma once` in a header; Lua `require`, `dofile` and `loadstring`; `goto`; control characters; unparseable
+diff headers; and submodule pointer changes.
 
-**Advisory findings (since 2026-10-26).** Some findings no longer park on their own: they go to
-the reviewer as "advisory (does not park; check it)" lines, and the review and the gate decide.
-Since 2026-10-17 they caused most parks, and the maintainer shipped those fixes as they were:
+**Advisory findings.** Other findings do not park on their own: they go to the reviewer as "advisory (does not
+park; check it)" lines, and the review, the proof and the gate decide. The list was widened on 2026-12-30 by the
+maintainer's decision: of 81 parked tickets 66 had shipped and only 2 were discarded. Advisory are:
 
-- a changed tuned value or numeric condition, except in server files whose name is about the
-  economy (loot, reward, vendor, quest, xp, money, price, trade, level, talent, inventory, mail,
-  bank, ...): `if (count > 1)` in `loot_instance.cpp` still parks;
+- tuned values, numeric conditions and economy words (xp, reward, loot, price, ...) in server code;
+- numbers in economy data, up to `max_changed_data_entries` (25) entries per file;
+- edits close to an ordinary check (packet handlers, spell checks), added early returns, new packet rejections;
+- a removed check condition or rejection path in client code (the server decides);
 - a path outside the allow-list above, and a file type a root does not list (except in test
   folders, which the gate compiles and runs);
 - a changed binary file under `data/client/` (client data cannot cheat the server).
 
-Everything else above still parks: protected paths, security-sensitive edits, economy words in
-server code, economy data, preprocessor directives (an ordinary `#include` never raises one;
-what is left are shapes like `#define private public` or `#if 0` around a check), size limits.
+So the reviewer is the only one who looks at a changed game value before players have it. Its prompt demands a source
+in the project for every new value; a player's wish is none.
+
 `guard.json` lists both, under `reasons` and `advisories`.
 
 Regression tests have their own rules. `src/tests/` may hold C/C++ files and `e2e/scenarios/`
@@ -155,6 +157,11 @@ The reviewer splits what it finds: `blocking_issues` (the diff is wrong, unsafe 
 or test) park the fix, `advisory_notes` (follow-ups, other entries with the same gap, nice-to-have
 audits, style) are kept in `review.json` and never park it.
 
+**Design questions.** The reviewer answers its own question (`design_recommendation`). If the diff already implements
+the answer (`design_ship_as_is`), the fix ships and the bug's notes name question and answer. If not, the
+recommendation goes back to the fixer as a self-correction round. Only a question without a recommendation, or one
+the rounds did not settle, waits for the maintainer as `needs_decision`.
+
 ### Self-correction
 
 A candidate that would park only for reasons the fixer can repair itself does not go to the
@@ -162,7 +169,7 @@ maintainer yet. The loop runs another fix round on the same branch, up to `self_
 (2) per bug, each needing 2 invocations of budget. Repairable are: the reviewer's blocking issues
 and its "does not fix the symptom", "not supported by the source", "out of scope" and "guidance not
 followed" answers; a failed or missing regression proof; a red fast gate; fixer confidence
-`medium`. Never repairable, so parked at once: any guard reason, a design question, a weakened
+`medium`. Never repairable, so parked at once: any guard reason, a design question without a recommendation, a weakened
 security property, an unusable review, a diff too large to review, emergency tickets (they have
 their own attempts). A feature self-corrects the same way and still parks for approval at the end.
 
@@ -185,6 +192,10 @@ Prerequisites:
 - A configured main build (`<main checkout>/build`) with `protoc` for the game-data decoder.
 - Git push access to origin (ssh) and HTTPS push access to the data submodule repositories on
   GitHub (the URLs in `.gitmodules`; Git Credential Manager must hold a token).
+
+Every Claude stage runs with `model` and `effort` from `tools/bugs/bug_loop.json` (Opus 5.6, high). Empty
+values fall back to the defaults of the user the task runs as. Like every loop change, a new value takes
+effect once it is on `origin/develop` and the loop has restarted.
 
 Where the loop keeps its files is per machine, never in the repository:
 
@@ -403,8 +414,8 @@ not parked (see below). The loop consumes decisions before it does anything else
 - **Guidance sets game values.** A player report can never make rewards, drops, prices, stats,
   costs or cooldowns more generous; maintainer guidance and feature descriptions can, and the
   fixer makes exactly the requested change (the reviewer does not count it as a security
-  reduction). Such changes still park for a ship decision, since the guard parks every numeric
-  economy change. Weakening a permission, validation or security check stays refused, whoever
+  reduction). Without guidance a new value needs a source in the project, or the review stops it.
+  Weakening a permission, validation or security check stays refused, whoever
   asks. (On 2026-10-26 the fixer refused a guided price raise for item 87.)
 - **Refix with guidance**: the fixer continues on the existing `bugfix/<id8>` branch with the
   maintainer's guidance, at most 3 guided rounds per bug. Before the fixer starts, the loop
@@ -722,8 +733,8 @@ hold set on top of the loop's own trip also ends the exemption.
 
 ## Known limits
 
-- Numeric changes in economy data (items, quests, loot, units, spells and so on) always park.
-  So do binary assets and files that cannot be decoded.
+- Numeric changes in economy data ship on the review alone (see "Advisory findings"). Game data that cannot be
+  decoded and binary files outside `data/client/` always park.
 - `items.data` stores field 68 with a wire type that differs from `items.proto` (38 entries).
   The data diff surfaces such unknown fields as `<unknown N>` leaves (changed ones count as
   numeric), so item text fixes still work.

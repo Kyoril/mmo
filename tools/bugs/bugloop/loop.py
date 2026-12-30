@@ -15,7 +15,7 @@ import urllib.error
 from . import ci_runs, gamedata_text, github, gitops, guard, inputs, notify, pictures, proto_additions, state as loop_state, status as loop_status, verdicts, verification, winlock
 from .claude import PROPOSAL_TOOLS, REVIEW_TOOLS, TRIAGE_TOOLS, ClaudeError, ClaudeUnavailable
 
-CO_AUTHOR = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+CO_AUTHOR = "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
 # watch() returns this at the UTC day boundary; the scheduled task restarts the loop from a
 # fresh origin/develop snapshot (new loop code, new protobuf schemas).
 RESTART_EXIT_CODE = 75
@@ -1221,6 +1221,10 @@ class BugLoop:
 			# Pinged once, when a fresh implement run first parks green; guided refixes stay quiet.
 			self._park(bug_id, branch, reasons, review, announce=not ready, ready=ready)
 			return
+		question = verdicts.design_question(review)
+		if question:
+			self._update(bug_id, note="design question decided by the loop: {} Answer: {}".format(
+				question[:800], str(review["design_recommendation"]).strip()[:800]))
 		self._try_ship(bug_id, branch, verdict["observed"][:200], head)
 
 	def _carry_out_mandate(self, bug_id, verdict, branch, head, changes, reasons, review, guidance, feature, mandate):
@@ -1300,9 +1304,7 @@ class BugLoop:
 	# ---- park and ship
 
 	def _park(self, bug_id, branch, reasons, review=None, announce=True, ready=False):
-		question = ""
-		if isinstance(review, dict) and isinstance(review.get("design_question"), str):
-			question = review["design_question"].strip()[:2000]
+		question = verdicts.open_design_question(review)[:2000]
 		self._update(bug_id, status="needs_decision" if question else "pr_open", prUrl="branch:" + branch,
 			designQuestion=question, note="parked for review: " + "; ".join(reasons)[:1800], release_claim=True)
 		self._upload_diff(bug_id)

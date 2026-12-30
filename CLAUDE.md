@@ -57,8 +57,10 @@ The following systems are fully implemented and should not be suggested as futur
   - **Release (full):** `/release` (`tools/gate/release_check.ps1`) runs the full gate for
     an exact commit on demand, in the gate worktree `H:/mmo-nightly`, which no session may
     use or edit (it is created when needed).
-- Never push to origin unless the user explicitly asks. The one standing exception is the
-  bug loop's auto-ship path (below).
+- After `/ship` merged a green branch, the session pushes `develop` itself:
+  `git push --recurse-submodules=check origin develop` (the user's standing permission since 2026-12-30). Nothing
+  else is pushed without being asked: no other branch, no data submodule, never with force. What is pushed reaches
+  players the next morning. The bug loop has its own auto-ship path (below).
 - At session start, surface to the user before starting new work: the newest finished
   nightly if it failed (`gh run list --workflow nightly-release.yml --branch develop -L 5`;
   quote the failing step from `gh run view <id> --log-failed`), or the fact that no run

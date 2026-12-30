@@ -55,7 +55,7 @@ def main():
 	parser.add_argument("names", nargs="*")
 	args = parser.parse_args()
 	config = loop_config.load_config(os.path.join(HERE, "bug_loop.json"))
-	runner = claude.ClaudeRunner(shutil.which(config.claude_exe) or config.claude_exe, config.model)
+	runner = claude.ClaudeRunner(shutil.which(config.claude_exe) or config.claude_exe, config.model, effort=config.effort)
 	prompts = {name: _read("bugloop", "prompts", name + ".md") for name in ("pictures", "pictures_look")}
 	schemas = {name: json.loads(_read("bugloop", "schemas", name + ".json")) for name in ("pictures", "pictures_look")}
 	cases = [json.loads(_read("pictures", os.path.basename(path))) for path in sorted(glob.glob(os.path.join(HERE, "pictures", "*.json")))]

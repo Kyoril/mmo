@@ -1,4 +1,11 @@
 {
+  "enabledPlugins": {
+    "agenten-postfach@ai-tools": false
+  },
+  "env": {
+    "AGENT_POSTFACH_BROKER": "off",
+    "AGENT_POSTFACH_WAIT_SECONDS": "0"
+  },
   "permissions": {
     "allow": [
       "Bash(cmake --build build:*)",
@@ -22,13 +29,33 @@
       "Bash(git branch:*)",
       "Bash(git checkout:*)",
       "Bash(git merge:*)",
+      "Bash(git push origin develop)",
+      "Bash(git push --recurse-submodules=check origin develop)",
+      "PowerShell(git push origin develop)",
+      "PowerShell(git push --recurse-submodules=check origin develop)",
       "Bash(git worktree:*)"
     ],
     "deny": [
-      "Bash(git push:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "Bash(git push * +*)",
+      "Bash(git push --delete:*)",
+      "Bash(git push * --delete*)",
+      "Bash(git push --mirror:*)",
+      "Bash(git push --all:*)",
       "Bash(git reset --hard:*)",
       "Bash(git clean:*)",
-      "PowerShell(git push:*)",
+      "PowerShell(git push --force:*)",
+      "PowerShell(git push -f:*)",
+      "PowerShell(git push * --force*)",
+      "PowerShell(git push * -f*)",
+      "PowerShell(git push * +*)",
+      "PowerShell(git push --delete:*)",
+      "PowerShell(git push * --delete*)",
+      "PowerShell(git push --mirror:*)",
+      "PowerShell(git push --all:*)",
       "PowerShell(git reset --hard:*)",
       "PowerShell(git clean:*)",
       "Bash(git branch -f:*)",

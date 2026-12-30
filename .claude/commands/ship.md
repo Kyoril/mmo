@@ -1,10 +1,10 @@
 ---
-description: Merge the current feature branch into develop after a green fast gate (runs it if needed). Never pushes.
+description: Merge the current feature branch into develop after a green fast gate (runs it if needed), then push develop.
 ---
 
 Merge the current feature branch into develop. The merge tier is the fast gate (protocol
 check, build, unit tests, tool tests; Windows only). Linux and E2E run nightly on develop
-and before releases (/release), not here.
+and before releases (/release), not here. After the merge, develop is pushed.
 
 ## Step 0
 
@@ -35,6 +35,8 @@ Record the current branch name — every `<branch>` below means that name.
 
 ## Merge
 
+0. `git fetch origin`. If the local `develop` is behind `origin/develop`, fast-forward it first in the checkout that
+   holds it (`git merge --ff-only origin/develop`). If that is refused, STOP and report the diverged branches.
 1. Find the checkout holding develop: in `git worktree list --porcelain`, the `worktree`
    line of the block containing `branch refs/heads/develop`.
    - Held by another checkout `<X>`: if `<X>` is not `H:/mmo` and may belong to a live
@@ -54,12 +56,16 @@ Record the current branch name — every `<branch>` below means that name.
    `data/editor` on `master`).
 3. `git branch -d <branch>` only after the current checkout is no longer on `<branch>`
    (it was detached or switched to develop above).
-4. Report the merge commit hash, and remind the user that Linux and E2E for it run in tonight's
+4. Push from the checkout that merged: `git push --recurse-submodules=check origin develop`.
+   - The check refuses a data commit GitHub does not have: report it and STOP, the user pushes the data repository.
+   - Rejected because `origin/develop` moved: `git fetch origin`, `git merge origin/develop`, push once more. A
+     conflict is reported, not resolved.
+5. Report the merge commit hash and whether the push went through, and remind the user that Linux and E2E for it run in tonight's
    nightly gate (or now via /release if they intend to publish).
 
 ## Hard rules
 
-- NEVER push — pushing to origin stays a human decision.
+- Push only `develop`, only after a green gate and the merge above. No other branch or repository.
 - NEVER use `--force`, `git reset`, or history rewrites to satisfy a precondition.
 - If the merge conflicts, `git merge --abort` in that checkout, return to the feature
   branch, and report the conflict instead of resolving it silently.

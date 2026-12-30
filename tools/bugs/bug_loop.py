@@ -165,7 +165,8 @@ def main(argv=None):
 	api = bugs.BugApi(os.environ.get("MMO_BUG_API_URL", bugs.DEFAULT_URL), api_key)
 	if args.dry_run:
 		api = loop.DryRunApi(api, os.path.join(artifacts, "dry-run-journal.jsonl"))
-	runner = claude.ClaudeRunner(shutil.which(config.claude_exe) or config.claude_exe, config.model, on_invoke=state.count_invocation)
+	runner = claude.ClaudeRunner(shutil.which(config.claude_exe) or config.claude_exe, config.model, on_invoke=state.count_invocation,
+		effort=config.effort)
 	worktree = gitops.Worktree(repo, resolve_worktree(config, repo, os.environ))
 	verifier = verification.Verifier(worktree, os.path.join(repo, "build"), timeout=config.step_timeout_seconds)
 	decoder = make_decoder(RUNTIME_ROOT, repo, log)

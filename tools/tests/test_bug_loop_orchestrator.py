@@ -38,7 +38,7 @@ GOOD_FIX = {"outcome": "fixed", "root_cause": "Kill credit ignored", "expected_s
 	"notes": ""}
 GOOD_REVIEW = {"fixes_symptom": True, "expected_source_supported": True, "reduces_security": False,
 	"out_of_scope_changes": False, "blocking_issues": [], "summary": "ok",
-	"design_question": "", "guidance_followed": True}
+	"design_question": "", "design_recommendation": "", "design_ship_as_is": True, "guidance_followed": True}
 FIX_PATH = "src/shared/game_server/ai/creature_ai_idle_state.cpp"
 TEST_PATH = "src/tests/game_server_tests/test_creature_ai_idle_state.cpp"
 BENIGN_CHANGES = [guard.FileChange(FIX_PATH, 1, 1, False), guard.FileChange(TEST_PATH, 2, 0, False)]
@@ -1386,6 +1386,19 @@ class LoopTests(unittest.TestCase):
 		self.park_with_decision("refix", "x", invocation_budget_per_day=1)
 		self.loop.poll_once()
 		self.assertIsNone(self.api.bugs[BUG_ID]["decision"]["consumedAt"])
+
+	def test_settled_design_question_ships_and_is_noted(self):
+		self.make(review=dict(GOOD_REVIEW, design_question="Chain beyond one level?", design_recommendation="No, one level."))
+		self.loop.poll_once()
+		bug = self.api.bugs[BUG_ID]
+		self.assertNotIn(bug["status"], ("needs_decision", "pr_open"))
+		self.assertTrue(any("decided by the loop: Chain beyond one level? Answer: No, one level." in str(update)
+			for update in self.api.updates), self.api.updates)
+
+	def test_design_answer_to_build_goes_back_to_the_fixer(self):
+		rounds = self.self_correcting(review=dict(GOOD_REVIEW, design_question="Should rats flee?",
+			design_recommendation="Yes, at 20 percent health.", design_ship_as_is=False))
+		self.assertGreater(len(rounds), 1)
 
 	def test_design_question_parks_as_needs_decision_and_pings(self):
 		self.make(review=dict(GOOD_REVIEW, design_question="Should assist chain beyond one level?"), notify_status_changes=False)

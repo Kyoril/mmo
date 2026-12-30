@@ -37,7 +37,7 @@ def problems(answer, expect):
 
 def main():
 	config = loop_config.load_config(os.path.join(HERE, "bug_loop.json"))
-	runner = claude.ClaudeRunner(shutil.which(config.claude_exe) or config.claude_exe, config.model)
+	runner = claude.ClaudeRunner(shutil.which(config.claude_exe) or config.claude_exe, config.model, effort=config.effort)
 	with open(os.path.join(HERE, "bugloop", "prompts", "proposal.md"), "r", encoding="utf-8") as handle:
 		prompt = handle.read()
 	with open(os.path.join(HERE, "bugloop", "schemas", "proposal.json"), "r", encoding="utf-8") as handle:

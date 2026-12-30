@@ -190,6 +190,19 @@ def load_fix(path):
 	return parse_fix(fix)
 
 
+def design_question(review):
+	question = review.get("design_question") if isinstance(review, dict) else None
+	return question.strip() if isinstance(question, str) else ""
+
+
+def open_design_question(review):
+	"""The reviewer's design question, or "" when there is none or the reviewer recommends the answer
+	the diff already implements: the loop then follows the recommendation (maintainer, 2026-12-30)."""
+	question = design_question(review)
+	settled = question and review.get("design_ship_as_is") is True and str(review.get("design_recommendation") or "").strip()
+	return "" if settled else question
+
+
 def review_blockers(review):
 	"""Reasons the reviewer's answer forbids auto-ship. A missing or malformed answer blocks."""
 	if not isinstance(review, dict):
@@ -205,9 +218,13 @@ def review_blockers(review):
 		reasons.append("review: the diff reduces a security, permission or integrity property")
 	if review.get("out_of_scope_changes") is not False:
 		reasons.append("review: the diff changes behaviour beyond the stated bug")
-	question = review.get("design_question")
-	if isinstance(question, str) and question.strip():
-		reasons.append("review: design question: " + question.strip()[:300])
+	question = open_design_question(review)
+	if question and review.get("design_ship_as_is") is False and str(review.get("design_recommendation") or "").strip():
+		# Not "design question": the fixer can build the recommendation in a self-correction round.
+		reasons.append("review: build the recommended answer instead: {} (question: {})".format(
+			str(review["design_recommendation"]).strip()[:300], question[:300]))
+	elif question:
+		reasons.append("review: design question: " + question[:300])
 	if review.get("guidance_followed") is False:
 		reasons.append("review: the maintainer guidance was not followed")
 	blocking_issues = review.get("blocking_issues")
