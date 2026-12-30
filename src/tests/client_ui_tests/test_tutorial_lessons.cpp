@@ -49,6 +49,7 @@ TEST_CASE("An empty slot, a stronger weapon and an item in a bag count as upgrad
 	CHECK(RunLesson("world.equipped[3] = Item('FINGER'); world.items[100] = Item('FINGER'); Pass(3000); Same(Id(), 22);") == "ok");
 	CHECK(RunLesson("world.equipped[5] = Item('WEAPON', { dps = 3 }); world.items[100] = Item('WEAPON', { dps = 4 }); Pass(3000); Same(Id(), 22);") == "ok");
 	CHECK(RunLesson("world.bags[3] = 6; world.items[(19 + 3) * 256 + 5] = Item('HEAD'); Pass(3000); Same(Id(), 22);") == "ok");
+	CHECK(RunLesson("world.realmBag = 6; world.items[91 * 256 + 5] = Item('HEAD'); Pass(3000); Same(Id(), 22);") == "ok");
 }
 
 TEST_CASE("Items the character cannot or would not wear are no upgrade", "[tutorial]")
