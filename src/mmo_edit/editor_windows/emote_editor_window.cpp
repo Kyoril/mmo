@@ -74,6 +74,7 @@ namespace mmo
 			}
 			ImGui::SameLine();
 			DrawHelpMarker(
+				"The type also decides the category in the emote window: gestures, poses or moods.\n"
 				"One Shot: plays the animation once (e.g. /wave).\n"
 				"Pose: enters a persistent stand state with a looping animation (e.g. /sit).\n"
 				"Mood: persistent face pose layered over the body animation (e.g. /happy).\n"
@@ -87,6 +88,24 @@ namespace mmo
 			}
 			ImGui::SameLine();
 			DrawHelpMarker("Icon texture shown in the emote list and on action bar buttons. Leave empty for the generic fallback icon.");
+
+			std::string keywords = currentEntry.keywords();
+			if (ImGui::InputText("Keywords", &keywords))
+			{
+				if (keywords.empty())
+				{
+					currentEntry.clear_keywords();
+				}
+				else
+				{
+					currentEntry.set_keywords(keywords);
+				}
+			}
+			ImGui::SameLine();
+			DrawHelpMarker(
+				"Words separated by spaces which find this emote in the search of the emote window (e.g. \"greet hello\").\n"
+				"The name and the chat commands are found anyway. Translations of name and keywords are managed via "
+				"Export / Import Translations.");
 
 			bool defaultKnown = (currentEntry.flags() & emote_flags::DefaultKnown) != 0;
 			if (ImGui::Checkbox("Known by default", &defaultKnown))

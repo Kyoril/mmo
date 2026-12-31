@@ -138,10 +138,24 @@ class ProofTests(unittest.TestCase):
 		self.assertEqual(run.commands, [])
 
 	def test_e2e_scenario_command(self):
-		check, run, _ = verifier([0, 1, 0, 0])
+		check, run, _ = verifier([0, 0, 1, 0, 0])
 		check.proof({"kind": "e2e", "scenario": "quest_kill_credit"}, "base", "bugfix/x", ["e2e/scenarios/quest_kill_credit.lua"])
-		self.assertEqual(run.commands[0][-4:], list(verification.E2E_TARGETS))
-		self.assertEqual(run.commands[1][-3:], [os.path.join("tools", "e2e", "e2e_run.ps1"), "-Scenario", "quest_kill_credit"])
+		self.assertIn("Invoke-Mysql", run.commands[0][-1])
+		self.assertEqual(run.commands[1][-4:], list(verification.E2E_TARGETS))
+		self.assertEqual(run.commands[2][-3:], [os.path.join("tools", "e2e", "e2e_run.ps1"), "-Scenario", "quest_kill_credit"])
+
+	def test_e2e_without_mysql_is_a_fault_of_the_machine(self):
+		# On 2026-12-31 Docker was off, and the fix of the red nightly parked with "before=failed after=failed".
+		for code in (1, None):
+			with self.subTest(code):
+				tree = FakeTree()
+				check, run, _ = verifier([code], tree)
+				result = check.proof({"kind": "e2e", "scenario": "x"}, "base", "head1", ["e2e/scenarios/x.lua"])
+				self.assertFalse(result["ok"])
+				self.assertTrue(result["unavailable"])
+				self.assertEqual(result["reason"], verification.E2E_UNAVAILABLE)
+				self.assertEqual(len(run.commands), 1)
+				self.assertEqual(tree.commands, [])
 
 	def test_timeout_before_does_not_prove_anything(self):
 		check, _, _ = verifier([0, None, 0, 0])

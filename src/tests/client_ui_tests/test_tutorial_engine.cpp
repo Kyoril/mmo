@@ -115,7 +115,7 @@ TEST_CASE("The guided start picks up where the character stands", "[tutorial]")
 	CHECK(RunTutorial("AddQuest(); Enter(); Same(Step(), 3);") == "ok");
 	CHECK(RunTutorial("AddQuest(QUEST_COMPLETE); world.kills = 10; Enter(); Same(Step(), 6);") == "ok");
 	CHECK(RunTutorial("world.introRewarded = true; Enter(); Same(Id(), nil); Same(world.done[1], true);") == "ok");
-	CHECK(RunTutorial("world.level = 3; Enter(); Same(Id(), nil); Same(world.done[1], true);") == "ok");
+	CHECK(RunTutorial("world.done[34] = true; world.level = 3; Enter(); Same(Id(), nil); Same(world.done[1], true);") == "ok");
 	CHECK(RunTutorial("world.done[1] = true; Enter(); Same(Id(), nil);") == "ok");
 }
 

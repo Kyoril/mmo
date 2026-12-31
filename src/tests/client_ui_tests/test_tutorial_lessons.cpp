@@ -88,6 +88,7 @@ TEST_CASE("Death is explained until the character lives again", "[tutorial]")
 TEST_CASE("Other classes are mentioned from level 5 until the hint is acknowledged", "[tutorial]")
 {
 	CHECK(RunLesson(R"lua(
+		world.done[34] = true;
 		world.level = 4; Tick(); Same(Id(), nil);
 		world.level = 5; Tick(); Same(Id(), 25); Same(TutorialEngine.GetCurrent().button, "gotit");
 		TutorialEngine.Acknowledge(); Tick(); Same(Id(), nil); Same(world.done[25], true);
@@ -160,4 +161,24 @@ TEST_CASE("Gliding is explained once spell and glider are there", "[tutorial]")
 		world.gliding = true; Tick(); Same(Id(), nil); Same(world.done[33], true);
 	)lua") == "ok");
 	CHECK(RunLesson("world.equipped[7] = Item('GLIDER'); Tick(); Same(Id(), nil);") == "ok");
+}
+
+TEST_CASE("Emotes are introduced from level 3 until their window opens", "[tutorial]")
+{
+	CHECK(RunLesson(R"lua(
+		world.level = 2; Tick(); Same(Id(), nil);
+		world.level = 3; Tick(); Same(Id(), 34); Same(TutorialEngine.GetCurrent().target, "MENUBAR_TOOLTIP_EMOTES");
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "EmoteList"); Tick();
+		Same(world.done[34], true); Same(Id(), 35);
+	)lua") == "ok");
+}
+
+TEST_CASE("The emote window explains the action bar once, and makes the hint at its button needless", "[tutorial]")
+{
+	CHECK(RunLesson(R"lua(
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "EmoteList"); Tick(); Same(Id(), 35);
+		TutorialEngine.OnEvent("WINDOW_HIDDEN", "EmoteList"); Tick(); Same(Id(), nil); Same(world.done[35], true);
+		world.level = 3; Pass(30000); Same(Id(), nil);
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "EmoteList"); Tick(); Same(Id(), nil);
+	)lua") == "ok");
 }
