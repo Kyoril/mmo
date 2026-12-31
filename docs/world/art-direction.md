@@ -3,7 +3,7 @@
 Read this before you build, dress, light or repaint any part of the world: terrain, forests, water, roads, places,
 models and textures for them, zone light. It holds for people and agents alike.
 
-The rules come from the project owner's reviews (last: 2026-12-30). Lines marked *(working value)* are numbers that
+The rules come from the project owner's reviews (last: 2026-12-31). Lines marked *(working value)* are numbers that
 worked in the approved sample or are planned from a review; change them when a better one is found, but not the rule
 above them. What stands where, and why, is in the [world bible](bible.md).
 
@@ -28,6 +28,15 @@ for models and textures as well as for the ground.
   masonry.
 - **A group of rocks is one formation**: a main mass, a second one leaning on it, lower blocks at the foot, all tilted the
   same way, with large clear faces. Single blocks thrown together look broken instead of intended.
+- **A cliff is closed on every side.** Players walk above and behind it. Walls that were open at the back looked hollow
+  from a mountain path; that was one of the clearest complaints of a review. Behind the edge comes a shoulder, then a flank,
+  both overgrown, and they run into the ground. *(working values: shoulder 6 to 15 degrees over 4 to 6 m, flank 28 to 38 degrees
+  over 6 to 8 m, then steep)* A back must not come out of the ground again on the other side of a ridge.
+- **What grows on a rock is what grows beside it**: the same grass texture at the same size as the meadow, moss only where
+  the ground is moss.
+- **The stone runs on over the whole wall.** Texture islands in many small, turned pieces look cut up, and so does a drawn net
+  of cracks. Large upright islands, few seams that fade out, and one painted stone (`Ring_Fels`) for the wall **and** for the
+  steep ground beside it, at the same size and in world space, so that nobody sees where the model ends.
 - Moss lies softly on top of things. No hard stripes.
 - Nothing ends in the air: roots, trunks and rocks reach into the ground on every side, also on a slope.
 
@@ -43,6 +52,8 @@ for models and textures as well as for the ground.
 - **Nothing grows upright on a steep bank.** Grass blades standing on a slope look wrong; there it is moss, ivy that lies
   on the ground and small ferns. *(working value: from about 33 degrees)*
 - Flowers grow in patches of one kind, at edges and in clearings.
+- **No crossed cards for flowers and low plants.** Seen from above they form an X, and players look down on them all the
+  time. Build small real shapes: single stalks, leaves and heads turned in all directions. Look at every plant from above.
 
 ## Light
 
@@ -97,6 +108,9 @@ for models and textures as well as for the ground.
 
 ## Relief of the ground
 
+- **A model and the terrain run into one another without a visible edge.** A crater rim, a bank or a slab that only stands on
+  the ground was rejected ("does not fit into the terrain at all"). A model that carries on the ground takes the terrain's
+  own material, its heights and its colours, and grass stands over the seam. Judge it from above.
 - **The ground swells in soft cushions with shallow grooves between them**, slightly darker in the grooves. It keeps
   meadows and forest floors from looking flat, and it gives the minimap something to show away from the roads. World of
   Warcraft does the same. *(working values: cushions 15 to 25 m across, grooves 1 to 1.8 m deep, rooms to fight in get
