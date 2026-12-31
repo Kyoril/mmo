@@ -578,6 +578,17 @@ is the plot "Greystone-Pass".
   2026-12-31 the 321 plants on the changed ground were moved by as much as the ground under them, in the plant pages and in the
   records of the two instances alike. Four trees of `Quellwald 01` were taken out, because the space above them belongs to a giant
   or a spruce by now. A rebuild of that sector may plant these four again.
+- **Kinds of trees that share a raster have to keep away from each other.** The kinds of a wood are drawn from the same
+  candidate points, and `SelfPrune` ranks them by the seed of the point. Each kind only thins out itself, so two kinds won the
+  same point: 2534 trees of map 0 stood exactly in the trunk of another one. The kit's `apart.py` now puts two nodes in front of
+  every spawner of trees (`toTree`, at least 1 m to the kinds that rank before). They come last, behind the pruning, so nothing
+  else moves. Who stays: giants, tall trees, the firs of Oakenshire, golden trees (few, an accent), slim trees, young growth.
+  `test_tree_spacing_data.py` fails when two trees stand closer than 0.8 m.
+- **Write `RingLand` only with the kit's `fullgraph.py`.** On 2026-12-31 the graph in the repository was the one of 2026-12-26:
+  a script of the kit had written its base over it, without the nodes of all composed woods, fields and lakes. The world looked
+  right, because plants are only grown on a rebuild; the next one would have emptied every sector it touched. The kit refuses to
+  write a graph that loses nodes now, and the same test finds kinds of areas that no graph knows. A rebuild of `Turmkessel 01`
+  with the restored graph gave back the living wood, tree by tree.
 - **Rocks are not in the plant files.** The data test sees trees, not the stones of a site. `wald/walkcheck.py` measures every way
   against the triangles of all models beside it; it found the ledge that the Wachtpfad touched, and the client confirmed it.
 - **A piece of land must not end in a wall.** The hills of the Holzwald rose right up to the edge of their pages and left a
