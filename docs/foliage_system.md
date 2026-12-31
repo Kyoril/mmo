@@ -175,6 +175,20 @@ To look at it without the client, `mmo_edit --capture-view ... --foliage-lods` d
 `--plant-distance 600` also leaves out plants as far away as the client does on High; without it they are drawn as on Ultra. With
 `--warmup 0 --settle 60` and a list of viewpoints that lie a step apart, the pictures are consecutive frames.
 
+### Trunks on Slopes
+
+A trunk needs a root: its lower end has to lie so deep that it stays in the ground on the downhill side of a steep slope. The
+generator puts the origin of a tree at the height of the ground or 0.2 m below it, and a trunk with a radius of 0.35 m that is
+1.7 times as large then needs about 1 m on a slope of 60 degrees. The firs `Tree_05` and `SM_Tree_05` ended 0.2 m below their
+origin; 98 of the 8,062 on map 0 hung in the air, up to 1 m. Since 2026-12-31 they reach 1.2 m down, like the spruces of the ring.
+
+- Make the root part of the model instead of moving the trees: nothing else has to be built again. The root is a ring of vertices that
+  goes on along the flare of the trunk, with the texture running on. Write the simplified versions again afterwards
+  (`--build-foliage-lods`). Do not rebuild the collision for it, the navigation depends on nothing else of the model.
+- Tell the placement tools with `root` in `tools/world/asset_tags.json` how much of the model belongs below the ground, or they
+  stand the tree on the end of its root and the lint calls the other trees buried.
+- `tools/tests/test_tree_feet_data.py` measures every fir of map 0 against the ground.
+
 ### Shadows of Placed Plants
 
 - A part of a plant casts a shadow only if *Cast Shadows* is on in its material instance. Turn it off for low plants, and
