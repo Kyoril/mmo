@@ -58,7 +58,7 @@ latest at the UTC day change). Each step works with the older version of the oth
 | Review | `claude -p --tools Read,Grep,Glob` | read the branch; never sees the report |
 | Pictures | `claude -p --tools Read,Grep,Glob` | order and judge pictures of a parked build; the loop takes them; sees neither the report nor the comment |
 | Guard | `bugloop/guard.py` | protected paths, suspicious patterns, data field rules |
-| Proof | orchestrator | test fails on base, passes on the fix (E2E scenarios run here, under the gate lock) |
+| Proof | orchestrator | test fails on base, passes on the fix (E2E scenarios run here, under the gate lock; without MySQL the fix parks at once as a fault of the machine, without another fix round) |
 | Gate | `verify.ps1 -Tier fast` | build, unit, tool tests; Linux and E2E run in the nightly before deploy |
 | Merge | `claude -p` in the loop worktree, then a read-only review | resolve conflicts with develop at ship and refix time; never stage, commit or push (see "Merge conflicts with develop") |
 
@@ -726,11 +726,13 @@ bug-loop merge in it), and a green nightly after it shows develop no longer has 
 On 2026-10-20 a red nightly caused by a bot change held seven ship decisions after the next
 nightly was already green. A breaker set by hand, or `breaker on` on top of the loop's trip,
 never clears itself. Ship decisions wait in the ship queue while the breaker is tripped and
-ship when it clears; auto-ship candidates still park.
+ship when it clears; auto-ship candidates still park. "Newer" is decided by the run id: GitHub sometimes
+lists an old green run first.
 
 The one exemption: when the loop tripped the breaker for a red nightly run, it records that run
 id (`breaker_source` in `state.json`, together with the breaker file's text). A green emergency
-fix of a red phase that saw that same nightly run red ships despite the breaker. Everything
+fix of a red phase that saw that same nightly run red ships despite the breaker, and so does the
+maintainer's ship decision on that fix (on 2026-12-31 it waited for the green nightly only it could bring). Everything
 else stays blocked, and the breaker stays tripped after the emergency ship: reset it yourself
 as always. A breaker set by hand (`breaker on`), tripped for another run, or reset and set
 again, keeps blocking the emergency fix too; it parks with "Emergency fix needs you".
