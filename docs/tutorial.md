@@ -13,6 +13,9 @@ Background and design decisions: [the tutorial design](superpowers/specs/2026-12
   never while a cutscene, a title card, the chat input, the options, the game menu or the world map has the
   player's attention. Lessons about something the player just opened or needs right now ignore the gap.
   A hint ends with "Got it", when the player does what it is about, or after 30 seconds on screen.
+- **Bags and realm bags** (lessons 34 and 35) are explained while the inventory is open, realm bags after
+  bags have been read about. Closing the window hides such a hint without completing it
+  (`onlyWhileWanted`); it comes back with the window.
 - **Progress belongs to the account.** A second character does not see what the first one has learned.
 - **Options > Interface > Tutorial** switches the hints off and on and resets the progress. Both are
   greyed out while the realm has not sent the state, and absent on the login screen.

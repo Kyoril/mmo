@@ -162,3 +162,44 @@ TEST_CASE("Gliding is explained once spell and glider are there", "[tutorial]")
 	)lua") == "ok");
 	CHECK(RunLesson("world.equipped[7] = Item('GLIDER'); Tick(); Same(Id(), nil);") == "ok");
 }
+
+TEST_CASE("Bags and then realm bags are explained while the inventory is open", "[tutorial]")
+{
+	CHECK(RunLesson(R"lua(
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 34);
+		Same(TutorialEngine.GetCurrent().target, "InventoryFrame");
+		TutorialEngine.Acknowledge(); Tick();
+		Same(world.done[34], true); Same(Id(), nil);
+		Pass(21000); Same(Id(), 35);
+		Same(TutorialEngine.GetCurrent().target, "InventoryFrame");
+	)lua") == "ok");
+}
+
+TEST_CASE("Closing the inventory does not count as having read about bags", "[tutorial]")
+{
+	CHECK(RunLesson(R"lua(
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 34);
+		TutorialEngine.OnEvent("WINDOW_HIDDEN", "InventoryFrame"); Tick();
+		Same(Id(), nil); Same(world.done[34], nil);
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 34);
+	)lua") == "ok");
+
+	// The same for realm bags.
+	CHECK(RunLesson(R"lua(
+		world.done[34] = true;
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 35);
+		TutorialEngine.OnEvent("WINDOW_HIDDEN", "InventoryFrame"); Tick();
+		Same(Id(), nil); Same(world.done[35], nil);
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 35);
+	)lua") == "ok");
+}
+
+TEST_CASE("An upgrade is explained before the bags, and bags before realm bags", "[tutorial]")
+{
+	CHECK(RunLesson(R"lua(
+		world.items[100] = Item("HEAD"); Pass(3000); Same(Id(), 22);
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 22);
+		TutorialEngine.OnEvent("EQUIPMENT_CHANGED"); Tick(); Same(Id(), 34);
+		Pass(25000); Same(Id(), 34); Same(world.done[35], nil);
+	)lua") == "ok");
+}
