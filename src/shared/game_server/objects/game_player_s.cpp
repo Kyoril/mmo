@@ -3383,6 +3383,17 @@ namespace mmo
 		Set<int32>(object_fields::NegStatArmor, totalArmor < 0 ? totalArmor : 0);
 	}
 
+	bool GamePlayerS::CanBlock() const
+	{
+		if (!GameUnitS::CanBlock())
+		{
+			return false;
+		}
+
+		const proto::ItemEntry* offHand = GetUsableEquippedEntry(player_equipment_slots::Offhand);
+		return offHand != nullptr && offHand->inventorytype() == inventory_type::Shield;
+	}
+
 	float GamePlayerS::GetBlockValue() const
 	{
 		// Item-sourced block value (e.g. shields).

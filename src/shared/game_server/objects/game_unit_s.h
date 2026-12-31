@@ -1667,8 +1667,9 @@ public:
 		/// (i.e. the attacker is not within the configurable rear cone behind this unit).
 		bool CanBlockAttackFrom(const GameObjectS& attacker) const;
 
-		/// Returns true if the unit can block attacks.
-		bool CanBlock() const { return (m_combatCapabilities & combat_capabilities::CanBlock) != 0; }
+		/// Returns true if the unit can block attacks. The base implementation only asks for a known Block
+		/// effect; GamePlayerS also demands an equipped shield.
+		virtual bool CanBlock() const { return (m_combatCapabilities & combat_capabilities::CanBlock) != 0; }
 
 		/// Re-evaluates if the unit can block attacks based on spell effects.
 		///	@param gainedEffect Set this to true if you are sure the unit should can block attacks. This is just a performance shortcut,

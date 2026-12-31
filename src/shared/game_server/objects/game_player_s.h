@@ -830,6 +830,10 @@ namespace mmo
 
 		void UpdateArmor();
 
+		/// @copydoc GameUnitS::CanBlock
+		/// A broken shield and a shield the player lacks the proficiency for count as not equipped.
+		bool CanBlock() const override;
+
 		/// @copydoc GameUnitS::GetBlockValue
 		/// Adds per-class attribute scaling (blockvaluestatsources) on top of item block value.
 		float GetBlockValue() const override;
