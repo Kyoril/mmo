@@ -178,16 +178,27 @@ To look at it without the client, `mmo_edit --capture-view ... --foliage-lods` d
 ### Trunks on Slopes
 
 A trunk needs a root: its lower end has to lie so deep that it stays in the ground on the downhill side of a steep slope. The
-generator puts the origin of a tree at the height of the ground or 0.2 m below it, and a trunk with a radius of 0.35 m that is
-1.7 times as large then needs about 1 m on a slope of 60 degrees. The firs `Tree_05` and `SM_Tree_05` ended 0.2 m below their
-origin; 98 of the 8,062 on map 0 hung in the air, up to 1 m. Since 2026-12-31 they reach 1.2 m down, like the spruces of the ring.
+generator puts the origin of a tree at the height of the ground or up to 0.5 m below it, and a trunk with a radius of 0.35 m that is
+1.7 times as large then needs about 1 m on a slope of 60 degrees. Most trees ended 0 to 0.6 m below their origin, and 484 of the 46,400
+on map 0 hung in the air, up to 2.7 m. Since 2026-12-31 these have a root:
+
+| Trees | Lower end below the origin (model units) |
+|---|---|
+| `FalwynPlains/Trees/Tree_03`, `Tree_05`, `Trees/Tree_01`, `Tree_02`, `SM_Tree_05`, `SM_tree_06`, all of `Dreamscape/Trees`, `Pine_Wind_*` | 1.2 |
+| `Spruce_Old_02`, `Spruce_Old_03` | 2.0 |
+| `Trees/Tree_03` (thick, mostly drawn small) | 2.2 |
+| `Slim_*` (they stand on the steepest rocks) | 2.5 |
+| `Spruce_Old_01` (one stands on a ridge of the highest mountain) | 4.2 |
 
 - Make the root part of the model instead of moving the trees: nothing else has to be built again. The root is a ring of vertices that
-  goes on along the flare of the trunk, with the texture running on. Write the simplified versions again afterwards
-  (`--build-foliage-lods`). Do not rebuild the collision for it, the navigation depends on nothing else of the model.
+  goes on in the direction of the stem, wider only for the first metre, with the texture running on. Write the simplified versions
+  again afterwards (`--build-foliage-lods`). Do not rebuild the collision for it, the navigation depends on nothing else of the model.
+- Before you make a root much deeper, check what lies under the trees: it must not come out in a cave, a cellar or below a floating island.
 - Tell the placement tools with `root` in `tools/world/asset_tags.json` how much of the model belongs below the ground, or they
   stand the tree on the end of its root and the lint calls the other trees buried.
-- `tools/tests/test_tree_feet_data.py` measures every fir of map 0 against the ground.
+- `tools/tests/test_tree_feet_data.py` measures every one of them on map 0 against the ground. Add a new kind of tree there.
+- Measure at the open lower end of the bark, not at the lowest vertices of the model: low branches and leaves look like a gap.
+- The giants of the ring (`Giant_*`) are different: their roots are closed bodies that reach 5 m down and may bridge a hollow.
 
 ### Shadows of Placed Plants
 

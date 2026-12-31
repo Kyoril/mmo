@@ -313,7 +313,7 @@ wood, to the shepherd, down the west side to the border guard, past the straw ki
 - Remove the old instances of a sector before its ground changes. The generator refuses to delete plants whose ground no longer
   matches its record.
 - **A trunk on a slope needs a root.** The generator does not sink a tree further where the ground is steep. A new kind of tree has to
-  reach about 1.2 m below its origin, see [trunks on slopes](foliage_system.md#trunks-on-slopes).
+  reach 1.2 m below its origin, on the steep rocks 2.5 m, see [trunks on slopes](foliage_system.md#trunks-on-slopes).
 
 ## The composed lakes of the Meres
 

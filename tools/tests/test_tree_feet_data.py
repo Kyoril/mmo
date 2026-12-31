@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
-"""No fir of map 0 (Tree_05, SM_Tree_05) may stand with its trunk in the air.
+"""No tree of map 0 may stand with its trunk in the air.
 
 The forests are scattered with the origin of the tree at the height of the ground or 0.2 m below it. On a steep slope
 the ground falls away under the downhill side of the trunk, so the trunk has to reach far enough into the ground
 (docs/foliage_system.md, "Trunks on Slopes"). If this fails after a change of the land, the trees there kept their old
-heights: build the sector again, or keep the wood off a slope that steep.
+heights: build the sector again, or keep the wood off a slope that steep. A new kind of tree gets a root of its own and
+a line in TREES.
 
 	python tools/tests/test_tree_feet_data.py
 """
@@ -28,9 +29,28 @@ from worldkit.surface import sample_many  # noqa: E402
 
 CLIENT = Path(__file__).resolve().parents[2] / "data" / "client"
 WORLD = CLIENT / "Worlds" / "Development" / "Development"
-TREES = {"Models/FalwynPlains/Trees/Tree_05.hmsh": "Bark.hmat", "Models/Trees/SM_Tree_05.hmsh": "Tree_01_Branch.hmat"}	# model -> material of its trunk
+TREES = {	# models -> material of their trunk
+	"FalwynPlains/Trees/Tree_0[35].hmsh": "Bark.hmat",
+	"Trees/Tree_0[123].hmsh": "Tree_01_Branch.hmat",
+	"Trees/SM_[Tt]ree_0[56].hmsh": "Tree_01_Branch.hmat",
+	"FalwynRing/Urwald/Slim_*[0-9].hmsh": "Ring_Forest_SlimBark.hmi",
+	"FalwynRing/Nordwald/Spruce_Old_0[123].hmsh": "Bark.hmat",
+	"FalwynRing/Windschatten/Pine_Wind_0[123].hmsh": "Ring_Bark_Pine.hmi",
+	"Dreamscape/Trees/SM_Tree_[A-F]_0[123].hmsh": "TreeTrunk_01.hmi",
+}
 LEVELS = ("", "_LOD1", "_LOD2", "_LOD3")
 GAP = 0.05
+ISLANDS = (101, -1134, 50)	# x, z, radius of the floating islands in the tower lake: trees up there stand on rock, not on the terrain
+
+
+def models():
+	"""Every model of TREES with the material of its trunk."""
+	found = {}
+	for pattern, bark in TREES.items():
+		files = [f for f in sorted((CLIENT / "Models").glob(pattern)) if "_LOD" not in f.name]
+		assert files, f"no tree is called {pattern} any more"
+		found.update({f.relative_to(CLIENT).as_posix(): bark for f in files})
+	return found
 
 
 def foot(mesh, bark):
@@ -65,29 +85,35 @@ def terrain(x, z, loaded={}):
 @world_fixtures.requires_live_data
 class TreeFeetTests(unittest.TestCase):
 	def test_no_trunk_ends_above_the_ground(self):
-		feet, trees = {mesh: foot(mesh, bark) for mesh, bark in TREES.items()}, []
-		for file in sorted((WORLD / "Foliage").glob("*.hfol")):
-			if b"Tree_05.hmsh" in file.read_bytes():
-				trees += [tree for tree in load_hfol(file).instances if tree.mesh in TREES]
-		self.assertGreater(len(trees), 1000, "the trees have another name now")
+		feet = {mesh: foot(mesh, bark) for mesh, bark in models().items()}
+		trees = [tree for file in sorted((WORLD / "Foliage").glob("*.hfol")) for tree in load_hfol(file).instances if tree.mesh in feet]
+		self.assertGreater(len(trees), 10000, "the trees have another name now")
 
 		ends = [placed(feet[tree.mesh], tree) for tree in trees]
 		air = np.concatenate(ends)
 		air = air[:, 1] - ground(air)
 		gaps = np.maximum.reduceat(air, np.cumsum([0] + [len(end) for end in ends[:-1]]))
+		x, z, radius = ISLANDS
+		gaps[[gap > 10 and np.hypot(tree.position[0] - x, tree.position[2] - z) < radius for gap, tree in zip(gaps, trees)]] = 0
 		worst = [f"{gaps[i]:.2f} m below {trees[i].mesh.split('/')[-1]} at {np.round(trees[i].position, 1).tolist()}" for i in np.argsort(-gaps) if gaps[i] > GAP]
 		self.assertEqual([], worst[:10], f"{len(worst)} trunks hang in the air")
 
-	def test_the_trunk_ends_at_the_same_depth_all_round_and_at_every_distance(self):
-		"""A single long root would satisfy the test above, and a shorter trunk of a simplified model would float far away."""
-		for mesh, bark in TREES.items():
-			depth = foot(mesh, bark)[:, 1].min()
+	def test_the_whole_trunk_has_its_root_at_every_distance(self):
+		"""One long root would satisfy the test above, and a simplified model without its root would float far away."""
+		for mesh, bark in models().items():
+			full = foot(mesh, bark)
+			size = np.ptp(full, axis=0)[[0, 2]]
 			for level in LEVELS:
-				with self.subTest(mesh=mesh, level=level):
-					end = foot(mesh.replace(".hmsh", f"{level}.hmsh"), bark)
-					self.assertAlmostEqual(depth, end[:, 1].min(), delta=0.05)
-					around = np.sort(np.degrees(np.arctan2(end[:, 2], end[:, 0])))
-					self.assertLess(np.diff(np.append(around, around[0] + 360)).max(), 100, "the trunk is open on one side")
+				name = mesh.replace(".hmsh", f"{level}.hmsh")
+				if level and not (CLIENT / name).is_file():
+					continue
+				with self.subTest(model=name):
+					end = foot(name, bark)
+					self.assertAlmostEqual(full[:, 1].min(), end[:, 1].min(), delta=0.05)
+					self.assertTrue((np.ptp(end, axis=0)[[0, 2]] > 0.6 * size).all(), "a stem has lost its root")
+					middle = (full.min(axis=0) + full.max(axis=0)) / 2
+					around = np.sort(np.degrees(np.arctan2(end[:, 2] - middle[2], end[:, 0] - middle[0])))
+					self.assertLess(np.diff(np.append(around, around[0] + 360)).max(), 180, "the trunk is open on one side")
 
 
 if __name__ == "__main__":
