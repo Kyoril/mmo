@@ -6,7 +6,7 @@ then every pose variant the character knows, then the default again. Each stand 
 | Stand state | Default | Variants everybody knows |
 |---|---|---|
 | Standing | `Idle` | hand on the hip, arms crossed, hands behind the back |
-| Sitting | `EmoteSitLoop01` | cross-legged, leaning back on the hands, hugging the knees |
+| Sitting | `EmoteSitLoop01` | cross-legged, leaning back on the hands, hugging the knees, kneeling, one knee up, sideways on one hand |
 | Lying | `EmoteSleepLoop01` | on the back, on the side with the head propped up, on the belly |
 
 - **Data:** variants are emotes of type "Pose Variant" in the emote editor: stand state, `variantorder` (place in the
@@ -18,7 +18,7 @@ then every pose variant the character knows, then the default again. Each stand 
 - **Standing:** a newly selected pose shows at once. After walking, fighting or another emote the character stands in
   the default pose for three seconds and then takes up the selected one (`IdlePoseTimer`).
 - **Emote list:** variants are not listed, since only "Change Pose" selects them.
-- **Clips:** `IdleSpecial01` to `03`, `SitGround` to `SitGround03` and `LieGround01` to `03` on `HumanMale` and
+- **Clips:** `IdleSpecial01` to `03`, `SitGround` to `SitGround06` and `LieGround01` to `03` on `HumanMale` and
   `HumanFemale_V2`, which humans and elves use. The orc rig has no clips for sitting or lying at all, and none of these.
 - **Tests:** `tools/tests/test_pose_variants.py` (poses and clips), `[idle_pose]` in `game_client_tests`,
   `e2e/scenarios/transfer_keeps_character.lua` (selections survive map changes and a logout).
