@@ -83,7 +83,20 @@
   {"name": "Silber Rundweg", "course": [[1196, 1690], [1226, 1694], [1262, 1690], [1300, 1676], [1326, 1656], [1346, 1640], [1372, 1631], [1404, 1623], [1428, 1602], [1440, 1572], [1441, 1536], [1430, 1503], [1406, 1480], [1374, 1473], [1340, 1474], [1306, 1482], [1282, 1494], [1262, 1508]]},
   {"name": "Silber Abstieg", "course": [[1374, 1630], [1383, 1614], [1388, 1602], [1393, 1590], [1397, 1577], [1398, 1563], [1397, 1552], [1391, 1545], [1383, 1542]]},
   {"name": "Silber Ostwiese", "course": [[1404, 1623], [1424, 1650], [1450, 1678], [1486, 1702], [1518, 1713], [1546, 1714]]},
-  {"name": "Silber Wandpfad", "course": [[1374, 1473], [1382, 1444], [1390, 1412], [1378, 1384], [1346, 1366], [1300, 1352], [1254, 1340], [1214, 1334], [1184, 1344], [1162, 1366], [1150, 1393]]}
+  {"name": "Silber Seepfad", "course": [[1374, 1473], [1404, 1452], [1436, 1424], [1470, 1396], [1510, 1376], [1556, 1366], [1604, 1358], [1650, 1356], [1696, 1364], [1740, 1378], [1772, 1398], [1786, 1424], [1776, 1452], [1750, 1476], [1728, 1508], [1714, 1552], [1702, 1600], [1688, 1646], [1660, 1684], [1620, 1706], [1580, 1714], [1546, 1714]]},
+  {"name": "Silber Zollpfad", "course": [[1546, 1714], [1580, 1732], [1612, 1754], [1636, 1786], [1646, 1822], [1650, 1842]]},
+  {"name": "Silber Kammweg", "course": [[1323, 1042], [1352, 1070], [1392, 1092], [1436, 1108], [1474, 1130], [1486, 1158], [1468, 1184], [1440, 1204], [1430, 1228], [1446, 1250]]},
+  {"name": "Silber Wandpfad", "course": [[1374, 1473], [1382, 1444], [1390, 1412], [1378, 1384], [1346, 1366], [1300, 1352], [1254, 1340], [1214, 1334], [1184, 1344], [1162, 1366], [1150, 1393]]},
+  {"name": "Akademie Hof", "course": [[932, 1783], [935, 1770], [938, 1757], [941, 1744], [945, 1731], [949, 1719], [951, 1709]]},
+  {"name": "Akademie Hof Stern", "course": [[949, 1719], [966, 1714], [988, 1712], [1008, 1709], [1022, 1712], [1033, 1727], [1041, 1746], [1050, 1766]]},
+  {"name": "Akademie Nordpfad", "course": [[784, 1687], [806, 1650], [832, 1606], [854, 1560], [874, 1516], [900, 1470], [930, 1428], [952, 1386], [960, 1352], [966, 1338]]},
+  {"name": "Akademie Perlpfad", "course": [[664, 1962], [650, 1940], [650, 1910], [648, 1872], [634, 1838], [606, 1820], [578, 1806], [566, 1770], [564, 1720], [578, 1672], [606, 1630], [636, 1602], [650, 1582]]},
+  {"name": "Silberweg Gutsweg", "course": [[470, 2318], [486, 2319], [502, 2321], [520, 2318], [536, 2311], [548, 2298], [560, 2284], [574, 2268], [588, 2250], [598, 2226], [602, 2200], [600, 2172], [594, 2146], [586, 2118], [579, 2092], [574, 2082]]},
+  {"name": "Silberweg Bachpfad", "course": [[588, 2250], [620, 2246], [660, 2246], [700, 2246], [738, 2256], [776, 2262], [820, 2258], [870, 2252], [920, 2246], [970, 2248], [1020, 2256], [1070, 2262], [1120, 2264], [1180, 2258], [1240, 2256], [1290, 2246], [1334, 2236], [1376, 2230], [1406, 2222], [1424, 2218]]},
+  {"name": "Silberweg Gartenweg", "course": [[716, 2471], [742, 2452], [774, 2428], [806, 2400], [830, 2368], [842, 2334], [846, 2304], [846, 2280], [846, 2262], [850, 2254]]},
+  {"name": "Silberweg Netzpfad", "course": [[1192, 1938], [1176, 1942], [1158, 1948], [1142, 1956], [1128, 1964]]},
+  {"name": "Silberweg Burgpfad", "course": [[1650, 1842], [1652, 1872], [1656, 1908], [1654, 1946], [1640, 1986], [1624, 2030], [1612, 2076], [1596, 2120], [1570, 2158], [1536, 2184], [1500, 2202], [1462, 2214], [1436, 2222], [1424, 2224]]},
+  {"name": "Silberweg Quellpfad", "course": [[1613, 2466], [1634, 2468], [1662, 2470], [1692, 2464], [1722, 2452], [1748, 2438], [1768, 2424], [1776, 2412]]}
  ],
  "pois": [
   {"name": "Windmühlenhügel", "kind": "supply", "centre": [-1900, 620]},
@@ -96,10 +109,10 @@
   {"name": "Versunkenes Dorf", "kind": "conflict", "centre": [-1250, 2380]},
   {"name": "Pfahlbauten im Schilf", "kind": "conflict", "centre": [-115, 2441]},
   {"name": "Wassermühle", "kind": "supply", "centre": [-484, 1826]},
-  {"name": "Akademie der Magister", "kind": "magic", "centre": [950, 1780]},
-  {"name": "Gutshof, Obstgärten", "kind": "supply", "centre": [470, 2380]},
+  {"name": "Akademie der Magister", "kind": "magic", "centre": [951, 1700]},
+  {"name": "Gutshof, Obstgärten", "kind": "supply", "centre": [526, 2320]},
   {"name": "Gläserner Krater", "kind": "conflict", "centre": [1350, 1560]},
-  {"name": "Zollburg", "kind": "military", "centre": [1520, 2330]},
+  {"name": "Zollburg", "kind": "military", "centre": [1562, 2354]},
   {"name": "Greystone-Pass", "kind": "travel", "centre": [860, -200]},
   {"name": "Eisenmine, Schmelze", "kind": "supply", "centre": [960, 680]},
   {"name": "Reiterposten", "kind": "military", "centre": [1560, 960]},
@@ -117,7 +130,9 @@
   {"name": "Falkenstein", "kind": "military", "centre": [-986, -1652]},
   {"name": "Spiegelteich", "kind": "magic", "centre": [836, -1016]},
   {"name": "Hochweide", "kind": "supply", "centre": [1100, -706]},
-  {"name": "Lotfeld", "kind": "magic", "centre": [1284, 1566]}
+  {"name": "Lotfeld", "kind": "magic", "centre": [1284, 1566]},
+  {"name": "Netzgarten", "kind": "magic", "centre": [1130, 1962]},
+  {"name": "Warme Quelle", "kind": "magic", "centre": [1758, 2402]}
  ],
  "bridges": [
   {"way": "Nordstraße", "water": "Grenzfluss Nord", "at": [-375.6, -1946.2], "radius": 28.0},
@@ -131,7 +146,9 @@
   {"way": "Südstraße", "water": "heutiges Wasser", "at": [-494.2, 1992.7], "radius": 28.0},
   {"way": "Schilfsee", "water": "Ablauf Schilfsee", "at": [-928.5, 2346.2], "radius": 24.0},
   {"way": "Holzweg", "water": "Sägebach", "at": [-847.2, -604.4], "radius": 14.0},
-  {"way": "Holzwald Wackelsteinpfad", "water": "Sägebach", "at": [-653.1, -350.4], "radius": 12.0}
+  {"way": "Holzwald Wackelsteinpfad", "water": "Sägebach", "at": [-653.1, -350.4], "radius": 12.0},
+  {"way": "Silberstraße", "water": "Silberbach", "at": [1428.5, 2246.0], "radius": 20.0},
+  {"way": "Silberweg Gartenweg", "water": "Silberbach", "at": [846.0, 2284.5], "radius": 14.0}
  ],
  "fords": [
   {"way": "Windmühlen und Höfe", "water": "Kornbach", "at": [-1586.5, 175.3], "radius": 22.0},
@@ -140,7 +157,7 @@
   {"way": "Nebelschlucht", "water": "Abfluss des Fallbeckens", "at": [-1068.5, -1083.0], "radius": 11.0},
   {"way": "Nebelschlucht Suedrand", "water": "Waldbach", "at": [-941.0, -995.0], "radius": 13.0}
  ],
- "plots": {"Himmelstor": {"at": [-1390, -545], "radius": 14, "built": "Site_Berg_Tor"}, "Hochalm": {"at": [-1216, -408], "radius": 15}, "Windmühlenhügel": {"at": [-1900, 620], "radius": 42, "built": "Site_Kornland_Mitte"}, "Wegkreuz mit Kornspeicher": {"at": [-1600, 1150], "radius": 48, "built": "Site_Kornland_Mitte"}, "Höfe und Weiden": {"at": [-1400, 690], "radius": 50, "built": "Site_Kornland_Hof"}, "Grenzkaserne": {"at": [-2130, 1330], "radius": 55, "built": "Site_Kornland_Kaserne"}, "Verlassener Hof": {"at": [-1700, 170], "radius": 38, "built": "Site_Kornland_Wuestung"}, "Fischerhafen": {"at": [-528, 2690], "radius": 46, "built": "Site_Meres_Hafen"}, "Schilfmoor, Aalwehre": {"at": [-830, 2045], "radius": 26, "built": "Site_Meres_Moor"}, "Pfahlbauten im Schilf": {"at": [-115, 2441], "radius": 38, "built": "Site_Meres_Schilfdorf"}, "Wassermühle": {"at": [-484, 1840], "radius": 28, "built": "Site_Meres_Wassermuehle"}, "Akademie der Magister": {"at": [950, 1780], "radius": 70}, "Gutshof, Obstgärten": {"at": [470, 2380], "radius": 55}, "Zollburg": {"at": [1520, 2330], "radius": 48}, "Greystone-Pass": {"at": [931, 52], "radius": 20}, "Eisenmine, Schmelze": {"at": [960, 680], "radius": 45}, "Reiterposten": {"at": [1560, 960], "radius": 48}, "Festungsruine": {"at": [2030, 130], "radius": 48}, "Altes Schlachtfeld": {"at": [1560, 380], "radius": 65}, "Sägewerk": {"at": [-810, -620], "radius": 45, "built": "Site_Holzwald_West"}, "Waldwacht": {"at": [-700, -1480], "radius": 32}, "Grenzbrücke, Herberge": {"at": [-318, -1882], "radius": 38}, "Stiller Hain": {"at": [780, -1500], "radius": 32}, "Nebelschlucht": {"at": [-1150, -1150], "radius": 25}, "Grenzblick": {"at": [300, -1806], "radius": 9}, "Bachmündung": {"at": [861, -1778], "radius": 31}, "Stille Lichtung": {"at": [-330, -792], "radius": 14}, "Schlaghang": {"at": [-856, -758], "radius": 16, "built": "Site_Holzwald_West"}, "Falkenstein": {"at": [-986, -1652], "radius": 9, "built": "Site_Grenzforst_Falkenstein"}, "Kratersee, Ufer": {"at": [1382, 1544], "radius": 6, "built": "Site_Silber_Krater"}, "Lotfeld": {"at": [1284, 1566], "radius": 9, "built": "Site_Silber_Lotfeld"}, "Brückenwiese": {"at": [1552, 1712], "radius": 11}},
+ "plots": {"Himmelstor": {"at": [-1390, -545], "radius": 14, "built": "Site_Berg_Tor"}, "Hochalm": {"at": [-1216, -408], "radius": 15}, "Windmühlenhügel": {"at": [-1900, 620], "radius": 42, "built": "Site_Kornland_Mitte"}, "Wegkreuz mit Kornspeicher": {"at": [-1600, 1150], "radius": 48, "built": "Site_Kornland_Mitte"}, "Höfe und Weiden": {"at": [-1400, 690], "radius": 50, "built": "Site_Kornland_Hof"}, "Grenzkaserne": {"at": [-2130, 1330], "radius": 55, "built": "Site_Kornland_Kaserne"}, "Verlassener Hof": {"at": [-1700, 170], "radius": 38, "built": "Site_Kornland_Wuestung"}, "Fischerhafen": {"at": [-528, 2690], "radius": 46, "built": "Site_Meres_Hafen"}, "Schilfmoor, Aalwehre": {"at": [-830, 2045], "radius": 26, "built": "Site_Meres_Moor"}, "Pfahlbauten im Schilf": {"at": [-115, 2441], "radius": 38, "built": "Site_Meres_Schilfdorf"}, "Wassermühle": {"at": [-484, 1840], "radius": 28, "built": "Site_Meres_Wassermuehle"}, "Akademie der Magister": {"at": [951, 1700], "radius": 40, "built": "Site_Akademie_Akademie"}, "Gutshof, Obstgärten": {"at": [526, 2320], "radius": 40, "built": "Site_Silberweg_Gutshof"}, "Zollburg": {"at": [1562, 2354], "radius": 48, "built": "Site_Silberweg_Burg"}, "Greystone-Pass": {"at": [931, 52], "radius": 20}, "Eisenmine, Schmelze": {"at": [960, 680], "radius": 45}, "Reiterposten": {"at": [1560, 960], "radius": 48}, "Festungsruine": {"at": [2030, 130], "radius": 48}, "Altes Schlachtfeld": {"at": [1560, 380], "radius": 65}, "Sägewerk": {"at": [-810, -620], "radius": 45, "built": "Site_Holzwald_West"}, "Waldwacht": {"at": [-700, -1480], "radius": 32}, "Grenzbrücke, Herberge": {"at": [-318, -1882], "radius": 38}, "Stiller Hain": {"at": [780, -1500], "radius": 32}, "Nebelschlucht": {"at": [-1150, -1150], "radius": 25}, "Grenzblick": {"at": [300, -1806], "radius": 9}, "Bachmündung": {"at": [861, -1778], "radius": 31}, "Stille Lichtung": {"at": [-330, -792], "radius": 14}, "Schlaghang": {"at": [-856, -758], "radius": 16, "built": "Site_Holzwald_West"}, "Falkenstein": {"at": [-986, -1652], "radius": 9, "built": "Site_Grenzforst_Falkenstein"}, "Kratersee, Ufer": {"at": [1382, 1544], "radius": 6, "built": "Site_Silber_Krater"}, "Brückenwiese": {"at": [1552, 1712], "radius": 11}, "Netzgarten": {"at": [1130, 1962], "radius": 30, "built": "Site_Silberweg_Netze"}, "Warme Quelle": {"at": [1790, 2418], "radius": 8}, "Wagenrast": {"at": [1400, 2194], "radius": 14, "built": "Site_Silberweg_Strasse"}, "Kammblick": {"at": [1445, 1253], "radius": 4}, "Lotfeld": {"at": [1284, 1566], "radius": 9, "built": "Site_Silber_Lotfeld"}},
  "old_ground": [
   {"way": "Königsstraße West", "at": [-560, 370], "radius": 75, "why": "the road starts on the meadow of today, whose ground stays as it is"}
  ]

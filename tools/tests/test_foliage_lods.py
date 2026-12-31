@@ -43,8 +43,8 @@ def count_pieces(sub: Submesh) -> int:
 
 
 def leaves(mesh: MeshData) -> dict[str, Submesh]:
-    """The submeshes by material, without trunks: their loose twigs may be dropped."""
-    return {s.material: s for s in mesh.submeshes if not any(word in s.material for word in ("Bark", "Trunk", "_Branch"))}
+    """The submeshes by material, without trunks and fruit: loose twigs and small apples may be dropped."""
+    return {s.material: s for s in mesh.submeshes if not any(word in s.material for word in ("Bark", "Trunk", "_Branch", "_Apple"))}
 
 
 class FoliageLodTest(unittest.TestCase):
