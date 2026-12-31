@@ -24,6 +24,8 @@ import world_fixtures  # noqa: F401,E402
 ROOT = Path(__file__).resolve().parents[2]
 CLIENT_ROOT = ROOT / "data/client"
 DEFAULT_KNOWN = 1
+# Selected through "Change Pose" and not listed in the window.
+POSE_VARIANT = 3
 # Not known from the start, but meant to be unlocked by players.
 DANCE = 3
 # LocaleIndex (src/shared/base/localization.h)
@@ -43,7 +45,8 @@ def setUpModule():
 	emotes = importlib.import_module("emotes_pb2").Emotes
 	EDITOR = {entry.id: entry for entry in emotes.FromString(editor_bytes).entry}
 	CLIENT = {entry.id: entry for entry in emotes.FromString(client_bytes).entry}
-	USABLE = [entry for entry in EDITOR.values() if entry.flags & DEFAULT_KNOWN or entry.id == DANCE]
+	USABLE = [entry for entry in EDITOR.values()
+		if entry.emotetype != POSE_VARIANT and (entry.flags & DEFAULT_KNOWN or entry.id == DANCE)]
 
 
 class EmoteIconsTest(unittest.TestCase):

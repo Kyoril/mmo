@@ -111,7 +111,6 @@ local petName = GetPetName()
 Cast(ELIXIR_OF_MIGHT)
 Eventually(function() return HasAura(Me(), ELIXIR_OF_MIGHT) end, 10000, "the aura")
 
-GM.LearnEmote(SIT_VARIANT)
 DoEmote(HAPPY)
 Eventually(function() return GetMoodEmote(Me()) == HAPPY end, 10000, "the mood")
 DoEmote(SIT)

@@ -59,6 +59,7 @@
 #include "game_client/game_item_c.h"
 #include "game_client/inventory_lookup.h"
 #include "game_client/object_mgr.h"
+#include "game/emote_defs.h"
 #include "game_client/game_player_c.h"
 #include "game_client/game_world_object_c_base.h"
 #include "game_client/item_handle.h"
@@ -92,6 +93,13 @@ namespace mmo
 	// Static script methods
 	namespace
 	{
+		/// Whether the emote list shows an emote: a known one that can be performed. Pose variants are
+		/// selected through "Change Pose" only, so an entry of their own would do nothing.
+		bool IsListedEmote(const GamePlayerC& player, const proto_client::EmoteEntry& emote)
+		{
+			return emote.emotetype() != emote_type::PoseVariant && player.KnowsEmote(emote.id());
+		}
+
 		/// Allows executing a console command from within lua.
 		void Script_RunConsoleCommand(const char *cmdLine)
 		{
@@ -2286,7 +2294,7 @@ namespace mmo
 							   int32 count = 0;
 							   for (const auto &entry : m_project.emotes.getTemplates().entry())
 							   {
-								   if (player->KnowsEmote(entry.id()))
+								   if (IsListedEmote(*player, entry))
 								   {
 									   ++count;
 								   }
@@ -2301,11 +2309,11 @@ namespace mmo
 								   return luabind::object();
 							   }
 
-							   // 1-based index over the player's known emotes in catalog order.
+							   // 1-based index over the listed emotes in catalog order.
 							   int32 count = 0;
 							   for (const auto &entry : m_project.emotes.getTemplates().entry())
 							   {
-								   if (!player->KnowsEmote(entry.id()))
+								   if (!IsListedEmote(*player, entry))
 								   {
 									   continue;
 								   }
