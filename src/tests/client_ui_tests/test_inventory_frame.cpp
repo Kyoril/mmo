@@ -132,6 +132,7 @@ namespace
 			"InventoryBuyRealmBagSlotButton", "GameTooltip", "PlayerMoneyFrame_GoldButton", "PlayerMoneyFrame_SilverButton",
 			"PlayerMoneyFrame_CopperButton" }) do
 			_G[name] = NewFrame();
+			_G[name].GetName = function() return name; end;
 		end
 		InventoryItemButtonTemplate = NewFrame(128, 128);
 		InventoryFrame.parent = GameParent;
@@ -206,6 +207,7 @@ namespace
 		const std::string script = std::string(MMO_UI_SCRIPT_DIR) + "/InventoryFrame.lua";
 		const bool ok = luaL_dostring(state, g_inventoryStubs) == LUA_OK &&
 			luaL_dostring(state, g_frameStubs) == LUA_OK &&
+			luaL_dostring(state, "function LoadScript(name) dofile('" MMO_UI_SCRIPT_DIR "/' .. name); end") == LUA_OK &&
 			luaL_dofile(state, script.c_str()) == LUA_OK &&
 			luaL_dostring(state, chunk.c_str()) == LUA_OK;
 		if (!ok)
@@ -335,7 +337,7 @@ TEST_CASE("A bag slot can only be bought with enough money", "[inventory_frame]"
 
 TEST_CASE("Buying a bag slot asks first and never charges another price than the one shown", "[inventory_frame]")
 {
-	const std::string ask = "InventoryFrame_BuyBagSlot(BAG_SLOT_REALM); assert(StaticDialog.which == 'BUY_BAG_SLOT');";
+	const std::string ask = "InventoryFrame_BuyBagSlot(BAG_SLOT_REALM); assert(StaticDialog.which == 'BUY_REALM_BAG_SLOT');";
 	CHECK(RunInventory(ask) == "");
 	CHECK(RunInventory(ask + "dialogShown = false; InventoryFrame_ConfirmBuyBagSlot();") == "buy 1;");
 
@@ -481,5 +483,102 @@ TEST_CASE("The inventory leaves the tooltips of other windows alone", "[inventor
 			Fire(event);
 		end
 		assert(GameTooltip.visible and GameTooltip.slot == "other");
+	)lua");
+}
+
+TEST_CASE("The question before a purchase names the kind of bag slot, also when the other button is clicked", "[inventory_frame]")
+{
+	CheckWindow(R"lua(
+		-- The real dialog, with the texts as their keys.
+		for _, name in ipairs({ "StaticDialog", "StaticDialogLabel", "StaticDialogEditBox", "StaticDialogMoneyFrame",
+			"StaticDialogButton1", "StaticDialogButton2", "StaticDialogButton3" }) do
+			local frame = NewFrame();
+			frame.GetName = function() return name; end;
+			frame.SetText = function(self, text) self.text = text; end;
+			frame.GetTextWidth = function() return 100; end;
+			frame.GetTextHeight = function() return 20; end;
+			_G[name] = frame;
+		end
+		function GetUnit() return { IsAlive = function() return true; end }; end
+		local shownPrice;
+		function RefreshMoneyFrame(name, money) if name == "StaticDialogMoneyFrame" then shownPrice = money; end end
+		LoadScript("StaticDialog.lua");
+
+		InventoryBuyBagSlot_OnClick(InventoryBuyRealmBagSlotButton);
+		assert(StaticDialogLabel.text == "BUY_REALM_BAG_SLOT_CONFIRM", StaticDialogLabel.text);
+		assert(StaticDialog.visible and shownPrice == 100000);
+
+		InventoryBuyBagSlot_OnClick(InventoryBuyBagSlotButton);
+		assert(StaticDialogLabel.text == "BUY_BAG_SLOT_CONFIRM", StaticDialogLabel.text);
+		assert(StaticDialog.visible and shownPrice == 5000);
+
+		StaticDialog_Button1Clicked();
+		assert(calls == "buy 0;" and not StaticDialog.visible, calls);
+
+		-- The question that comes back with a new price is of the same kind.
+		InventoryBuyBagSlot_OnClick(InventoryBuyRealmBagSlotButton);
+		prices[BAG_SLOT_REALM] = 500000;
+		StaticDialog_Button1Clicked();
+		assert(calls == "buy 0;" and StaticDialog.visible and shownPrice == 500000);
+		assert(StaticDialogLabel.text == "BUY_REALM_BAG_SLOT_CONFIRM");
+	)lua");
+}
+
+TEST_CASE("The price of a bag slot leaves out empty units, other sums in the tooltip do not", "[inventory_frame]")
+{
+	CheckWindow(R"lua(
+		for _, unit in ipairs({ "Gold", "Silver", "Copper" }) do
+			_G["TooltipMoneyFrame_" .. unit .. "Coin"] = NewFrame();
+			local button = NewFrame();
+			button.GetTextWidth = function() return 20; end;
+			_G["TooltipMoneyFrame_" .. unit .. "Button"] = button;
+		end
+		GameTooltipLines, TooltipMoneyFrame, TooltipMoneyText = NewFrame(), NewFrame(), NewFrame();
+		GameTooltip.parent = GameParent;
+		LoadScript("MoneyFrame.lua");
+		LoadScript("GameTooltip.lua");
+		function GameTooltip_AddLine() end
+
+		local function Units()
+			local text = "";
+			for _, unit in ipairs({ "Gold", "Silver", "Copper" }) do
+				local button, coin = _G["TooltipMoneyFrame_" .. unit .. "Button"], _G["TooltipMoneyFrame_" .. unit .. "Coin"];
+				assert(button.visible == coin.visible);
+				if button.visible then text = text .. unit:sub(1, 1); end
+			end
+			return text;
+		end
+		local function Price(price)
+			prices[BAG_SLOT_REALM] = price;
+			InventoryBuyBagSlot_OnEnter(InventoryBuyRealmBagSlotButton);
+			return Units();
+		end
+
+		assert(Price(100000) == "G", Units());
+		assert(Price(5000) == "S", Units());
+		assert(Price(12500) == "GS", Units());
+
+		-- What a vendor pays.
+		GameTooltip_SetMoney(100000);
+		assert(Units() == "GSC", Units());
+	)lua");
+}
+
+TEST_CASE("A right click on an item in the bank never puts it into a realm bag", "[inventory_frame]")
+{
+	CheckWindow(R"lua(
+		LoadScript("BankFrame.lua");
+		function PickupContainerItem(slot) calls = calls .. slot .. ";"; end
+		numRealmBagSlots = 1;
+		bagSizes[GetRealmBagSlotId(0)] = 8;
+		local bankSlot = BANK_FIRST_ITEM_SLOT;
+
+		-- To the last free slot of the character, and nowhere once there is none.
+		for slot = 23, 37 do itemSlots[slot] = true; end
+		BankFrame_OnItemRightClicked(bankSlot);
+		assert(calls == bankSlot .. ";38;", calls);
+		itemSlots[38] = true;
+		BankFrame_OnItemRightClicked(bankSlot);
+		assert(calls == bankSlot .. ";38;", calls);
 	)lua");
 }
