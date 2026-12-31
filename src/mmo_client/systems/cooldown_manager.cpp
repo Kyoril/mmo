@@ -142,6 +142,18 @@ namespace mmo
 		return remaining;
 	}
 
+	float CooldownManager::GetOwnCooldownRemaining(const uint32 spellId) const
+	{
+		const auto it = m_cooldowns.find(spellId);
+		return it != m_cooldowns.end() ? GetCooldownRemaining(it->second) : 0.0f;
+	}
+
+	float CooldownManager::GetOwnCooldownDuration(const uint32 spellId) const
+	{
+		const auto it = m_cooldowns.find(spellId);
+		return it != m_cooldowns.end() ? static_cast<float>(it->second.duration) / 1000.0f : 0.0f;
+	}
+
 	bool CooldownManager::IsOnCooldown(const uint32 spellId) const
 	{
 		return GetCooldownProgress(spellId) < 1.0f;

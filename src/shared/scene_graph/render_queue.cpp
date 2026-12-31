@@ -4,6 +4,7 @@
 
 #include "movable_object.h"
 #include "camera.h"
+#include "world_model_portal_culling.h"
 #include "base/profiler.h"
 #include "base/task_system.h"
 #include <algorithm>
@@ -319,7 +320,7 @@ namespace mmo
 		}
 
 		const AABB& worldBoundingBox = movableObject.GetWorldBoundingBox(true);
-		if (!camera.IsVisible(worldBoundingBox))
+		if (!camera.IsVisible(worldBoundingBox) || (m_interiorView && !m_interiorView->CanSee(worldBoundingBox)))
 		{
 			return;
 		}

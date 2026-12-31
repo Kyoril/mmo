@@ -589,6 +589,8 @@ namespace mmo
     {
         outView.eyeInInterior = false;
         outView.exteriorFrustums.clear();
+        outView.enclosed = false;
+        outView.rooms.clear();
         if (!m_worldModel || !IsVisible())
         {
             return false;

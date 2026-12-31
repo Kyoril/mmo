@@ -11,6 +11,10 @@ belongs to another group than the room vanishes from inside. Both had happened: 
 From points all over every room volume this looks in fixed directions and takes the first surface that
 is drawn. It must belong to the room, unless the view goes through one of the room's portals.
 
+Rooms with the flag Enclosed go further: from them the client draws nothing of the world but what their portals
+show, neither terrain nor trees nor lights. An opening without a portal would show the bare sky there, so only
+rooms that are checked here may carry the flag.
+
 Skips rather than fails when the data submodules are unavailable.
 
 	python tools/tests/test_haven_rooms_data.py
@@ -31,6 +35,11 @@ from worldkit.formats.hwmo import parse_hwmo  # noqa: E402
 
 CLIENT = Path(__file__).resolve().parents[2] / "data" / "client"
 TOWN = "Models/Haven/Haven_Town.hwmo"
+# The tunnel below the new city. Its rooms lead into each other; two portals lead outside.
+TUNNEL = "Models/Haven/Study/S2_Kg.hwmo"
+HOUSES = [f"Models/Haven/Buildings/Haven_House_{number}.hwmo" for number in ("03", "07", "08", "13", "16")]
+ENCLOSED = 0x100000   # WorldModelGroupFlags::Enclosed
+EYE_HEIGHT = 1.6
 # Alpha-tested cards and ropes: not walls, and drawn over what lies behind them.
 SEE_THROUGH = ("Vine", "Plants", "Foliage", "Rope")
 # The camera counts as standing in both rooms this close to a portal (PortalDoorwayDistance).
@@ -127,6 +136,38 @@ class HavenRoomsDataTest(unittest.TestCase):
 
 	def test_five_houses_can_be_entered(self):
 		self.assertEqual(sorted(self.houses), [f"Haven_House_{n}" for n in ("03", "07", "08", "13", "16")])
+
+	def test_only_the_rooms_checked_here_are_enclosed(self):
+		enclosed = {}
+		for path in (CLIENT / "Models").rglob("*.hwmo"):
+			flags = [bool(group.flags & ENCLOSED) for group in parse_hwmo(path).groups if group.interior]
+			if any(flags):
+				enclosed[path.relative_to(CLIENT).as_posix()] = all(flags)
+		# A room without the flag in view switches the culling off again, so it is all rooms of a model or none.
+		self.assertEqual(enclosed, {name: True for name in [TUNNEL] + HOUSES})
+
+	def test_the_tunnel_has_no_opening_without_a_portal(self):
+		from test_haven_city_data import floor_points
+		model = parse_hwmo(CLIENT / TUNNEL)
+		triangles, two_sided = placed([ref for group in model.groups for ref in group.mesh_refs], np.zeros(3))
+		ways_out = [np.array(model.portals[portal]) for group in model.groups if group.interior for portal, target in group.portal_links if not model.groups[target].interior]
+		self.assertEqual(len(ways_out), 2)
+		for room in (group for group in model.groups if group.interior):
+			with self.subTest(room=room.name):
+				eyes = floor_points(room) + [0, EYE_HEIGHT, 0]
+				eyes = eyes[::max(1, len(eyes) // 60)]
+				# Not every surface that faces up is a floor. Behind the walls nothing is above it, or most views
+				# end nowhere.
+				eyes = eyes[first_hits(eyes, np.array([0.0, 1.0, 0.0]), triangles, two_sided)[0] >= 0]
+				looks = directions()
+				gone = np.stack([first_hits(eyes, direction, triangles, two_sided)[0] < 0 for direction in looks], axis=1)
+				inside = gone.mean(axis=1) < 1 / 3
+				self.assertGreater(inside.sum(), 20)
+				for i, direction in enumerate(looks):
+					for portal in ways_out:
+						gone[:, i] &= ~through_portal(eyes, direction, portal)
+				lost = [(eyes[e].round(2).tolist(), looks[i].round(2).tolist()) for e, i in np.argwhere(gone) if inside[e]]
+				self.assertLessEqual(len(lost) / (inside.sum() * len(looks)), MAX_HIDDEN_SHARE, f"{len(lost)} views leave the room, e.g. (eye, direction) {lost[:3]}")
 
 	def test_a_camera_in_a_room_sees_only_the_room_and_what_its_portals_show(self):
 		for name, (model, offset) in self.houses.items():

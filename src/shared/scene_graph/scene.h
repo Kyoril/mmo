@@ -418,6 +418,13 @@ namespace mmo
 		/// Renders the current scene by using a specific camera as the origin.
 		void Render(Camera& camera, PixelShaderType shaderType);
 
+		/// @brief Fills the render queue with what a camera sees: updates the portal culling of the world models,
+		///        walks the scene and adds the effects. Render does this itself, before it draws.
+		/// @param camera The camera. Must have been created by this scene.
+		/// @param onlyShadowCasters Whether the camera belongs to a shadow map: only casters, no effects, and no
+		///        limit from inside enclosed rooms.
+		void QueueVisibleObjects(Camera& camera, bool onlyShadowCasters);
+
 		/// @brief Advances per-frame simulation work that is independent of any render pass:
 		///        particle emitters and ribbon trails. Particle integration runs in parallel on
 		///        the TaskSystem (serial when uninitialized, e.g. in the editor); GPU buffer
@@ -708,6 +715,14 @@ namespace mmo
 			return out;
 		}
 
+		/// @brief Gets what a camera sees of the world from inside enclosed rooms (WorldModelGroupFlags::Enclosed).
+		/// @param camera The camera. The answer is the one of its last Render pass that built the queue.
+		/// @return The view out of the rooms, or nullptr when the camera is not in enclosed rooms.
+		[[nodiscard]] const PortalInteriorView* GetEnclosedView(const Camera& camera) const
+		{
+			return m_interiorViewCamera == &camera && m_interiorView.enclosed ? &m_interiorView : nullptr;
+		}
+
 		/// @brief Gets the light render statistics from the last GatherVisibleLights call.
 		/// @return Reference to the light render statistics.
 		const LightRenderStats& GetLightRenderStats() const { return m_lightRenderStats; }
@@ -852,6 +867,9 @@ namespace mmo
 
 		/// @brief What a camera inside a world model room sees of the outside; reused every pass.
 		PortalInteriorView m_interiorView;
+
+		/// @brief The camera m_interiorView belongs to, nullptr when it was in no room. Only compared, never used.
+		const Camera* m_interiorViewCamera { nullptr };
 		
 		SceneQueuedRenderableVisitor m_renderableVisitor;
 
