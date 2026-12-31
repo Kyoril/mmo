@@ -48,15 +48,13 @@ namespace mmo
 
 	bool Button::OnMouseUp(MouseButton button, int32 buttons, const Point & position)
 	{
-		if (button == MouseButton::Left)
-		{
-			SetButtonState(IsHovered() ? ButtonState::Hovered : ButtonState::Normal);
+		// Every mouse button pushes, so every one has to release as well.
+		SetButtonState(IsHovered() ? ButtonState::Hovered : ButtonState::Normal);
 
-			// Toggle checked state if the button is checkable
-			if (IsCheckable())
-			{
-				SetChecked(!IsChecked());
-			}
+		// Toggle checked state if the button is checkable
+		if (button == MouseButton::Left && IsCheckable())
+		{
+			SetChecked(!IsChecked());
 		}
 
 		// Call super class method
