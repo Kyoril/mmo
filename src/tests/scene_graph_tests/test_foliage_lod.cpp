@@ -264,6 +264,29 @@ TEST_CASE("Every plant is drawn with the level that fits its distance", "[foliag
 	}
 }
 
+TEST_CASE("A level is needed while plants are drawn with it, the coarsest always", "[foliage_lod]")
+{
+	const float border = FoliageLodGroup::GetLevelDistance(1, 5.0f);
+	FoliageLodGroup group({ Vector4(border - 2.0f, 0.0f, 0.0f, 5.0f) }, 3);
+	CHECK(group.Update({ Vector3::Zero }, 1.0f, 0.0f));
+	CHECK(group.IsNeeded(0));
+	CHECK_FALSE(group.IsNeeded(1));
+	CHECK(group.IsNeeded(2)); // The shadow map of the fog draws every plant with it
+
+	// Nothing to look at again while the viewer stands still
+	CHECK_FALSE(group.Update({ Vector3::Zero }, 1.0f, 0.01f));
+
+	// Both levels during the transition
+	CHECK(group.Update({ Vector3(-3.0f, 0.0f, 0.0f) }, 1.0f, 0.01f));
+	CHECK(group.IsNeeded(0));
+	CHECK(group.IsNeeded(1));
+	CHECK_FALSE(group.Update({ Vector3(-3.0f, 0.0f, 0.0f) }, 1.0f, FoliageLodGroup::FadeSeconds * 0.5f));
+
+	CHECK(group.Update({ Vector3(-3.0f, 0.0f, 0.0f) }, 1.0f, FoliageLodGroup::FadeSeconds));
+	CHECK_FALSE(group.IsNeeded(0));
+	CHECK(group.IsNeeded(1));
+}
+
 TEST_CASE("A plant changes its level in a smooth transition", "[foliage_lod]")
 {
 	const float border = FoliageLodGroup::GetLevelDistance(1, 5.0f);

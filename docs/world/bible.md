@@ -73,7 +73,7 @@ A north-up overview is in `generated/world/review/oakenshire-sketch/map_0.png` (
 
 - The light forest region containing the human starting experience. [E]
 - The zone covers the western lowlands: the Mirewater, the Barrowfield and the far west. Its quest content runs from level 7 to 10. [C]
-- Sub-zones: **Mage Tower** (zone 5) is the Bergsee massif north of Oakenshire, see 3.15. **Greystone Pass** (zone 6) is listed in the data but has **no terrain** yet. [C]
+- Sub-zones: **Mage Tower** (zone 5) is the Bergsee massif north of Oakenshire, see 3.15. **Greystone Pass** (zone 6) has terrain since 2026-12-30 (rock gap at 862 / −170, level ground at 931 / 52, see `docs/falwyn-ring.md`), but the zone is not painted on it yet. [C]
 
 ### 3.2 Oakenshire (zone 2, sub-zone of Falwyn Forest) — atlas `oakenshire_hub`, `forest_camp`
 
@@ -748,7 +748,7 @@ Derived from the names already in the game. [C]
 
 ### World facts that need a decision
 
-12. **Haven, Market, Mage Tower and Greystone Pass** are zone rows without terrain. About 95% of map 0's terrain has no zone at all.
+12. **Haven, Market, Mage Tower and Greystone Pass** are zone rows that no terrain carries. About 95% of map 0's terrain has no zone at all.
 13. **The Haven vendors, the Westwatch Training Yard NPCs and the Injured Guards** around the origin stand 3–7 m below the terrain (`tools/world/lint.py`, baselined). They look like leftovers of a removed or never-placed Haven.
 14. **Ossuar's spawn.** Settled: the first roster (u81–u85) is retired, nothing spawns or asks for it any more. q58 and q61 name Oswin and Mereth.
 

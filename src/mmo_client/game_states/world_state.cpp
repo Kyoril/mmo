@@ -15,6 +15,7 @@
 #include "client.h"
 #include "game_client/audio_listener.h"
 #include "client_locale.h"
+#include "emote_lua.h"
 #include "platform.h"
 #include "perf_capture.h"
 #include "base/localization.h"
@@ -2251,7 +2252,7 @@ namespace mmo
 		m_rayQuery->SetQueryMask(1);
 		m_rayQuery->SetDebugHitTestResults(true);
 
-		m_playerController = std::make_unique<PlayerController>(*m_scene, m_realmConnector, m_lootClient, m_vendorClient, m_trainerClient, m_spellCast, m_bankClient);
+		m_playerController = std::make_unique<PlayerController>(*m_scene, m_realmConnector, m_lootClient, m_vendorClient, m_trainerClient, m_spellCast, m_bankClient, m_questClient);
 		s_inputControl = m_playerController.get();
 		s_playerController = m_playerController.get();
 
@@ -2405,8 +2406,10 @@ namespace mmo
 		// A page may be registered more than once. Its previous contribution is released only after the new
 		// one is counted, so that layers used by this page alone are kept instead of being regrown.
 		std::vector<FoliageLayerKey> previous;
+		bool isNewPage = true;
 		if (const auto pageIt = m_pageFoliageKeys.find(pageIndex); pageIt != m_pageFoliageKeys.end())
 		{
+			isNewPage = false;
 			previous = std::move(pageIt->second);
 			m_pageFoliageKeys.erase(pageIt);
 		}
@@ -2500,6 +2503,12 @@ namespace mmo
 		}
 
 		ReleaseFoliageLayers(previous);
+
+		if (isNewPage)
+		{
+			// Chunks which were built before this page was there have no grass on it yet. The others stay.
+			m_foliage->RebuildRegion(page->GetBoundingBox());
+		}
 
 		if (addedAnyLayer)
 		{
@@ -4281,7 +4290,7 @@ namespace mmo
 		// Per-emote notification (e.g. the chat frame prints a clickable emote link) ...
 		if (const auto* emote = m_project.emotes.getById(emoteId))
 		{
-			FrameManager::Get().TriggerLuaEvent("EMOTE_LEARNED", emoteId, emote->name());
+			FrameManager::Get().TriggerLuaEvent("EMOTE_LEARNED", emoteId, GetEmoteName(*emote));
 		}
 
 		// ... and the generic refresh for windows displaying the whole known set.

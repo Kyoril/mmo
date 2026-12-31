@@ -42,6 +42,8 @@ is rolled independently (see `npc-runtime-semantics.md` for how chances inside a
   Money comes from humanoids. Do not put money on a family base table for animals, and do not link a
   money-bearing table to an animal. (Unit `type` is not populated in the data, so this cannot be
   checked automatically; check it by hand.)
+- **Animals drop leather.** Every attackable animal links exactly one leather table: `Animal Leather - Light -
+  Level 1-4` (79) or `Animal Leather - Light - Level 5+` (80), by its lowest level. See `docs/loot_design.md`.
 - **Shared tables change many creatures.** Before editing a shared table, list every unit that links
   it and make sure the change is right for all of them.
 - Quest collect objectives and rewards must never use grey items; give quests their own white

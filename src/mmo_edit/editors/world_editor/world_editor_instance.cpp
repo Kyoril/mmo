@@ -2431,6 +2431,14 @@ namespace mmo
 		std::ofstream(path, std::ios::trunc) << times.dump(1, '\t');
 	}
 
+	void WorldEditorInstance::SetMergedTerrain(const bool enabled)
+	{
+		if (m_terrain)
+		{
+			m_terrain->SetBatchRenderingEnabled(enabled);
+		}
+	}
+
 	bool WorldEditorInstance::CaptureViewpoint(const EditorViewpoint& viewpoint, const uint32 width, const uint32 height,
 		const std::filesystem::path& path, const bool showGrass, const uint32 warmupFrames)
 	{
@@ -3981,6 +3989,7 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 		const uint16 pageIndex = static_cast<uint16>(pageX + pageY * 64);
 
 		// A page may be reported available more than once; rebuild its contribution from scratch.
+		const bool isNewPage = m_pageFoliageKeys.find(pageIndex) == m_pageFoliageKeys.end();
 		UnregisterPageFoliage(pageX, pageY);
 
 		std::vector<FoliageLayerKey> contributed;
@@ -4066,6 +4075,12 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 		if (!contributed.empty())
 		{
 			m_pageFoliageKeys[pageIndex] = std::move(contributed);
+		}
+
+		if (isNewPage)
+		{
+			// Chunks which were built before this page was there have no grass on it yet. The others stay.
+			m_grass->RebuildRegion(page->GetBoundingBox());
 		}
 
 		if (addedAnyLayer)

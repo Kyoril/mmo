@@ -27,6 +27,7 @@
 #include "char_creation/char_select.h"
 #include "client_context.h"
 #include "cursor.h"
+#include "emote_lua.h"
 #include "event_loop.h"
 #include "graphics_presets.h"
 #include "game_client/sound_entry_player.h"
@@ -1908,18 +1909,7 @@ namespace mmo
 																{ return this->m_actionBar.IsActionButtonEmote(slot); }),
 					   luabind::def<std::function<luabind::object(int32)>>("GetActionButtonEmote", [this](int32 slot) -> luabind::object
 						   {
-							   const auto* emote = this->m_actionBar.GetActionButtonEmote(slot);
-							   if (!emote)
-							   {
-								   return luabind::object();
-							   }
-
-							   luabind::object result = luabind::newtable(m_luaState.get());
-							   result["id"] = emote->id();
-							   result["name"] = emote->name();
-							   result["command"] = emote->aliases_size() > 0 ? emote->aliases(0) : "";
-							   result["icon"] = emote->icon();
-							   return result;
+							   return MakeEmoteObject(m_luaState.get(), this->m_actionBar.GetActionButtonEmote(slot));
 						   }),
 
 					   // Cooldowns
@@ -2322,12 +2312,7 @@ namespace mmo
 
 								   if (++count == index)
 								   {
-									   luabind::object result = luabind::newtable(m_luaState.get());
-									   result["id"] = entry.id();
-									   result["name"] = entry.name();
-									   result["command"] = entry.aliases_size() > 0 ? entry.aliases(0) : "";
-									   result["icon"] = entry.icon();
-									   return result;
+									   return MakeEmoteObject(m_luaState.get(), &entry);
 								   }
 							   }
 

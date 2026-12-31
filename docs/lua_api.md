@@ -664,6 +664,16 @@ The following bindings are exposed by the FrameUI system (`src/shared/frame_ui/f
 **Returns:** None  
 **Description:** Sends a chat message of the specified type to the specified target.
 
+### GetNumEmotes
+**Returns:** `number` - How many emotes the player character knows
+
+### GetEmoteInfo
+**Parameters:** `index` (number) - Position among the known emotes, from 1  
+**Returns:** `table` or `nil` - `id`, `name` and `keywords` in the language of the client, `icon`, `type` (`emote_type`),
+`command` (first chat command without slash, empty if there is none), `commands` (all of them, separated by spaces)  
+**Description:** The same table comes from `GetActionButtonEmote(slot)`, `GetQuestRewardEmote()` and
+`GetQuestInfoRewardEmote(quest)`. The emote window sorts it into categories by `type` (`EmoteCatalog.lua`).
+
 ## Guild Functions
 
 ### GuildInviteByName

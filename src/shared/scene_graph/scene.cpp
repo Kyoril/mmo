@@ -370,22 +370,26 @@ namespace mmo
 			//
 			// A camera inside an interior room of one world model sees the rest of the world only
 			// through that room's doors: every other instance is then culled against the door frustums.
-			PortalInteriorView& interiorView = m_interiorView;
-			WorldModelInstance* interiorOwner = nullptr;
-			for (auto* wmi : m_worldModelInstances)
 			{
-				if (wmi && wmi->DetectInteriorView(camera, interiorView))
-				{
-					interiorOwner = wmi;
-					break;
-				}
-			}
+				PROFILE_SCOPE("World models: culling");
 
-			for (auto* wmi : m_worldModelInstances)
-			{
-				if (wmi)
+				PortalInteriorView& interiorView = m_interiorView;
+				WorldModelInstance* interiorOwner = nullptr;
+				for (auto* wmi : m_worldModelInstances)
 				{
-					wmi->UpdatePortalCulling(camera, (interiorOwner && wmi != interiorOwner) ? &interiorView : nullptr);
+					if (wmi && wmi->DetectInteriorView(camera, interiorView))
+					{
+						interiorOwner = wmi;
+						break;
+					}
+				}
+
+				for (auto* wmi : m_worldModelInstances)
+				{
+					if (wmi)
+					{
+						wmi->UpdatePortalCulling(camera, (interiorOwner && wmi != interiorOwner) ? &interiorView : nullptr);
+					}
 				}
 			}
 

@@ -10,6 +10,7 @@ from .guard import TEST_PREFIXES
 from .procs import run_with_tree_kill
 
 E2E_TARGETS = ("e2e_client", "login_server", "realm_server", "world_server")
+E2E_UNAVAILABLE = "the E2E test cannot run on this machine: its MySQL database cannot be used (server not running, or mysql.exe missing; proof.json says which)"
 
 
 def regression_files(changes):
@@ -76,6 +77,12 @@ class Verifier:
 			return "passed"
 		return "timeout" if self.last_timed_out else "failed"
 
+	def _mysql_answers(self):
+		"""Whether the database of the E2E stack is there. Without it every scenario "fails"."""
+		module = os.path.join(self.worktree.path, "tools", "e2e", "e2e_common.psm1")
+		return self._run([self.powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+			"$ErrorActionPreference = 'Stop'; Import-Module '{}'; Invoke-Mysql -Sql 'SELECT 1' | Out-Null".format(module)], 60)
+
 	def proof(self, spec, base, head, files):
 		"""Runs the test with the fix's test files on `base` (must fail) and on `head` (must pass).
 		`head` is the exact commit that is later gated and shipped, checked out detached."""
@@ -84,6 +91,9 @@ class Verifier:
 		if not files:
 			return {"ok": False, "before": "", "after": "",
 				"reason": "the fix changes no file under " + ", ".join(TEST_PREFIXES)}
+		if spec["kind"] == "e2e" and not self._mysql_answers():
+			return {"ok": False, "before": "", "after": "", "unavailable": True, "reason": E2E_UNAVAILABLE,
+				"output_tail": self.last_output[-2000:]}
 		# A test file the fix deleted does not exist at head; checking it out would fail.
 		present = set(self.worktree.git("ls-tree", "-r", "-z", "--name-only", head, "--", *files).split("\0"))
 		existing = [path for path in files if path in present]

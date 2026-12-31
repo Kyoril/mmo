@@ -38,6 +38,10 @@ namespace mmo::pcg::graph
 		/// Steepest water surface (m per m) next to a junction whose level is given by the other river.
 		constexpr float kRapidSlope = 0.07f;
 
+		/// Where the ground itself falls faster than that all the way to the junction, the water may fall this many times as
+		/// fast as the ground does on average. Otherwise the junction would pull a mountain brook into a gorge.
+		constexpr float kSteepGroundGain = 1.3f;
+
 		/// How a river rises from a lake or the sea it flows into: level for the margin, then this slope for the length (m).
 		constexpr float kBackwaterMargin = 6.0f;
 		constexpr float kBackwaterLength = 40.0f;
@@ -1067,11 +1071,16 @@ namespace mmo::pcg::graph
 					}
 					levelFrom = std::max(0.0f, levelFrom - kBackwaterMargin);
 				}
+				// The slope the junctions allow, see kRapidSlope and kSteepGroundGain.
+				const float groundTop = fixedStart ? from : naturalLevel(line, 0);
+				const float groundFoot = fixedEnd ? to : naturalLevel(line, samples - 1);
+				const float rapidSlope = std::max(kRapidSlope, kSteepGroundGain * (groundTop - groundFoot) / std::max(1.0f, length));
+
 				const auto highestBefore = [&](const float distance)
 				{
 					const float rest = std::max(0.0f, levelFrom - distance);
 					const float gentle = backedUp ? std::min(rest, kBackwaterLength) : 0.0f;
-					return kBackwaterSlope * gentle + kRapidSlope * (rest - gentle);
+					return kBackwaterSlope * gentle + rapidSlope * (rest - gentle);
 				};
 				std::vector<float> surface(samples);
 				float climb = 0.0f;
@@ -1087,7 +1096,7 @@ namespace mmo::pcg::graph
 					{
 						if (fixedStart)
 						{
-							surface[k] = std::min(from, std::max(surface[k], from - kRapidSlope * line[k].distance));
+							surface[k] = std::min(from, std::max(surface[k], from - rapidSlope * line[k].distance));
 						}
 						if (fixedEnd)
 						{

@@ -345,7 +345,7 @@ namespace mmo
 		}
 
 		std::vector<uint8> srgb;
-		Compose(page, withObjects, withModels, terrainOnly, srgb);
+		Compose(page, x, z, withObjects, withModels, terrainOnly, srgb);
 
 		std::vector<uint8> output = srgb;
 		for (uint32 size = RenderSize; size > OutputSize; size /= 2)
@@ -354,6 +354,38 @@ namespace mmo
 		}
 
 		return page_bake::WriteDxt1Texture(GetTileFilename(m_worldName, x, z), std::move(output), OutputSize);
+	}
+
+	std::vector<uint32> MinimapBaker::CollectColorsAround(const uint32 x, const uint32 z) const
+	{
+		std::vector<uint32> colors;
+		for (uint32 pz = z > 0 ? z - 1 : 0; pz <= z + 1 && pz < m_terrain.GetHeight(); ++pz)
+		{
+			for (uint32 px = x > 0 ? x - 1 : 0; px <= x + 1 && px < m_terrain.GetWidth(); ++px)
+			{
+				terrain::Page* page = m_terrain.GetPage(px, pz);
+				if ((px == x && pz == z) || !page || !AssetRegistry::HasFile(m_terrain.GetPageFilename(px, pz)))
+				{
+					continue;
+				}
+
+				const page_bake::ScopedPageLoad load(*page, px, pz, m_pumpStreaming);
+				if (!load.IsLoaded())
+				{
+					continue;
+				}
+
+				for (uint32 vz = 0; vz < terrain::constants::OuterVerticesPerPageSide; ++vz)
+				{
+					for (uint32 vx = 0; vx < terrain::constants::OuterVerticesPerPageSide; ++vx)
+					{
+						colors.push_back(page->GetColorAt(vx, vz));
+					}
+				}
+			}
+		}
+
+		return colors;
 	}
 
 	bool MinimapBaker::Render(terrain::Page& page, GBufferCopy& out)
@@ -408,7 +440,7 @@ namespace mmo
 		return true;
 	}
 
-	void MinimapBaker::Compose(const terrain::Page& page, const GBufferCopy& withObjects, const GBufferCopy& withModels, const GBufferCopy& terrainOnly, std::vector<uint8>& srgb) const
+	void MinimapBaker::Compose(const terrain::Page& page, const uint32 pageX, const uint32 pageZ, const GBufferCopy& withObjects, const GBufferCopy& withModels, const GBufferCopy& terrainOnly, std::vector<uint8>& srgb) const
 	{
 		constexpr uint32 size = RenderSize;
 		constexpr size_t pixelCount = static_cast<size_t>(size) * size;
@@ -433,7 +465,10 @@ namespace mmo
 				vertexColors.push_back(page.GetColorAt(vx, vz));
 			}
 		}
-		const PageFill fill = FindPageFill(vertexColors, terrain::constants::OuterVerticesPerPageSide);
+		const PageFill fill = FindPageFill(vertexColors, terrain::constants::OuterVerticesPerPageSide, [this, pageX, pageZ]()
+		{
+			return CollectColorsAround(pageX, pageZ);
+		});
 
 		// The vertex colour below a pixel, between the four outer vertices around it.
 		const auto vertexColorAt = [&vertexColors](const uint32 px, const uint32 py)

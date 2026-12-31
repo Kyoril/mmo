@@ -58,7 +58,7 @@ latest at the UTC day change). Each step works with the older version of the oth
 | Review | `claude -p --tools Read,Grep,Glob` | read the branch; never sees the report |
 | Pictures | `claude -p --tools Read,Grep,Glob` | order and judge pictures of a parked build; the loop takes them; sees neither the report nor the comment |
 | Guard | `bugloop/guard.py` | protected paths, suspicious patterns, data field rules |
-| Proof | orchestrator | test fails on base, passes on the fix (E2E scenarios run here, under the gate lock) |
+| Proof | orchestrator | test fails on base, passes on the fix (E2E scenarios run here, under the gate lock; without MySQL the fix parks at once as a fault of the machine, without another fix round) |
 | Gate | `verify.ps1 -Tier fast` | build, unit, tool tests; Linux and E2E run in the nightly before deploy |
 | Merge | `claude -p` in the loop worktree, then a read-only review | resolve conflicts with develop at ship and refix time; never stage, commit or push (see "Merge conflicts with develop") |
 
@@ -152,6 +152,12 @@ passing regression proof, or `medium` on a data or UI fix that needs no proof an
 review), a clean review, an empty guard, a passing proof (code fixes), a green
 fast gate, fewer than `autoship_cap_per_day` ships today (`null`, the setting since 2026-12-30: no limit), no
 breaker, and a time outside 21:30–23:59 UTC (fixes ready during the window ship after it).
+
+**A red gate on the merge runs once more** when the fix's own gate was green on the same commit.
+On 2026-12-30 a test that only failed on a busy computer parked a finished fix.
+It happens once per ship, however often develop moves meanwhile, and never after a gate that timed out. Red twice
+is red. `merge-gates.json` keeps every run, and the shipped outcome carries `gate_retried`: such a ship points at a
+test that needs repair, or at a rare fault of the merge.
 
 The reviewer splits what it finds: `blocking_issues` (the diff is wrong, unsafe or breaks a build
 or test) park the fix, `advisory_notes` (follow-ups, other entries with the same gap, nice-to-have
@@ -267,8 +273,14 @@ parked on another machine by hand: `git fetch origin refs/bugloop/bugfix/<id8>:b
 ## What is it doing right now?
 
 ```powershell
+python tools/bugs/bug_loop.py live            # follow it step by step; Ctrl+C ends the view, not the loop
 python tools/bugs/bug_loop.py status          # from the main checkout; --json for the raw file
 ```
+
+`live` shows every step, what Claude says and which files and commands it uses in the loop's worktree, and what
+the gate has built and tested; a step without news reports once a minute that it still runs. It only reads files
+(`status.json`, Claude Code's session transcripts, the gate's logs), so it works on a running loop. Triage and
+proposals run elsewhere and show as a step only. Results of tool calls are never shown.
 
 The loop rewrites `artifacts/bug-loop/status.json` at every stage change (`status-dry.json` in a
 dry run): its pid, the stage and since when (polling, triaging, preparing the worktree, fixing,
@@ -334,7 +346,7 @@ file (`artifacts/bug-loop/replay/<bug id>`) carries nothing itself, so it cannot
 - `tools/gate/reports/bugloop-YYYY-MM-DD.json`: the day's outcomes, ships, parked branches,
   abuse flags, model invocations (`bugloop-dry-*.json` in shadow mode).
 - `artifacts/bug-loop/<bug id>/`: `report.json`, `triage.json`, `FIX.json`, `diff.patch`,
-  `guard.json`, `review.json`, `proof.json`, `gate.json`, `decision.json`, `merge.json` (merge
+  `guard.json`, `review.json`, `proof.json`, `gate.json`, `merge-gates.json`, `decision.json`, `merge.json` (merge
   conflicts with develop the loop resolved). The accepted
   description of a feature is not stored here (the fixer can write this folder) but in
   `artifacts/bug-loop/state.json` under `features`.
@@ -714,11 +726,13 @@ bug-loop merge in it), and a green nightly after it shows develop no longer has 
 On 2026-10-20 a red nightly caused by a bot change held seven ship decisions after the next
 nightly was already green. A breaker set by hand, or `breaker on` on top of the loop's trip,
 never clears itself. Ship decisions wait in the ship queue while the breaker is tripped and
-ship when it clears; auto-ship candidates still park.
+ship when it clears; auto-ship candidates still park. "Newer" is decided by the run id: GitHub sometimes
+lists an old green run first.
 
 The one exemption: when the loop tripped the breaker for a red nightly run, it records that run
 id (`breaker_source` in `state.json`, together with the breaker file's text). A green emergency
-fix of a red phase that saw that same nightly run red ships despite the breaker. Everything
+fix of a red phase that saw that same nightly run red ships despite the breaker, and so does the
+maintainer's ship decision on that fix (on 2026-12-31 it waited for the green nightly only it could bring). Everything
 else stays blocked, and the breaker stays tripped after the emergency ship: reset it yourself
 as always. A breaker set by hand (`breaker on`), tripped for another run, or reset and set
 again, keeps blocking the emergency fix too; it parks with "Emergency fix needs you".

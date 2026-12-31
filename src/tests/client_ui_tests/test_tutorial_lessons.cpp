@@ -89,6 +89,7 @@ TEST_CASE("Death is explained until the character lives again", "[tutorial]")
 TEST_CASE("Other classes are mentioned from level 5 until the hint is acknowledged", "[tutorial]")
 {
 	CHECK(RunLesson(R"lua(
+		world.done[34] = true;
 		world.level = 4; Tick(); Same(Id(), nil);
 		world.level = 5; Tick(); Same(Id(), 25); Same(TutorialEngine.GetCurrent().button, "gotit");
 		TutorialEngine.Acknowledge(); Tick(); Same(Id(), nil); Same(world.done[25], true);
@@ -166,11 +167,11 @@ TEST_CASE("Gliding is explained once spell and glider are there", "[tutorial]")
 TEST_CASE("Bags and then realm bags are explained while the inventory is open", "[tutorial]")
 {
 	CHECK(RunLesson(R"lua(
-		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 34);
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 36);
 		Same(TutorialEngine.GetCurrent().target, "InventoryFrame");
 		TutorialEngine.Acknowledge(); Tick();
-		Same(world.done[34], true); Same(Id(), nil);
-		Pass(21000); Same(Id(), 35);
+		Same(world.done[36], true); Same(Id(), nil);
+		Pass(21000); Same(Id(), 37);
 		Same(TutorialEngine.GetCurrent().target, "InventoryFrame");
 	)lua") == "ok");
 }
@@ -178,19 +179,19 @@ TEST_CASE("Bags and then realm bags are explained while the inventory is open", 
 TEST_CASE("Closing the inventory does not count as having read about bags", "[tutorial]")
 {
 	CHECK(RunLesson(R"lua(
-		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 34);
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 36);
 		TutorialEngine.OnEvent("WINDOW_HIDDEN", "InventoryFrame"); Tick();
-		Same(Id(), nil); Same(world.done[34], nil);
-		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 34);
+		Same(Id(), nil); Same(world.done[36], nil);
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 36);
 	)lua") == "ok");
 
 	// The same for realm bags.
 	CHECK(RunLesson(R"lua(
-		world.done[34] = true;
-		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 35);
+		world.done[36] = true;
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 37);
 		TutorialEngine.OnEvent("WINDOW_HIDDEN", "InventoryFrame"); Tick();
-		Same(Id(), nil); Same(world.done[35], nil);
-		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 35);
+		Same(Id(), nil); Same(world.done[37], nil);
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 37);
 	)lua") == "ok");
 }
 
@@ -199,7 +200,27 @@ TEST_CASE("An upgrade is explained before the bags, and bags before realm bags",
 	CHECK(RunLesson(R"lua(
 		world.items[100] = Item("HEAD"); Pass(3000); Same(Id(), 22);
 		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 22);
-		TutorialEngine.OnEvent("EQUIPMENT_CHANGED"); Tick(); Same(Id(), 34);
-		Pass(25000); Same(Id(), 34); Same(world.done[35], nil);
+		TutorialEngine.OnEvent("EQUIPMENT_CHANGED"); Tick(); Same(Id(), 36);
+		Pass(25000); Same(Id(), 36); Same(world.done[37], nil);
+	)lua") == "ok");
+}
+
+TEST_CASE("Emotes are introduced from level 3 until their window opens", "[tutorial]")
+{
+	CHECK(RunLesson(R"lua(
+		world.level = 2; Tick(); Same(Id(), nil);
+		world.level = 3; Tick(); Same(Id(), 34); Same(TutorialEngine.GetCurrent().target, "MENUBAR_TOOLTIP_EMOTES");
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "EmoteList"); Tick();
+		Same(world.done[34], true); Same(Id(), 35);
+	)lua") == "ok");
+}
+
+TEST_CASE("The emote window explains the action bar once, and makes the hint at its button needless", "[tutorial]")
+{
+	CHECK(RunLesson(R"lua(
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "EmoteList"); Tick(); Same(Id(), 35);
+		TutorialEngine.OnEvent("WINDOW_HIDDEN", "EmoteList"); Tick(); Same(Id(), nil); Same(world.done[35], true);
+		world.level = 3; Pass(30000); Same(Id(), nil);
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "EmoteList"); Tick(); Same(Id(), nil);
 	)lua") == "ok");
 }

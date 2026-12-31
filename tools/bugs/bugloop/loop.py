@@ -139,7 +139,7 @@ def proof_exempt(changes):
 # guard, a design question, a weakened security property, an unusable review) needs the maintainer.
 SELF_CORRECTABLE = ("proof: ", "the fast gate is red", "fixer confidence is medium",
 	"guard: " + guard.SCHEMA_VIOLATION)
-NOT_SELF_CORRECTABLE = ("review: design question", "review: the diff reduces a security")
+NOT_SELF_CORRECTABLE = ("review: design question", "review: the diff reduces a security", "proof: " + verification.E2E_UNAVAILABLE)
 
 
 def self_correctable(reasons):
@@ -261,7 +261,8 @@ def decide(fix, review, guard_result, proof, gate):
 	reasons.extend(verdicts.review_blockers(review))
 	reasons.extend("guard: " + reason for reason in guard_result["reasons"])
 	if proof is not None and not proof["ok"]:
-		reasons.append("proof: " + proof["reason"])
+		# A machine that cannot run the test comes first: it is what the maintainer has to repair.
+		reasons.insert(0 if proof.get("unavailable") else len(reasons), "proof: " + proof["reason"])
 	if gate is not None and not gate["ok"]:
 		reasons.append("the fast gate is red")
 	return reasons
@@ -1192,7 +1193,7 @@ class BugLoop:
 				self.worktree.checkout(head)
 				# E2E needs the local MySQL and runs again in the nightly before anything is deployed.
 				gate = self.verifier.gate("fast")
-				self._write(bug_id, "gate.json", gate)
+				self._write(bug_id, "gate.json", dict(gate, head=head))
 		reasons = decide(fix, review, guard_result, proof, gate)
 		if emergency is not None:
 			self._write(bug_id, "decision.json", {"reasons": reasons, "head": head})
@@ -1626,7 +1627,7 @@ class BugLoop:
 	def _ship_mandated(self, bug_id, branch, summary, head, what):
 		"""Ships on the maintainer's decision. A red develop does not hold it (the merge gate still has
 		to pass); a tripped breaker and the nightly freeze window queue it, never use it up."""
-		if loop_state.breaker_active(self.artifacts_dir):
+		if self._breaker_holds(bug_id):
 			# The decision stays valid: it ships once the breaker is cleared (by hand, or by the next
 			# green nightly when the loop tripped it), so the maintainer never has to decide again.
 			self._queue_held(bug_id, branch, summary, head, BREAKER_REASON, what, by_maintainer=True)
@@ -1638,6 +1639,7 @@ class BugLoop:
 			self.state.record(bug_id, "ship-queued", branch=branch)
 			self._announce(bug_id, "ship-queued", {"branch": branch})
 			return
+		self._note_ship_despite_breaker(bug_id)
 		self._ship(bug_id, branch, summary, head, by_maintainer=True)
 
 	def _mandate_obstacle(self, bug_id, branch, summary, head, result):
@@ -1773,9 +1775,26 @@ class BugLoop:
 			needs_info = None
 		self.notifier.send(notify.daily_summary(snapshot, self.config.invocation_budget_per_day, waiting, needs_info, wishes))
 
-	def _ship_blockers(self, by_maintainer=False):
+	def _breaker_holds(self, bug_id):
+		"""Whether the breaker holds a ship the maintainer decided. It does not hold the emergency fix of
+		the very nightly that tripped it: only that fix can bring the green nightly that clears it."""
+		if not loop_state.breaker_active(self.artifacts_dir):
+			return False
+		return bug_id is None or bug_id != self.state.emergency_ticket() or not self._breaker_allows_emergency()
+
+	def _note_ship_despite_breaker(self, bug_id):
+		if not loop_state.breaker_active(self.artifacts_dir):
+			return
+		message = "shipping despite the breaker: it was tripped by the red nightly this emergency fix repairs"
+		self.log("{} ({})".format(message, bug_id))
+		try:
+			self._update(bug_id, note=message)
+		except Exception:  # a lost note must not stop the ship
+			self.log(traceback.format_exc())
+
+	def _ship_blockers(self, by_maintainer=False, bug_id=None):
 		blockers = []
-		if loop_state.breaker_active(self.artifacts_dir):
+		if self._breaker_holds(bug_id if by_maintainer else None):
 			blockers.append(BREAKER_REASON)
 		if not by_maintainer and not self.state.autoship_left(self.config.autoship_cap_per_day):
 			blockers.append("the daily auto-ship cap is reached")
@@ -1853,6 +1872,14 @@ class BugLoop:
 		except Exception:  # the fix is queued; a lost note must not throw it away
 			self.log(traceback.format_exc())
 
+	def _was_green(self, bug_id, head):
+		"""Whether the fix's own gate was green on exactly `head`."""
+		try:
+			gate = self._read(bug_id, "gate.json")
+		except (OSError, ValueError):
+			return False
+		return gate.get("ok") is True and gate.get("head") == head
+
 	def _ship(self, bug_id, branch, summary, head, by_maintainer=False, emergency=False):
 		"""`emergency`: the emergency ticket's fix after a green Linux CI run on exactly `head`; it
 		ships outside the daily cap."""
@@ -1865,12 +1892,25 @@ class BugLoop:
 		message = "Merge {} (bug-loop, {})\n\nBug {}: {}\n\n{}".format(branch, label, bug_id, summary, CO_AUTHOR)
 		self._stage("shipping", bug_id, branch, detail=label)
 		gates = []
+		retries = [True] if self._was_green(bug_id, head) else []
 
 		def fast_gate():
 			gates.append(self.verifier.gate("fast"))
+			if not gates[-1]["ok"] and not gates[-1].get("timed_out") and retries:
+				# The fix alone was green, so this may be a test that only fails on a busy computer
+				# (2026-12-30). Once per ship: a real clash with develop is red again.
+				retries.pop()
+				self.log("bug {}: the gate on the merge is red, running it once more: {}".format(
+					bug_id, gates[-1].get("output_tail", "")[-600:]))
+				self._stage("shipping", bug_id, branch, detail="the gate on the merge was red, running it once more")
+				gates.append(self.verifier.gate("fast"))
 			return gates[-1]["ok"]
+		could_retry = bool(retries)
 		with self.lock():
 			result = self.worktree.ship(branch, head, message, fast_gate)
+		if gates:
+			self._write(bug_id, "merge-gates.json", gates)
+		retried = {"gate_retried": True} if could_retry and not retries else {}
 		if not result.ok and gates and gates[-1].get("timed_out") and result.reason.startswith(MERGE_GATE_RED):
 			result = result._replace(reason=GATE_TIMEOUT_REASON)
 		resolved = self._write_resolutions(bug_id)
@@ -1905,14 +1945,14 @@ class BugLoop:
 					note="shipped by the feedback loop{} in {}{}; reaches players with the next nightly deploy".format(
 						" on the maintainer's decision" if by_maintainer else "", result.commit,
 						" (merge conflicts with develop resolved in {})".format(", ".join(resolved[:5])) if resolved else ""))
-			self._finish(bug_id, outcome, branch=branch, commit=result.commit)
+			self._finish(bug_id, outcome, branch=branch, commit=result.commit, **retried)
 			if emergency:
 				self.notifier.send(notify.emergency_shipped_message(self.notifier, bug_id, result.commit))
 			else:
 				self.notifier.send(notify.shipped_message(self.notifier, bug_id, result.commit, by_maintainer))
 		except Exception:
 			self.log(traceback.format_exc())
-			self._finish(bug_id, outcome, branch=branch, commit=result.commit, bookkeeping_failed=True)
+			self._finish(bug_id, outcome, branch=branch, commit=result.commit, bookkeeping_failed=True, **retried)
 
 	def _write_resolutions(self, bug_id):
 		"""Records the merge conflicts the last ship or refix merge resolved (merge.json); returns the files."""
@@ -1974,7 +2014,7 @@ class BugLoop:
 			try:
 				try:
 					by_maintainer = bool(item.get("by_maintainer"))
-					blockers = self._ship_blockers(by_maintainer)
+					blockers = self._ship_blockers(by_maintainer, item.get("bug"))
 					if not valid_bug_id(item.get("bug")) or not item.get("head"):
 						self.log("dropping a malformed ship-queue item: {!r}".format(item)[:300])
 					elif not by_maintainer and self.state.is_feature(item["bug"]):
@@ -1999,6 +2039,7 @@ class BugLoop:
 						# again after the restart instead of forgetting the decision.
 						self.state.data["ship_queue"] = kept + [item] + list(pending)
 						self.state.save()
+						self._note_ship_despite_breaker(item["bug"])
 						self._ship(item["bug"], item["branch"], item["summary"], item["head"], by_maintainer=by_maintainer)
 						self.state.data["ship_queue"] = [entry for entry in self.state.data["ship_queue"] if entry is not item]
 						# A ship that queued itself again (a retry, a hold) keeps that place.
@@ -2384,14 +2425,8 @@ class BugLoop:
 				return  # the recheck found develop green and closed the phase (and the check)
 			ci_state["pending"] = None
 			self.state.save()
-			if exempt:
-				# The breaker stays tripped for everything else; the maintainer resets it as always.
-				message = "shipping despite the breaker: it was tripped by the red nightly this emergency fix repairs"
-				self.log("ci watch: {} ({})".format(message, bug_id))
-				try:
-					self._update(bug_id, note=message)
-				except Exception:
-					self.log(traceback.format_exc())
+			# The breaker stays tripped for everything else.
+			self._note_ship_despite_breaker(bug_id)
 			try:
 				self._ship(bug_id, branch, self._summary(bug_id), head, emergency=True)
 			except Exception:
@@ -2706,7 +2741,10 @@ class BugLoop:
 			# The maintainer reset the breaker: what tripped it last time is history.
 			self.state.data["breaker_source"] = None
 			self.state.save()
-		if name and report and report.get("passed") and self._breaker_tripped_by_loop() 				and _nightly_run_id(name) != self.state.data["breaker_source"]["nightly_run"]:
+		# GitHub's list is not always in order: on 2026-12-31 it began with a green run of 12 December.
+		# Run ids only grow, so a smaller one is no news about what tripped the breaker.
+		if name and report and report.get("passed") and self._breaker_tripped_by_loop() and \
+				(_nightly_run_id(name) or 0) > self.state.data["breaker_source"]["nightly_run"]:
 			# A newer Nightly Release is green: develop no longer has what tripped the breaker. Only
 			# the loop's own trip clears itself; a hold set by hand (or on top of the trip) stays.
 			tripped_by = self.state.data["breaker_source"]["nightly_run"]

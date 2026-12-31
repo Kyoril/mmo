@@ -1,8 +1,8 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "catch.hpp"
-
 #include "frame_ui/button.h"
+#include "frame_ui/frame.h"
 #include "frame_ui/frame_mgr.h"
 #include "frame_ui/localization.h"
 #include "graphics/graphics_device.h"
@@ -13,18 +13,26 @@ using namespace mmo;
 
 namespace
 {
-	/// Button with ready made screen bounds, so no window or layout manager is needed.
-	class TestButton final
+	/// Top frame with ready made screen bounds, so no window or layout manager is needed.
+	class RootFrame final
+		: public Frame
+	{
+	public:
+		explicit RootFrame(const Rect& rect)
+			: Frame("Frame", "TopGameFrame")
+		{
+			m_absRectCache = rect;
+			m_needsLayout = false;
+		}
+	};
+
+	/// Button with ready made screen bounds.
+	class SlotButton final
 		: public Button
 	{
 	public:
-		explicit TestButton(const std::string& name)
-			: Button("Button", name)
-		{
-		}
-
-		/// Supplies already-computed screen bounds.
-		void SetTestBounds(const Rect& rect)
+		explicit SlotButton(const Rect& rect)
+			: Button("Button", "InventorySlot")
 		{
 			m_absRectCache = rect;
 			m_needsLayout = false;
@@ -59,40 +67,41 @@ namespace
 	};
 }
 
-TEST_CASE("A button is no longer pushed after the release, whichever mouse button it was", "[frame_input][button_release]")
+TEST_CASE("A button leaves its pushed state when the mouse button which pushed it is released", "[frame_input][button_release]")
 {
 	FrameManagerFixture fixture;
 
-	auto root = std::make_shared<TestButton>("Root");
-	auto slot = std::make_shared<TestButton>("Slot");
+	auto root = std::make_shared<RootFrame>(Rect(0, 0, 200, 200));
+	auto slot = std::make_shared<SlotButton>(Rect(20, 20, 60, 60));
+	slot->SetCheckable(true);
 	root->AddChild(slot);
-	root->SetTestBounds(Rect(0, 0, 200, 200));
-	slot->SetTestBounds(Rect(20, 20, 60, 60));
+	FrameManager::Get().SetTopFrame(root);
 
-	FrameManager& frames = FrameManager::Get();
-	frames.SetTopFrame(root);
+	const MouseButton mouseButton = GENERATE(MouseButton::Left, MouseButton::Right, MouseButton::Middle);
+	CAPTURE(static_cast<int32>(mouseButton));
 
-	// An inventory slot is used with a right click. The pushed look stayed on it, also when the slot was empty afterwards.
-	const MouseButton button = GENERATE(MouseButton::Left, MouseButton::Right, MouseButton::Middle);
-	const Point inside(40, 40), outside(120, 120);
+	FrameManager::Get().NotifyMouseMoved(Point(40, 40));
+	REQUIRE(slot->GetButtonState() == ButtonState::Hovered);
 
-	frames.NotifyMouseMoved(inside);
-	frames.NotifyMouseDown(button, inside);
+	FrameManager::Get().NotifyMouseDown(mouseButton, Point(40, 40));
 	REQUIRE(slot->GetButtonState() == ButtonState::Pushed);
 
-	SECTION("Released on the button")
+	SECTION("Released over the button it is hovered, and normal once the cursor leaves")
 	{
-		frames.NotifyMouseUp(button, inside);
+		FrameManager::Get().NotifyMouseUp(mouseButton, Point(40, 40));
 		CHECK(slot->GetButtonState() == ButtonState::Hovered);
 
-		frames.NotifyMouseMoved(outside);
+		// Only the left mouse button toggles a checkable button.
+		CHECK(slot->IsChecked() == (mouseButton == MouseButton::Left));
+
+		FrameManager::Get().NotifyMouseMoved(Point(150, 150));
 		CHECK(slot->GetButtonState() == ButtonState::Normal);
 	}
 
-	SECTION("Released somewhere else")
+	SECTION("Released outside of the button it is normal")
 	{
-		frames.NotifyMouseMoved(outside);
-		frames.NotifyMouseUp(button, outside);
+		FrameManager::Get().NotifyMouseMoved(Point(150, 150));
+		FrameManager::Get().NotifyMouseUp(mouseButton, Point(150, 150));
 		CHECK(slot->GetButtonState() == ButtonState::Normal);
 	}
 }

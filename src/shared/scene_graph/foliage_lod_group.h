@@ -42,7 +42,8 @@ namespace mmo
 		///        leap of the viewer (teleport, camera cut) assign the levels at once, without a transition.
 		/// @param distanceScale Factor on the distances at which the detail drops, 0 = always full detail.
 		/// @param deltaSeconds Time since the last call, moves the transitions on.
-		void Update(const std::vector<Vector3>& viewpoints, float distanceScale, float deltaSeconds);
+		/// @return Whether the lists of the levels were made anew, so that other levels may be needed now.
+		bool Update(const std::vector<Vector3>& viewpoints, float distanceScale, float deltaSeconds);
 
 		/// @brief Gets the instances to draw with the given level. During its transition an instance is listed
 		///        for the old and the new level.
@@ -61,6 +62,11 @@ namespace mmo
 
 		/// @brief Whether the given level is the one with the least detail.
 		[[nodiscard]] bool IsCoarsest(const uint8 level) const { return level + 1 == m_instances.size(); }
+
+		/// @brief Whether anything is drawn with the given level.
+		/// @details Always true for the coarsest one: a camera that uses only that (Camera::UsesCoarsestDetail)
+		///          draws every plant with it, those of the other levels and those too small to see included.
+		[[nodiscard]] bool IsNeeded(const uint8 level) const { return IsCoarsest(level) || !m_instances[level].empty(); }
 
 		/// @brief Gets the distance from which on a plant of the given size is drawn with a level.
 		/// @param level The level, from 1 on.

@@ -48,7 +48,7 @@ namespace mmo
 
 	bool Button::OnMouseUp(MouseButton button, int32 buttons, const Point & position)
 	{
-		// Every mouse button pushes, so every one has to release as well.
+		// Every mouse button pushes the button in OnMouseDown, so every mouse button has to release it again
 		SetButtonState(IsHovered() ? ButtonState::Hovered : ButtonState::Normal);
 
 		// Toggle checked state if the button is checkable
