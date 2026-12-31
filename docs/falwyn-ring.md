@@ -713,6 +713,10 @@ the Silberwand to a lookout (1445 / 1253, 84 m) over the crater, the floating me
 - **After a build of the Silver Road piece** these steps follow, in this order: `wald/strasse.py` for the pieces `akad`, `silber` and
   `weg`, then `wald/nachzug.py`. The last one closes what the pieces leave open at their borders: gaps in painted ways, plants that
   stand on a way, the grade of the Kammweg, the way of the road through the castle, and the bridge heads.
+- **Old and young apple trees came from two different noises**, so 55 young ones stood in the trunk of an old one. The kit's `apart.py`
+  knows apple trees now; the young ones were taken out (`wald/doppelt.py`). The hill at the Akademieweg had buried 15 old trees up to
+  their crowns; they are gone, because the birches of the hill are composed without them (`wald/tief.py`). Run
+  `test_tree_spacing_data.py` and `test_tree_depth_data.py` after every piece, not only the tests of the ring.
 - **Bridge heads.** A river template lays its banks lower than the land it was drawn on, so a bridge set on the old land ends in the
   air, up to 1.7 m above the way. The ground rises to both ends of the deck over 16 m. Look at both ends of every bridge from the
   way; no test sees this.
