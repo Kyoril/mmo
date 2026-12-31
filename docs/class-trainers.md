@@ -46,6 +46,21 @@ hidden under a hood by the tag `hair_style` (`hidden_by_tag`), not by a name.
 The acolyte trainers teach the shadow in the open, so each has a pretext for other classes: Veslin Marr
 talks about old land registers, Nerith Vael is the camp's mourner, Edwin Sorrel teaches astronomy.
 
+## Learning a spell
+
+Every spell or rank bought from a trainer, the tailoring trainer (unit 96) included, plays the spell
+visualization 198 "Trainer - Spell Learned" for everyone in sight. `BuyTrainerSpell`
+(`src/shared/game_server/trainer_purchase.h`) sends `PlaySpellVisual` twice:
+
+| Event | On | Kits |
+|---|---|---|
+| `CAST_SUCCEEDED` | the trainer | `CastRelease`, a warm light at the right hand |
+| `IMPACT`, all kits 0.4 s later | the student | the salute, particles and sound of a learned recipe, a golden light and tint |
+
+The salute is two kits, `EmoteSalute` (male skeleton) and `EmoteSalute01` (female); the client skips the
+clip a skeleton lacks. A refused purchase plays nothing, and neither does a spell learned any other way
+(quest, talent, recipe, GM command).
+
 ## The greeting
 
 `OnPlayerApproach [radius]` fires when a player comes within the radius (default 10, at most 40) of an
