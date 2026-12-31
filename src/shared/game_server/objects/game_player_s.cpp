@@ -656,6 +656,15 @@ namespace mmo
 			}
 		}
 
+		// Abilities such as Block are no auras, but follow the weapon requirement of their passive all the same.
+		for (const auto* spell : m_spells)
+		{
+			if ((spell->attributes(0) & spell_attributes::Passive) != 0 && HasWeaponRequirement(*spell))
+			{
+				RefreshAbilityEffects(*spell);
+			}
+		}
+
 		// This player's weapon-bound auras on other units. Other casters' copies stay untouched.
 		const std::vector<std::weak_ptr<GameUnitS>> targets = m_weaponBoundAuraTargets;
 		std::vector<std::weak_ptr<GameUnitS>> stillTracked;
@@ -3381,17 +3390,6 @@ namespace mmo
 		Set<int32>(object_fields::Armor, armor);
 		Set<int32>(object_fields::PosStatArmor, totalArmor > 0 ? totalArmor : 0); // TODO
 		Set<int32>(object_fields::NegStatArmor, totalArmor < 0 ? totalArmor : 0);
-	}
-
-	bool GamePlayerS::CanBlock() const
-	{
-		if (!GameUnitS::CanBlock())
-		{
-			return false;
-		}
-
-		const proto::ItemEntry* offHand = GetUsableEquippedEntry(player_equipment_slots::Offhand);
-		return offHand != nullptr && offHand->inventorytype() == inventory_type::Shield;
 	}
 
 	float GamePlayerS::GetBlockValue() const

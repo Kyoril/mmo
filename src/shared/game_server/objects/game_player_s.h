@@ -311,15 +311,14 @@ namespace mmo
 		/// Gets the auto-attack reach: the melee reach plus the main hand weapon subclass' melee_reach_bonus.
 		float GetMeleeAttackReach() const override;
 
-		/// Checks the equipped main hand and off hand items against a spell's weapon requirement.
-		/// Broken items and items the player lacks the proficiency for count as not equipped.
-		/// @param spell The spell to check.
-		/// @return True if the spell has no weapon requirement or the equipment satisfies it.
-		bool MeetsWeaponRequirement(const proto::SpellEntry& spell) const;
+		/// @copydoc GameUnitS::MeetsWeaponRequirement
+		/// Checks the equipped main hand and off hand items. Broken items and items the player lacks the proficiency for count as not equipped.
+		bool MeetsWeaponRequirement(const proto::SpellEntry& spell) const override;
 
 		/// Re-validates every weapon-bound aura (see HasWeaponRequirement) this player cast against the
 		/// currently equipped weapons. Own passives are suspended or resumed, own other auras are removed
-		/// if the requirement fails, and so are this player's weapon-bound auras on other units.
+		/// if the requirement fails, and so are this player's weapon-bound auras on other units. The abilities
+		/// of weapon-bound passives (Block needs a shield) are switched on or off the same way.
 		/// Runs deferred after weapon slot changes, so a swap (remove, then add) is checked as a whole.
 		void RefreshWeaponBoundAuras();
 
@@ -829,10 +828,6 @@ namespace mmo
 		void UpdateDamage();
 
 		void UpdateArmor();
-
-		/// @copydoc GameUnitS::CanBlock
-		/// A broken shield and a shield the player lacks the proficiency for count as not equipped.
-		bool CanBlock() const override;
 
 		/// @copydoc GameUnitS::GetBlockValue
 		/// Adds per-class attribute scaling (blockvaluestatsources) on top of item block value.
