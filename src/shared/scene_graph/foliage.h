@@ -12,6 +12,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <random>
 #include <vector>
 
@@ -76,9 +77,9 @@ namespace mmo
 		/// @brief Global density multiplier (0.0 to 1.0).
 		float globalDensityMultiplier = 1.0f;
 
-		/// @brief Milliseconds per Update spent regenerating chunks, nearest to the camera first. At
-		///        least one chunk is rebuilt per Update; the rest keep their old instances until their turn.
-		///        0 rebuilds every pending chunk at once.
+		/// @brief Milliseconds per Update spent creating and regenerating chunks, nearest to the camera first,
+		///        and unloading distant ones. At least one chunk of each kind is handled per Update; those
+		///        waiting for a rebuild keep their old instances. 0 handles every pending chunk at once.
 		float rebuildBudgetMs = 2.0f;
 	};
 
@@ -226,12 +227,12 @@ namespace mmo
 		/// @param layer The layer to generate instances for.
 		void GenerateChunkInstances(FoliageChunk& chunk, const FoliageLayer& layer);
 
-		/// @brief Creates or retrieves a chunk at the given coordinates.
+		/// @brief Creates the chunk of a layer at the given coordinates.
 		/// @param chunkX Chunk X coordinate.
 		/// @param chunkZ Chunk Z coordinate.
 		/// @param layer The layer this chunk belongs to.
-		/// @return The chunk at the specified location.
-		FoliageChunkPtr GetOrCreateChunk(int32 chunkX, int32 chunkZ, const FoliageLayerPtr& layer);
+		/// @return The new chunk.
+		FoliageChunkPtr CreateChunk(int32 chunkX, int32 chunkZ, const FoliageLayerPtr& layer);
 
 		/// @brief Converts world position to chunk coordinates.
 		/// @param worldPos World position.
@@ -239,14 +240,29 @@ namespace mmo
 		/// @param chunkZ Output chunk Z coordinate.
 		void WorldToChunk(const Vector3& worldPos, int32& chunkX, int32& chunkZ) const;
 
-		/// @brief Updates which chunks should be active based on camera position.
+		/// @brief Updates which chunks should be active based on camera position. Those which do not exist
+		///        yet are only noted in m_missingChunks.
 		/// @param camera The current camera.
 		void UpdateActiveChunks(Camera& camera);
 
-		/// @brief Unloads chunks that are too far from the camera.
+		/// @brief Notes the chunks that are too far from the camera in m_distantChunks.
 		/// @param cameraChunkX Camera's chunk X coordinate.
 		/// @param cameraChunkZ Camera's chunk Z coordinate.
-		void UnloadDistantChunks(int32 cameraChunkX, int32 cameraChunkZ);
+		void FindDistantChunks(int32 cameraChunkX, int32 cameraChunkZ);
+
+		/// @brief Removes a chunk and its node from the scene.
+		void DetachChunk(FoliageChunk& chunk);
+
+	private:
+		using LayerChunkKey = std::pair<const FoliageLayer*, ChunkKey>;
+
+		/// @brief A chunk within reach of the camera that has not been created yet.
+		struct MissingChunk
+		{
+			FoliageLayerPtr layer;
+			ChunkKey key;
+			int32 distanceSq;
+		};
 
 	private:
 		Scene& m_scene;
@@ -258,11 +274,17 @@ namespace mmo
 
 		std::vector<FoliageLayerPtr> m_layers;
 
-		/// @brief Map from layer name + chunk key to chunk.
-		std::map<std::pair<String, ChunkKey>, FoliageChunkPtr> m_chunks;
+		/// @brief Map from layer + chunk key to chunk. A chunk keeps its layer alive.
+		std::map<LayerChunkKey, FoliageChunkPtr> m_chunks;
 
 		/// @brief Currently active (visible) chunks.
 		std::vector<FoliageChunkPtr> m_activeChunks;
+
+		/// @brief Chunks within reach that wait for being created, the nearest one last.
+		std::vector<MissingChunk> m_missingChunks;
+
+		/// @brief Chunks out of reach that wait for being unloaded.
+		std::vector<LayerChunkKey> m_distantChunks;
 
 		/// @brief Scratch list of active chunks waiting for a rebuild, kept to reuse its storage.
 		std::vector<FoliageChunk*> m_pendingRebuilds;
@@ -273,8 +295,10 @@ namespace mmo
 		/// @brief Whether the foliage system is visible.
 		bool m_visible = true;
 
-		/// @brief Last camera position used for chunk loading.
+		/// @brief Camera position and chunk the active chunks were gathered for. The chunk is empty when they
+		///        have to be gathered again.
 		Vector3 m_lastCameraPosition;
+		std::optional<ChunkKey> m_activeCenter;
 
 		/// @brief Whether a full rebuild is needed.
 		bool m_needsRebuild = false;
