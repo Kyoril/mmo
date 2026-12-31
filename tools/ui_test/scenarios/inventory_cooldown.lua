@@ -1,6 +1,6 @@
 -- Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
--- Usable items with a running cooldown in the inventory, the character window (chest) and the bank. The app does not
--- draw the dark sweep, only the time and the stack count.
+-- Usable items with a running cooldown in the inventory, the character window (chest) and the bank: dark
+-- sweep, remaining time and stack count.
 dofile(UiTest.scenarioDir .. "inventory_fixture.lua")
 
 -- spell id -> remaining and total seconds

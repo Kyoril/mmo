@@ -77,6 +77,21 @@ namespace
 		button = MakeButton(23);
 	)lua";
 
+	std::string ReadUiFile(const std::string& name)
+	{
+		std::ifstream file(std::string(MMO_UI_SCRIPT_DIR) + "/" + name);
+		REQUIRE(file);
+		return std::string((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+	}
+
+	/// The part of a layout file from a frame's opening tag to the next closing one.
+	std::string GetFrameXml(const std::string& xml, const std::string& name, const size_t from = 0)
+	{
+		const size_t start = xml.find("<Frame name=\"" + name + "\"", from);
+		REQUIRE(start != std::string::npos);
+		return xml.substr(start, xml.find("</Frame>", start) - start);
+	}
+
 	/// Runs a chunk with the shipped scripts of the action bar and the inventory buttons. Its asserts decide.
 	/// @returns An empty string, or the first error.
 	std::string Run(const char* chunk)
@@ -187,12 +202,29 @@ TEST_CASE("Inventory_Slot_Shows_Only_The_Cooldown_Of_The_Use_Spell", "[inventory
 	)lua") == "");
 }
 
+TEST_CASE("Inventory_Slot_Has_The_Sweep_Of_The_Action_Bar", "[inventory_cooldown]")
+{
+	// The dark overlay that turns like a clock hand: the client draws it for this frame type and material.
+	const std::string slot = GetFrameXml(ReadUiFile("InventoryButton.xml"), "InventoryItemCooldown");
+	const std::string action = GetFrameXml(ReadUiFile("ActionBarButton.xml"), "Cooldown");
+	for (const char* line : {
+		"type=\"Cooldown\"",
+		"<Property name=\"Material\" value=\"Interface/Cooldown_Instance.hmi\" />",
+		"<Anchor point=\"TOP\" offset=\"10\" />",
+		"<Anchor point=\"LEFT\" offset=\"10\" />",
+		"<Anchor point=\"BOTTOM\" offset=\"-10\" />",
+		"<Anchor point=\"RIGHT\" offset=\"-10\" />" })
+	{
+		INFO("Line: " << line);
+		CHECK(action.find(line) != std::string::npos);
+		CHECK(slot.find(line) != std::string::npos);
+	}
+}
+
 TEST_CASE("Inventory_Cooldown_Frames_Let_The_Mouse_Through", "[inventory_cooldown]")
 {
 	// They lie on top of the button. Without this, clicks, drags, drops and the tooltip would stop at them.
-	std::ifstream file(std::string(MMO_UI_SCRIPT_DIR) + "/InventoryButton.xml");
-	REQUIRE(file);
-	const std::string xml((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+	const std::string xml = ReadUiFile("InventoryButton.xml");
 
 	size_t position = 0;
 	for (const char* name : { "InventoryItemCooldown", "InventoryItemCooldownText", "InventoryItemCooldownCount" })
@@ -201,7 +233,7 @@ TEST_CASE("Inventory_Cooldown_Frames_Let_The_Mouse_Through", "[inventory_cooldow
 		// In the order of the child indices InventoryButton.lua uses.
 		position = xml.find("<Frame name=\"" + std::string(name) + "\"", position);
 		REQUIRE(position != std::string::npos);
-		const std::string frame = xml.substr(position, xml.find("</Frame>", position) - position);
+		const std::string frame = GetFrameXml(xml, name, position);
 		CHECK(frame.find("<Property name=\"MousePassThrough\" value=\"true\" />") != std::string::npos);
 	}
 }

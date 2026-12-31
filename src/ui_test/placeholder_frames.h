@@ -68,25 +68,9 @@ namespace mmo
 		std::string m_unit;
 	};
 
-	/// @brief Stand-in for the client's CooldownFrame: keeps the progress, draws no sweep.
-	class PlaceholderCooldownFrame final : public Frame
-	{
-	public:
-		explicit PlaceholderCooldownFrame(const std::string& name)
-			: Frame("Cooldown", name)
-		{
-		}
-
-	public:
-		void SetProgress(const float progress) { m_progress = progress; }
-		float GetProgress() const { return m_progress; }
-
-	private:
-		float m_progress = 0.0f;
-	};
-
 	/// @brief Registers frame factories, renderers and Lua classes for the frame types and
-	///        renderers only the game client provides (models, minimap, world).
+	///        renderers only the game client provides (models, minimap, world). The cooldown sweep is
+	///        the client's own frame and is drawn like in the game.
 	/// @param luaState The UI's Lua state.
 	void RegisterPlaceholderFrames(lua_State* luaState);
 }
