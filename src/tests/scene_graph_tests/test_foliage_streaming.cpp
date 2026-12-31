@@ -120,3 +120,72 @@ TEST_CASE("Rebuilding the region of a finished page fills its grass and keeps th
 	grass.UpdateUntilComplete();
 	CHECK(grass.foliage.GetTotalInstanceCount() > westInstances);
 }
+
+// Walking into new ground created the chunks of every layer there in a single frame, which cost 5 to 20 ms
+// every few seconds of walking.
+TEST_CASE("Walking into new ground creates its grass over several updates", "[foliage_streaming]")
+{
+	StreamedGrass grass;
+	grass.foliage.AddLayer(MakeGrassLayer("Meadow"));
+	grass.foliage.AddLayer(MakeGrassLayer("Flowers"));
+	grass.UpdateUntilComplete();
+
+	const size_t chunks = grass.foliage.GetActiveChunkCount();
+	const size_t instances = grass.foliage.GetTotalInstanceCount();
+	REQUIRE(chunks > 0);
+
+	// Two chunks further, a part of the old ones stays in reach
+	grass.scene.GetRootSceneNode().SetPosition(Vector3(64.0f, 0.0f, 0.0f));
+	grass.scene.UpdateSceneGraph();
+	grass.foliage.Update(*grass.camera);
+
+	const size_t kept = grass.foliage.GetActiveChunkCount();
+	CHECK(kept > 0);
+	CHECK(kept < chunks);
+
+	grass.foliage.Update(*grass.camera);
+	CHECK(grass.foliage.GetActiveChunkCount() == kept + 1);
+
+	// The camera stands still, and yet everything in reach gets its grass
+	grass.UpdateUntilComplete();
+	CHECK(grass.foliage.GetActiveChunkCount() == chunks);
+	CHECK(grass.foliage.GetTotalInstanceCount() == instances);
+}
+
+TEST_CASE("Grass that is still to be created goes with its layer", "[foliage_streaming]")
+{
+	StreamedGrass grass;
+	grass.foliage.AddLayer(MakeGrassLayer("Meadow"));
+	grass.foliage.AddLayer(MakeGrassLayer("Flowers"));
+	grass.foliage.Update(*grass.camera);
+
+	REQUIRE(grass.foliage.RemoveLayer("Flowers"));
+	grass.UpdateUntilComplete();
+
+	StreamedGrass meadow;
+	meadow.foliage.AddLayer(MakeGrassLayer("Meadow"));
+	meadow.UpdateUntilComplete();
+	CHECK(grass.foliage.GetActiveChunkCount() == meadow.foliage.GetActiveChunkCount());
+	CHECK(grass.foliage.GetTotalInstanceCount() == meadow.foliage.GetTotalInstanceCount());
+}
+
+// Letting go of the chunks left behind is as expensive as creating the new ones.
+TEST_CASE("Grass left behind is unloaded over several updates", "[foliage_streaming]")
+{
+	StreamedGrass grass;
+	grass.foliage.AddLayer(MakeGrassLayer("Meadow"));
+	grass.foliage.AddLayer(MakeGrassLayer("Flowers"));
+	grass.UpdateUntilComplete();
+
+	const uint32 loaded = grass.foliage.GetRootNode()->GetNumChildren();
+	REQUIRE(loaded == grass.foliage.GetActiveChunkCount());
+
+	// Far away nothing of the old ground stays in reach
+	grass.scene.GetRootSceneNode().SetPosition(Vector3(640.0f, 0.0f, 0.0f));
+	grass.scene.UpdateSceneGraph();
+	grass.foliage.Update(*grass.camera);
+	CHECK(grass.foliage.GetRootNode()->GetNumChildren() >= loaded - 1);
+
+	grass.UpdateUntilComplete();
+	CHECK(grass.foliage.GetRootNode()->GetNumChildren() == loaded);
+}

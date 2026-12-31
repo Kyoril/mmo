@@ -28,9 +28,6 @@ namespace mmo
 			Vector3(-1000.0f, -100.0f, -1000.0f),
 			Vector3(1000.0f, 500.0f, 1000.0f)
 		);
-
-		// Initialize camera position to force initial chunk loading
-		m_lastCameraPosition = Vector3(std::numeric_limits<float>::max(), 0.0f, std::numeric_limits<float>::max());
 	}
 
 	Foliage::~Foliage()
@@ -94,20 +91,12 @@ namespace mmo
 			if ((*it)->GetName() == name)
 			{
 				// Remove all chunks for this layer
+				const FoliageLayer* layer = it->get();
 				for (auto chunkIt = m_chunks.begin(); chunkIt != m_chunks.end();)
 				{
-					if (chunkIt->first.first == name)
+					if (chunkIt->first.first == layer)
 					{
-						// Detach from scene
-						if (chunkIt->second->GetParentNode())
-						{
-							SceneNode* node = chunkIt->second->GetParentSceneNode();
-							chunkIt->second->DetachFromParent();
-							if (node)
-							{
-								m_scene.DestroySceneNode(*node);
-							}
-						}
+						DetachChunk(*chunkIt->second);
 						chunkIt = m_chunks.erase(chunkIt);
 					}
 					else
@@ -115,6 +104,11 @@ namespace mmo
 						++chunkIt;
 					}
 				}
+
+				m_activeChunks.erase(std::remove_if(m_activeChunks.begin(), m_activeChunks.end(),
+					[layer](const FoliageChunkPtr& chunk) { return chunk->GetLayer().get() == layer; }), m_activeChunks.end());
+				m_missingChunks.erase(std::remove_if(m_missingChunks.begin(), m_missingChunks.end(),
+					[layer](const MissingChunk& missing) { return missing.layer.get() == layer; }), m_missingChunks.end());
 
 				m_layers.erase(it);
 				return true;
@@ -141,19 +135,14 @@ namespace mmo
 		// Detach all chunks from scene
 		for (auto& [key, chunk] : m_chunks)
 		{
-			if (chunk->GetParentNode())
-			{
-				SceneNode* node = chunk->GetParentSceneNode();
-				chunk->DetachFromParent();
-				if (node)
-				{
-					m_scene.DestroySceneNode(*node);
-				}
-			}
+			DetachChunk(*chunk);
 		}
 
 		m_chunks.clear();
 		m_activeChunks.clear();
+		m_missingChunks.clear();
+		m_distantChunks.clear();
+		m_activeCenter.reset();
 		m_layers.clear();
 	}
 
@@ -181,7 +170,7 @@ namespace mmo
 				// Rebuild chunks for this layer
 				for (auto& [key, chunk] : m_chunks)
 				{
-					if (key.first == layer->GetName())
+					if (key.first == layer.get())
 					{
 						chunk->MarkNeedsRebuild();
 					}
@@ -192,6 +181,41 @@ namespace mmo
 
 		// Update active chunks based on camera position
 		UpdateActiveChunks(camera);
+
+		const auto start = std::chrono::steady_clock::now();
+		const auto isOverBudget = [this, start](const float share)
+		{
+			return !RenderClock::IsFixed() && m_settings.rebuildBudgetMs > 0.0f &&
+				std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count() >= m_settings.rebuildBudgetMs * share;
+		};
+
+		// Walking into new ground needs a chunk of every layer there. All of them at once took up to 20 ms.
+		while (!m_missingChunks.empty())
+		{
+			const MissingChunk missing = std::move(m_missingChunks.back());
+			m_missingChunks.pop_back();
+			m_activeChunks.push_back(CreateChunk(missing.key.x, missing.key.z, missing.layer));
+
+			if (isOverBudget(0.5f))
+			{
+				break;
+			}
+		}
+
+		while (!m_distantChunks.empty())
+		{
+			if (const auto it = m_chunks.find(m_distantChunks.back()); it != m_chunks.end())
+			{
+				DetachChunk(*it->second);
+				m_chunks.erase(it);
+			}
+			m_distantChunks.pop_back();
+
+			if (isOverBudget(0.5f))
+			{
+				break;
+			}
+		}
 
 		// Build/rebuild the chunks that need it, nearest first and within the time budget. A page
 		// streaming in marks a whole layer dirty, and regenerating every chunk of it at once stalled
@@ -223,15 +247,13 @@ namespace mmo
 			return distanceSq(a) < distanceSq(b);
 		});
 
-		const auto start = std::chrono::steady_clock::now();
 		for (FoliageChunk* chunk : m_pendingRebuilds)
 		{
 			chunk->ClearInstances();
 			GenerateChunkInstances(*chunk, *chunk->GetLayer());
 			chunk->BuildBuffers(m_device);
 
-			if (!RenderClock::IsFixed() && m_settings.rebuildBudgetMs > 0.0f &&
-				std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count() >= m_settings.rebuildBudgetMs)
+			if (isOverBudget(1.0f))
 			{
 				break;
 			}
@@ -245,29 +267,23 @@ namespace mmo
 		// Clear all existing chunks
 		for (auto& [key, chunk] : m_chunks)
 		{
-			if (chunk->GetParentNode())
-			{
-				SceneNode* node = chunk->GetParentSceneNode();
-				chunk->DetachFromParent();
-				if (node)
-				{
-					m_scene.DestroySceneNode(*node);
-				}
-			}
+			DetachChunk(*chunk);
 		}
 
 		m_chunks.clear();
 		m_activeChunks.clear();
+		m_missingChunks.clear();
+		m_distantChunks.clear();
 
 		// Force update on next frame
-		m_lastCameraPosition = Vector3(std::numeric_limits<float>::max(), 0.0f, std::numeric_limits<float>::max());
+		InvalidateActiveChunks();
 	}
 
 	void Foliage::InvalidateActiveChunks()
 	{
 		// Force UpdateActiveChunks() to run fully on the next Update() instead of early-returning
 		// because the camera hasn't moved.
-		m_lastCameraPosition = Vector3(std::numeric_limits<float>::max(), 0.0f, std::numeric_limits<float>::max());
+		m_activeCenter.reset();
 	}
 
 	void Foliage::RebuildRegion(const AABB& region)
@@ -498,18 +514,8 @@ namespace mmo
 		}
 	}
 
-	FoliageChunkPtr Foliage::GetOrCreateChunk(const int32 chunkX, const int32 chunkZ, const FoliageLayerPtr& layer)
+	FoliageChunkPtr Foliage::CreateChunk(const int32 chunkX, const int32 chunkZ, const FoliageLayerPtr& layer)
 	{
-		const ChunkKey key{chunkX, chunkZ};
-		const auto mapKey = std::make_pair(layer->GetName(), key);
-
-		auto it = m_chunks.find(mapKey);
-		if (it != m_chunks.end())
-		{
-			return it->second;
-		}
-
-		// Create new chunk
 		auto chunk = std::make_shared<FoliageChunk>(
 			*this,
 			layer,
@@ -526,7 +532,7 @@ namespace mmo
 		chunkNode.AttachObject(*chunk);
 		chunk->SetScene(&m_scene);
 
-		m_chunks[mapKey] = chunk;
+		m_chunks[LayerChunkKey(layer.get(), ChunkKey{ chunkX, chunkZ })] = chunk;
 		return chunk;
 	}
 
@@ -546,19 +552,21 @@ namespace mmo
 		int32 cameraChunkX, cameraChunkZ;
 		WorldToChunk(cameraPos, cameraChunkX, cameraChunkZ);
 
-		// Check if camera has moved enough to warrant an update
-		const float moveDist = (cameraPos - m_lastCameraPosition).GetLength();
-		const float updateThreshold = m_settings.chunkSize * 0.25f;
-
-		if (moveDist < updateThreshold && !m_activeChunks.empty())
+		// What is in reach only depends on the camera's chunk. The distance keeps a camera that swings over
+		// the border of two chunks from gathering them again and again.
+		const ChunkKey cameraChunk{ cameraChunkX, cameraChunkZ };
+		if (m_activeCenter && (*m_activeCenter == cameraChunk ||
+			(cameraPos - m_lastCameraPosition).GetLength() < m_settings.chunkSize * 0.25f))
 		{
 			return;
 		}
 
 		m_lastCameraPosition = cameraPos;
+		m_activeCenter = cameraChunk;
 
 		// Clear current active chunks
 		m_activeChunks.clear();
+		m_missingChunks.clear();
 
 		// Load chunks within radius
 		const int32 radius = m_settings.loadRadius;
@@ -576,52 +584,57 @@ namespace mmo
 					continue;
 				}
 
-				// Create/get chunks for all layers
+				const ChunkKey key{ chunkX, chunkZ };
 				for (const auto& layer : m_layers)
 				{
-					auto chunk = GetOrCreateChunk(chunkX, chunkZ, layer);
-					m_activeChunks.push_back(chunk);
-				}
-			}
-		}
-
-		// Unload distant chunks
-		UnloadDistantChunks(cameraChunkX, cameraChunkZ);
-	}
-
-	void Foliage::UnloadDistantChunks(const int32 cameraChunkX, const int32 cameraChunkZ)
-	{
-		const int32 unloadRadius = m_settings.loadRadius + 2;
-		
-		std::vector<std::pair<String, ChunkKey>> toRemove;
-
-		for (auto& [key, chunk] : m_chunks)
-		{
-			const ChunkKey& chunkKey = key.second;
-			const int32 dx = chunkKey.x - cameraChunkX;
-			const int32 dz = chunkKey.z - cameraChunkZ;
-			const float dist = std::sqrt(static_cast<float>(dx * dx + dz * dz));
-
-			if (dist > static_cast<float>(unloadRadius))
-			{
-				// Detach from scene
-				if (chunk->GetParentNode())
-				{
-					SceneNode* node = chunk->GetParentSceneNode();
-					chunk->DetachFromParent();
-					if (node)
+					if (const auto it = m_chunks.find(LayerChunkKey(layer.get(), key)); it != m_chunks.end())
 					{
-						m_scene.DestroySceneNode(*node);
+						m_activeChunks.push_back(it->second);
+					}
+					else
+					{
+						m_missingChunks.push_back({ layer, key, dx * dx + dz * dz });
 					}
 				}
-				toRemove.push_back(key);
 			}
 		}
 
-		// Remove from map
-		for (const auto& key : toRemove)
+		std::stable_sort(m_missingChunks.begin(), m_missingChunks.end(), [](const MissingChunk& a, const MissingChunk& b)
 		{
-			m_chunks.erase(key);
+			return a.distanceSq > b.distanceSq;
+		});
+
+		FindDistantChunks(cameraChunkX, cameraChunkZ);
+	}
+
+	void Foliage::FindDistantChunks(const int32 cameraChunkX, const int32 cameraChunkZ)
+	{
+		const int32 unloadRadius = m_settings.loadRadius + 2;
+
+		m_distantChunks.clear();
+		for (const auto& [key, chunk] : m_chunks)
+		{
+			const int32 dx = key.second.x - cameraChunkX;
+			const int32 dz = key.second.z - cameraChunkZ;
+			if (dx * dx + dz * dz > unloadRadius * unloadRadius)
+			{
+				m_distantChunks.push_back(key);
+			}
+		}
+	}
+
+	void Foliage::DetachChunk(FoliageChunk& chunk)
+	{
+		if (!chunk.GetParentNode())
+		{
+			return;
+		}
+
+		SceneNode* node = chunk.GetParentSceneNode();
+		chunk.DetachFromParent();
+		if (node)
+		{
+			m_scene.DestroySceneNode(*node);
 		}
 	}
 }

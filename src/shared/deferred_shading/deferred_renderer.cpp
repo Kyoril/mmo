@@ -406,6 +406,9 @@ namespace mmo
         // Update the scene graph first to ensure all transforms are up-to-date
         scene.UpdateSceneGraph();
 
+        // Everything whose cost depends on the render resolution, which the dynamic resolution judges.
+        m_device.BeginGpuScope("GPU: 3D scene");
+
 #ifdef _WIN32
         // Per-pass GPU timing is only collected while the perf overlay/profiler is enabled, so it
         // costs nothing in normal play.
@@ -729,6 +732,8 @@ namespace mmo
             GpuTimerEndAndCollect();
         }
 #endif
+
+        m_device.EndGpuScope();
     }
 
     void DeferredRenderer::RenderGeometryPass(Scene& scene, Camera& camera)

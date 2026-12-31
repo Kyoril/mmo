@@ -8,10 +8,10 @@
     "name": "Umbrella_A",
     "position": [
      1.065,
-     2.807,
+     0.798,
      -1.005
     ],
-    "yaw": 0.0,
+    "yaw": 15.0,
     "scale": 1.0
    },
    {
@@ -19,7 +19,7 @@
     "name": "Umbrella_B",
     "position": [
      -2.501,
-     -0.037,
+     -0.421,
      5.189
     ],
     "yaw": 90.0,
@@ -30,7 +30,7 @@
     "name": "Umbrella_D",
     "position": [
      3.879,
-     1.251,
+     0.014,
      3.069
     ],
     "yaw": 200.0,
@@ -41,7 +41,7 @@
     "name": "Umbrella_C",
     "position": [
      -2.549,
-     4.394,
+     2.172,
      -7.09
     ],
     "yaw": 30.0,
@@ -52,7 +52,7 @@
     "name": "Umbrella_Spores.hpar",
     "position": [
      -0.027,
-     2.59,
+     0.617,
      0.041
     ],
     "yaw": 0.0,
@@ -65,7 +65,7 @@
     "color": "ffa8ecce",
     "position": [
      1.965,
-     5.401,
+     3.366,
      -0.105
     ],
     "intensity": 1.3,

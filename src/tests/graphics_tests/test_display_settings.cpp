@@ -110,13 +110,13 @@ TEST_CASE("Dynamic resolution holds the target frame rate", "[display_settings]"
 {
 	DynamicResolutionController controller;
 
-	// Feeds a number of seconds worth of 10 ms frames with the given GPU time.
-	const auto feed = [&controller](const double seconds, const double gpuMs)
+	// Feeds a number of seconds worth of 10 ms frames with the given GPU and CPU time.
+	const auto feed = [&controller](const double seconds, const double gpuMs, const double cpuMs = 5.0)
 	{
 		bool changed = false;
 		for (double t = 0.0; t < seconds; t += 0.01)
 		{
-			changed |= controller.Update(0.01, gpuMs);
+			changed |= controller.Update(0.01, cpuMs, gpuMs);
 		}
 		return changed;
 	};
@@ -135,6 +135,19 @@ TEST_CASE("Dynamic resolution holds the target frame rate", "[display_settings]"
 
 		feed(20.0, 30.0);
 		CHECK(controller.GetScale() == Approx(DynamicResolutionController::MinScale));
+	}
+
+	SECTION("A frame that waits for the CPU keeps the scale")
+	{
+		// A lower resolution would not make it faster, but every step costs a visible hitch.
+		controller.SetTargetFps(60.0f);
+		CHECK_FALSE(feed(10.0, 20.0, 20.0));
+		CHECK_FALSE(feed(10.0, 25.0, 30.0));
+		CHECK(controller.GetScale() == 1.0f);
+
+		// Once the GPU is clearly the slower one, it steps down again.
+		CHECK(feed(1.1, 30.0, 20.0));
+		CHECK(controller.GetScale() == Approx(0.9f));
 	}
 
 	SECTION("Headroom raises the scale back, but only if the bigger frame fits")
@@ -156,7 +169,7 @@ TEST_CASE("Dynamic resolution holds the target frame rate", "[display_settings]"
 		controller.SetTargetFps(60.0f);
 		feed(1.1, 30.0);
 		controller.SetTargetFps(0.0f);
-		CHECK(controller.Update(0.01, 30.0));
+		CHECK(controller.Update(0.01, 5.0, 30.0));
 		CHECK(controller.GetScale() == 1.0f);
 	}
 }
