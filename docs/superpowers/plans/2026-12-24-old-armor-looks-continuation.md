@@ -148,6 +148,7 @@ Do them in this order, each for all four bodies, each checked in a preview and t
 - Mystic Apprentice's Cowl and Rough Leather Cap show no hair below the rim.
 - The neckerchief of the training shirts and tunics (`Chest_Haven_Kerchief`, worn without a chest piece) comes through
   the shoulder cape of the hoods. It lies 2-3 cm above every robe, a cape over it would float on all of them.
+  People do not have this: the hood comes after the shirt in their list of displays and hides the scarf.
 
 ## Hoods (2026-12-31)
 

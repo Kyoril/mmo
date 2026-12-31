@@ -271,6 +271,18 @@ class ArmorLooksTest(unittest.TestCase):
                     with self.subTest(display=display.id, model=variant.model):
                         self.assertIn("/Armory/Hood_", variant.material_overrides.get("Bandit_Hood", ""))
 
+    def test_nobody_wears_a_hood_through_a_neckerchief(self):
+        """People put their displays on in order, so a hood after the shirt can take the scarf of the shirt away."""
+        for person in self.models:
+            worn = [self.displays[i] for i in person.item_displays if i in self.displays]
+            for model in PLAYER_MESHES:
+                visible = set()
+                for variant in (v for d in worn for v in d.variants if v.model in (0, model)):
+                    visible = (visible - set(variant.hidden_by_name)) | set(variant.shown_by_name)
+                if visible & set(HOODS):
+                    with self.subTest(person=person.name, model=model):
+                        self.assertNotIn("Chest_Haven_Kerchief", visible)
+
     def test_nobody_wears_two_belts(self):
         """People get their looks from displays: a belt over a top that has a belt of its own must replace it."""
         belts = {name for parts in self.parts.values() for name in parts
