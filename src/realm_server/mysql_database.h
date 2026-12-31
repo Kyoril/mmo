@@ -110,6 +110,9 @@ namespace mmo
 		/// @copydoc IDatabase::CharacterEnterWorld
 		std::optional<CharacterData> CharacterEnterWorld(uint64 characterId, uint64 accountId) override;
 
+		std::optional<uint64> GetRealmBagHolder(uint64 accountId) override;
+		std::optional<uint64> ChangeRealmBagHolder(uint64 accountId, uint64 previous, uint64 session, uint64 next) override;
+
 		/// @copydoc IHubDatabase::StartHub
 		std::optional<HubStateData> StartHub() override;
 
@@ -332,11 +335,21 @@ namespace mmo
 
 		/// Like ExecuteTransactionWithLockRetry, but answers instead of throwing.
 		/// @param session If set, nothing is written unless this is the session number of the character.
-		SaveResult WriteWithLockRetry(const char* what, uint64 characterId, std::optional<uint64> session, const std::vector<String>& statements);
+		/// @param checksRealmBags Whether nothing is written either if another character of the account holds the realm bags.
+		SaveResult WriteWithLockRetry(const char* what, uint64 characterId, std::optional<uint64> session, const std::vector<String>& statements, bool checksRealmBags = false);
 
 		/// Locks the row of a character for the current transaction.
 		/// @returns Nothing if this session may write, otherwise what came of the write.
 		std::optional<SaveResult> CheckSession(uint64 characterId, uint64 session);
+
+		/// Locks the realm bags of the account of a character for the current transaction, if there are any.
+		/// @returns Nothing if this character may write them, otherwise what came of the write.
+		std::optional<SaveResult> CheckRealmBags(uint64 characterId);
+
+		/// Loads the items of one table.
+		/// @param from Table and condition.
+		/// @param items Gets the items added.
+		void LoadItems(const String& from, std::vector<ItemData>& items);
 
 	private:
 		const proto::Project& m_project;

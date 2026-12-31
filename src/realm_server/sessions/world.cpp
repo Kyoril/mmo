@@ -553,7 +553,7 @@ namespace mmo
 		{
 			if (Player* const player = result == SaveResult::Outdated && claims.GetSession(character) == session ? players.GetPlayerByCharacterGuid(character) : nullptr)
 			{
-				ELOG("Somebody else has character " << log_hex_digit(character) << ", its player is disconnected");
+				ELOG("Somebody else has character " << log_hex_digit(character) << " or the realm bags of its account, its player is disconnected");
 				player->Kick(std::nullopt);
 			}
 

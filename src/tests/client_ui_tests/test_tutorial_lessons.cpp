@@ -49,6 +49,7 @@ TEST_CASE("An empty slot, a stronger weapon and an item in a bag count as upgrad
 	CHECK(RunLesson("world.equipped[3] = Item('FINGER'); world.items[100] = Item('FINGER'); Pass(3000); Same(Id(), 22);") == "ok");
 	CHECK(RunLesson("world.equipped[5] = Item('WEAPON', { dps = 3 }); world.items[100] = Item('WEAPON', { dps = 4 }); Pass(3000); Same(Id(), 22);") == "ok");
 	CHECK(RunLesson("world.bags[3] = 6; world.items[(19 + 3) * 256 + 5] = Item('HEAD'); Pass(3000); Same(Id(), 22);") == "ok");
+	CHECK(RunLesson("world.realmBag = 6; world.items[91 * 256 + 5] = Item('HEAD'); Pass(3000); Same(Id(), 22);") == "ok");
 }
 
 TEST_CASE("Items the character cannot or would not wear are no upgrade", "[tutorial]")
@@ -161,6 +162,47 @@ TEST_CASE("Gliding is explained once spell and glider are there", "[tutorial]")
 		world.gliding = true; Tick(); Same(Id(), nil); Same(world.done[33], true);
 	)lua") == "ok");
 	CHECK(RunLesson("world.equipped[7] = Item('GLIDER'); Tick(); Same(Id(), nil);") == "ok");
+}
+
+TEST_CASE("Bags and then realm bags are explained while the inventory is open", "[tutorial]")
+{
+	CHECK(RunLesson(R"lua(
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 36);
+		Same(TutorialEngine.GetCurrent().target, "InventoryFrame");
+		TutorialEngine.Acknowledge(); Tick();
+		Same(world.done[36], true); Same(Id(), nil);
+		Pass(21000); Same(Id(), 37);
+		Same(TutorialEngine.GetCurrent().target, "InventoryFrame");
+	)lua") == "ok");
+}
+
+TEST_CASE("Closing the inventory does not count as having read about bags", "[tutorial]")
+{
+	CHECK(RunLesson(R"lua(
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 36);
+		TutorialEngine.OnEvent("WINDOW_HIDDEN", "InventoryFrame"); Tick();
+		Same(Id(), nil); Same(world.done[36], nil);
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 36);
+	)lua") == "ok");
+
+	// The same for realm bags.
+	CHECK(RunLesson(R"lua(
+		world.done[36] = true;
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 37);
+		TutorialEngine.OnEvent("WINDOW_HIDDEN", "InventoryFrame"); Tick();
+		Same(Id(), nil); Same(world.done[37], nil);
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 37);
+	)lua") == "ok");
+}
+
+TEST_CASE("An upgrade is explained before the bags, and bags before realm bags", "[tutorial]")
+{
+	CHECK(RunLesson(R"lua(
+		world.items[100] = Item("HEAD"); Pass(3000); Same(Id(), 22);
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "InventoryFrame"); Tick(); Same(Id(), 22);
+		TutorialEngine.OnEvent("EQUIPMENT_CHANGED"); Tick(); Same(Id(), 36);
+		Pass(25000); Same(Id(), 36); Same(world.done[37], nil);
+	)lua") == "ok");
 }
 
 TEST_CASE("Emotes are introduced from level 3 until their window opens", "[tutorial]")

@@ -195,6 +195,13 @@ namespace mmo
 			const proto::ItemEntry& entry) const;
 
 		/**
+		 * @brief Validates realm bag slot (where realm bags are placed).
+		 */
+		InventoryResult<void> ValidateRealmBagSlot(
+			InventorySlot slot,
+			const proto::ItemEntry& entry) const;
+
+		/**
 		 * @brief Checks two-handed weapon restrictions.
 		 */
 		InventoryResult<void> ValidateTwoHandedWeapon(

@@ -60,6 +60,7 @@
 #include "math/sphere.h"
 #include "systems/trainer_client.h"
 #include "systems/vendor_client.h"
+#include "systems/bag_slot_client.h"
 #include "systems/bank_client.h"
 #include "systems/mail_client.h"
 #include "environment_apply.h"
@@ -2672,6 +2673,10 @@ namespace mmo
 		{
 			petInfo->Initialize();
 		}
+		if (BagSlotClient* bagSlotClient = GetClientContext().bagSlotClient.get())
+		{
+			bagSlotClient->Initialize();
+		}
 		if (TutorialClient* tutorialClient = GetClientContext().tutorialClient.get())
 		{
 			tutorialClient->Initialize();
@@ -2837,6 +2842,10 @@ namespace mmo
 		{
 			petInfo->Shutdown();
 		}
+		if (BagSlotClient* bagSlotClient = GetClientContext().bagSlotClient.get())
+		{
+			bagSlotClient->Shutdown();
+		}
 		if (TutorialClient* tutorialClient = GetClientContext().tutorialClient.get())
 		{
 			tutorialClient->Shutdown();
@@ -2875,9 +2884,18 @@ namespace mmo
 
 	void WorldState::OnEnterWorldFailed(game::player_login_response::Type error)
 	{
-		LoginState::s_returnReason = error == game::player_login_response::ConnectionLost
-			? LoginReturnReason::WorldConnectionLost
-			: LoginReturnReason::EnterWorldFailed;
+		switch (error)
+		{
+		case game::player_login_response::ConnectionLost:
+			LoginState::s_returnReason = LoginReturnReason::WorldConnectionLost;
+			break;
+		case game::player_login_response::CharacterBeingSaved:
+			LoginState::s_returnReason = LoginReturnReason::CharacterBeingSaved;
+			break;
+		default:
+			LoginState::s_returnReason = LoginReturnReason::EnterWorldFailed;
+			break;
+		}
 		GameStateMgr::Get().SetGameState(LoginState::Name);
 	}
 
@@ -3462,6 +3480,11 @@ namespace mmo
 							if (FieldRangeChangesEquipment(fieldIndex, fieldCount))
 							{
 								FrameManager::Get().TriggerLuaEvent("EQUIPMENT_CHANGED");
+							}
+
+							if (FieldRangeChangesBagSlotCount(fieldIndex, fieldCount))
+							{
+								FrameManager::Get().TriggerLuaEvent("BAG_SLOTS_CHANGED");
 							}
 
 							if ((object_fields::BankSlot_1 > fieldIndex && object_fields::InvSlotHead <= fieldIndex + fieldCount))

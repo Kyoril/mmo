@@ -102,27 +102,28 @@ namespace mmo
 
 	void SlotManager::ForEachBag(const BagCallback& callback) const noexcept
 	{
-		// Enumerates all possible bags
-		static constexpr std::array<uint8, 5> bags =
-		{
-			player_inventory_slots::Bag_0,
-			player_inventory_slots::Start + 0,
-			player_inventory_slots::Start + 1,
-			player_inventory_slots::Start + 2,
-			player_inventory_slots::Start + 3
-		};
-
-		for (const auto& bag : bags)
+		// Returns false if the callback wants no more bags
+		const auto visitBag = [this, &callback](const uint8 bag) -> bool
 		{
 			uint8 slotStart = 0, slotEnd = 0;
 			if (!GetBagSlotRange(bag, slotStart, slotEnd))
 			{
-				continue;  // Skip this bag
+				return true;  // Skip this bag
 			}
 
-			if (!callback(bag, slotStart, slotEnd))
+			return callback(bag, slotStart, slotEnd);
+		};
+
+		if (!visitBag(player_inventory_slots::Bag_0))
+		{
+			return;
+		}
+
+		for (const uint8 bag : CarriedBagSlots)
+		{
+			if (!visitBag(bag))
 			{
-				break;  // Stop iteration requested by callback
+				return;
 			}
 		}
 	}

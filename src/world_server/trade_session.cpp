@@ -12,6 +12,7 @@
 #include "binary_io/writer.h"
 #include "binary_io/reader.h"
 
+#include <algorithm>
 #include <limits>
 #include <map>
 
@@ -234,15 +235,21 @@ namespace mmo
 
 		// Space and item limits are checked for the whole trade, not per item: several items that
 		// each fit on their own could overflow the bags together, and CreateItems below runs after
-		// the source items are already gone. Every offered item frees one bag slot (only carried
-		// items can be offered) and is recreated as one stack, so slots balance exactly.
+		// the source items are already gone. Every offered item is recreated as one stack in the
+		// receiver's own bags. An offered item frees one of these slots only if it lies there itself,
+		// and not in a realm bag.
 		for (int receiver = 0; receiver < 2; ++receiver)
 		{
 			const Inventory& inventory = (receiver == 0) ? inv0 : inv1;
 			const auto& received = transfers[1 - receiver];
 			const auto& given = transfers[receiver];
 
-			if (received.size() > static_cast<size_t>(inventory.GetFreeSlotCount()) + given.size())
+			const auto freedSlots = static_cast<size_t>(std::count_if(given.begin(), given.end(), [](const ItemTransfer& transfer)
+			{
+				return InventorySlot::FromAbsolute(transfer.srcSlot).IsCarried();
+			}));
+
+			if (received.size() > static_cast<size_t>(inventory.GetFreeSlotCount()) + freedSlots)
 			{
 				WLOG("Trade execute: player " << receiver << " does not have enough free bag slots");
 				return false;

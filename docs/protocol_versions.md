@@ -4,8 +4,8 @@ Two constants describe what a binary can say on the wire:
 
 | Constant | Defined in | Current |
 |---|---|---|
-| `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 26 |
-| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 62 |
+| `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 27 |
+| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 63 |
 
 When they disagree between two peers, the handshake is refused. When they *agree* but the
 formats do not, nothing is refused — the peers authenticate and then misread each other,
@@ -104,6 +104,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 27 | 2026-12-30 | Bag slots: `CharacterData` has uint8 number of additional bag slots and uint8 number of realm bag slots behind the number of bank bag slots |
 | 26 | 2026-12-30 | The character transit state between two world nodes ends with a float, the filled share of the breath |
 | 25 | 2026-12-30 | The client payload inside the realm->world `BugReport` starts with a uint8 `bug_report_kind` (game 61) |
 | 24 | 2026-12-26 | A new hub takes over workers and world nodes: `realm_link_packet::Resume` of who logs in has uint64 number behind the hub token. New `world_realm_packet::NodeReport` (node to hub, in parts): uint8 isLast, then four lists with a uint32 count: links (uint16 worker, uint64 link, 32 bytes secret), instances (16 bytes id, uint32 map), characters (uint64 character, uint16 worker, stay), kept stays (uint64 character, stay); a stay is as in `KeptStay`. `realm_world_packet::KeptSavesDone` has uint64 session number behind the `KeptStay` |
@@ -135,6 +136,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 63 | 2026-12-30 | Bag slots: the player fields `ExtraBagSlot_1` and `RealmBagSlot_1` (4 guids each), `ExtraBagSlotCount` and `RealmBagSlotCount` (all owner only) at the end of the player fields. Slots 87 to 90 of bag 255 are the additional bag slots, 91 to 94 the realm bag slots. `player_login_response::CharacterBeingSaved` (4) appended: the character, or the last one of the account, is still being saved. `client_realm_packet::BuyBagSlot` (kind, expected number of slots; node opcode) and `realm_client_packet::BuyBagSlotResult` (kind, result, number of slots) appended |
 | 62 | 2026-12-30 | Breath: player fields `Breath`, `MaxBreath` and `BreathRate` (floats, owner only) at the end of the player fields; GM opcode `CheatSwimSpeed` (float) |
 | 61 | 2026-12-30 | Feedback hub: the client `BugReport` payload starts with a uint8 `bug_report_kind` (0 problem, 1 wish), what the player chose in the window |
 | 60 | 2026-12-25 | `world_notice::ServicesUnavailable` (2) and `NoPlace` (3): what the player asked for is not possible now, or there is no place on the map they wanted to go to. No packet changes |

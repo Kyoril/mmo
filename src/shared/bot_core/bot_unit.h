@@ -3,6 +3,7 @@
 #pragma once
 
 #include "base/typedefs.h"
+#include "game/bag_slots.h"
 #include "game/movement_info.h"
 #include "game/movement_type.h"
 #include "game/object_type_id.h"
@@ -358,6 +359,12 @@ namespace mmo
 		/// @brief Gets the number of purchased bank bag slots (players only).
 		uint32 GetBankBagSlotCount() const { return m_bankBagSlotCount; }
 
+		/// @brief Sets how many bag slots of a kind are bought (players only).
+		void SetBagSlotCount(const bag_slot_kind::Type kind, const uint32 count) { m_bagSlotCounts[kind] = count; }
+
+		/// @brief Gets how many bag slots of a kind are bought (players only).
+		uint32 GetBagSlotCount(const bag_slot_kind::Type kind) const { return m_bagSlotCounts[kind]; }
+
 		/// @brief Sets the current experience points (players only).
 		void SetXp(uint32 xp) { m_xp = xp; }
 
@@ -528,6 +535,7 @@ namespace mmo
 		uint32 m_health = 0;
 		uint32 m_money = 0;
 		uint32 m_bankBagSlotCount = 0;
+		std::array<uint32, bag_slot_kind::Count_> m_bagSlotCounts {};
 		uint32 m_xp = 0;
 		uint32 m_classId = 0;
 		uint32 m_talentPoints = 0;

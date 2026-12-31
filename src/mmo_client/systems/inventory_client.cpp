@@ -108,13 +108,17 @@ namespace mmo
 			"EQUIP_ERR_ITEM_MAX_COUNT_SOCKETED",        // 71 - ItemMaxCountSocketed
 			"EQUIP_ERR_MAIL_BOUND_ITEM",                // 72 - MailBoundItem
 			"EQUIP_ERR_NO_SPLIT_WHILE_PROSPECTING",     // 73 - NoSplitWhileProspecting
+			"EQUIP_ERR_NONE",                           // 74 - not used
 			"EQUIP_ERR_ITEM_MAX_COUNT_EQUIPPED_SOCKETED",// 75 - ItemMaxCountEquippedSocketed
 			"EQUIP_ERR_ITEM_UNIQUE_EQUIPPABLE_SOCKETED", // 76 - ItemUniqueEquippableSocketed
 			"EQUIP_ERR_TOO_MUCH_GOLD",                  // 77 - TooMuchGold
 			"EQUIP_ERR_NOT_DURING_ARENA_MATCH",         // 78 - NotDuringArenaMatch
 			"EQUIP_ERR_CANNOT_TRADE_THAT",              // 79 - CannotTradeThat
-			"EQUIP_ERR_PERSONAL_ARENA_RATING_TOO_LOW"   // 80 - PersonalArenaRatingTooLow
+			"EQUIP_ERR_PERSONAL_ARENA_RATING_TOO_LOW",  // 80 - PersonalArenaRatingTooLow
+			"EQUIP_ERR_BOUND_ITEM_IN_REALM_BAG",        // 81 - BoundItemInRealmBag
+			"EQUIP_ERR_QUEST_ITEM_IN_REALM_BAG"         // 82 - QuestItemInRealmBag
 		};
+		static_assert(sizeof(s_errorStrings) / sizeof(s_errorStrings[0]) == inventory_change_failure::Count_, "Every inventory error needs its text");
 
 		// Make sure the error code is valid
 		if (errorCode < sizeof(s_errorStrings) / sizeof(s_errorStrings[0]))

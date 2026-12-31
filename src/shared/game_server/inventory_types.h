@@ -29,7 +29,8 @@ namespace mmo
 	 *
 	 * Slot encoding: Absolute slot = (bag << 8) | slot
 	 * - Bag 0xFF (255) is the player's main inventory (equipment + backpack)
-	 * - Bags 19-22 are equipped bag containers
+	 * - Bags 19-22 and 87-90 are equipped bag containers
+	 * - Bags 91-94 are realm bags
 	 * - Slot positions vary by bag type
 	 */
 	class InventorySlot final
@@ -44,7 +45,7 @@ namespace mmo
 
 		/**
 		 * @brief Creates an inventory slot from relative bag and slot coordinates.
-		 * @param bag The bag index (255 for main inventory, 19-22 for equipped bags).
+		 * @param bag The bag index (255 for main inventory, otherwise the slot the bag is in).
 		 * @param slot The slot within the bag.
 		 * @return InventorySlot instance.
 		 */
@@ -85,13 +86,13 @@ namespace mmo
 
 		/**
 		 * @brief Checks if this slot is in an equipped bag (not the main backpack).
-		 * @return true if slot is inside an equipped bag container.
+		 * @return true if slot is inside an equipped bag container (bags 19-22 and 87-90).
 		 */
 		bool IsBag() const noexcept;
 
 		/**
 		 * @brief Checks if this slot is a bag pack slot (where bags are equipped).
-		 * @return true if slot can hold a bag container (slots 19-22 of bag 0).
+		 * @return true if slot can hold a bag container (slots 19-22 and 87-90 of bag 255).
 		 */
 		bool IsBagPack() const noexcept;
 
@@ -103,7 +104,7 @@ namespace mmo
 
 		/**
 		 * @brief Checks if this slot is in the bag bar (where bags are equipped).
-		 * @return true if slot is in bag bar range (slots 19-22 of bag 0).
+		 * @return true if slot is in bag bar range (slots 19-22 and 87-90 of bag 255).
 		 */
 		bool IsBagBar() const noexcept;
 
@@ -126,18 +127,30 @@ namespace mmo
 		bool IsBankBagContent() const noexcept;
 
 		/**
+		 * @brief Checks if this slot is a realm bag slot (where realm bags are placed).
+		 * @return true if slot can hold a realm bag (slots 91-94 of bag 255).
+		 */
+		bool IsRealmBag() const noexcept;
+
+		/**
+		 * @brief Checks if this slot is inside a bag placed in a realm bag slot.
+		 * @return true if slot is inside a realm bag (bags 91-94).
+		 */
+		bool IsRealmBagContent() const noexcept;
+
+		/**
 		 * @brief Checks if this slot is a buyback slot.
 		 * @return true if slot is in buyback range (slots 74-85).
 		 */
 		bool IsBuyBack() const noexcept;
 
 		/**
-		 * @brief Checks if this slot is in the backpack or in an equipped bag.
+		 * @brief Checks if this slot is in the backpack or in an equipped bag. Realm bags do not count.
 		 */
 		bool IsCarried() const noexcept;
 
 		/**
-		 * @brief Checks if a loose item can lie in this slot: backpack, bags, bank and bank bags.
+		 * @brief Checks if a loose item can lie in this slot: backpack, bags, bank, bank bags and realm bags.
 		 */
 		bool IsStorage() const noexcept;
 

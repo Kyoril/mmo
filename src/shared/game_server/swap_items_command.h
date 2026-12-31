@@ -53,6 +53,25 @@ namespace mmo
         virtual InventoryChangeFailure IsValidSlot(uint16 slot, const proto::ItemEntry& entry) const = 0;
 
         /**
+         * @brief Checks what only the item itself can tell: realm bags take no bound items and no quest items.
+         * @param slot The absolute slot index the item would enter.
+         * @param item The item to check.
+         * @return Okay if the item may enter the slot, error code otherwise.
+         */
+        virtual InventoryChangeFailure CanItemEnterSlot(uint16 slot, const GameItemS& item) const = 0;
+
+        /**
+         * @brief Gets the number of free slots in the backpack and the bags of the character.
+         */
+        virtual uint16 GetFreeSlotCount() const = 0;
+
+        /**
+         * @brief Finds the first free slot in the backpack and the bags of the character.
+         * @return The absolute slot index, or 0 if there is no free slot.
+         */
+        virtual uint16 FindEmptySlot() const = 0;
+
+        /**
          * @brief Checks if the owner is alive.
          * @return True if owner is alive, false otherwise.
          */
@@ -98,6 +117,7 @@ namespace mmo
      * - Moving to empty slot
      * - Stack splitting (if count specified)
      * - Stack merging (same item type)
+     * - Equipping out of a realm bag (what was worn goes into the character's own bags)
      *
      * The command validates equipment rules, bag placement, and stack constraints
      * before performing the swap operation.
@@ -146,6 +166,20 @@ namespace mmo
          * @return True if items can be merged, false otherwise.
          */
         bool CanMergeStacks() const;
+
+        /**
+         * @brief Checks if a worn item is replaced by one out of a realm bag. The worn item is most likely bound,
+         * so it does not trade places but goes into the character's own bags.
+         */
+        bool ReplacesWornItemFromRealmBag() const;
+
+        /**
+         * @brief Validates that an item can enter a slot.
+         * @param slot The slot the item would enter.
+         * @param item The item to check.
+         * @return Okay if the item may enter the slot, error code otherwise.
+         */
+        InventoryChangeFailure ValidateEntry(InventorySlot slot, const GameItemS &item) const;
 
         /**
          * @brief Checks if the operation is a stack split.

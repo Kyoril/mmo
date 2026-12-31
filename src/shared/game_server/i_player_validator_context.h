@@ -77,6 +77,24 @@ namespace mmo
 			return 0;
 		}
 
+		/**
+		 * @brief Gets the number of unlocked additional bag slots of the character.
+		 * @return Number of usable slots (0 to player_extra_bag_slots::Count_).
+		 */
+		virtual uint8 GetExtraBagSlotCount() const noexcept
+		{
+			return 0;
+		}
+
+		/**
+		 * @brief Gets the number of unlocked realm bag slots of the account.
+		 * @return Number of usable slots (0 to player_realm_bag_slots::Count_).
+		 */
+		virtual uint8 GetRealmBagSlotCount() const noexcept
+		{
+			return 0;
+		}
+
 	protected:
 		// Protected non-virtual destructor to prevent deletion through interface pointer
 		// while allowing derived classes to be deleted normally

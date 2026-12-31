@@ -14,6 +14,7 @@
 #include "sessions/group_sessions.h"
 #include "sessions/node_links.h"
 #include "sessions/player_manager.h"
+#include "sessions/realm_bag_handover.h"
 #include "sessions/realm_state.h"
 #include "sessions/world_manager.h"
 
@@ -73,6 +74,7 @@ namespace mmo
 		RealmState m_realmState;
 		PlayerManager m_playerManager;
 		WorldManager m_worldManager;
+		RealmBagHandover m_realmBagHandover;
 		CharacterAdministration m_characterAdministration;
 		CharacterWriter m_characterWriter;
 		KeptSavesWriter m_keptSavesWriter;

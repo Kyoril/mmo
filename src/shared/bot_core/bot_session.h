@@ -69,6 +69,13 @@ namespace mmo
 		/// own once the list arrives. A logout and login cycle without dropping the connection.
 		void BeginLogoutCycle();
 
+		/// Changes to another character of the account, which is created if it does not exist, over the same connection: logs
+		/// out if the bot is in the world, and enters. A character of the last character list enters in the moment of the
+		/// logout, without a new list, so that the realm may still be busy with the one before. Also tries again after the
+		/// realm has refused that.
+		/// @param name The name of the character.
+		void SwitchCharacter(const std::string& name);
+
 		/// Debug: closes the realm connection as if the realm server had gone away, without the
 		/// session expecting it. Lets a swarm rehearse its outage handling against a healthy server.
 		void DebugDropRealmConnection() { m_realm->close(); }
@@ -151,6 +158,9 @@ namespace mmo
 		void Fail(bot_exit_code::Type code, bot_failure_stage::Type stage);
 		void BindSignals();
 
+		/// Enters the world with a character of the character list.
+		void EnterWorld(const CharacterView& character);
+
 	private:
 		BotConfig m_config;
 		asio::io_service& m_io;
@@ -172,6 +182,9 @@ namespace mmo
 		/// The character to delete at the next character select, and how often that was tried.
 		std::string m_retireCharacter;
 		uint32 m_retireAttempts { 0 };
+
+		/// Whether the logout is part of a change of the character, see SwitchCharacter.
+		bool m_isSwitchingCharacter { false };
 
 		std::function<std::string(uint32)> m_nameFallback;
 		uint32 m_nameAttempts { 0 };
