@@ -221,7 +221,7 @@ has no effect),
 `BuyBankBagSlot(g)` (opens the bank at the banker `g` and buys the next bag slot) and `GetBankBagSlotCount()`,
 `BuyBagSlot(kind, expectedCount)` (buys a bag slot, kind `"character"` or `"realm"`; `expectedCount` is how many of them are bought
 already), `LastBuyBagSlotResult()` (`buy_bag_slot_result`: 0 = bought, 2 = not enough gold, 3 = another count; -1 until the answer comes)
-and `GetBagSlotCount(kind)`, see [docs/bag-slots.md](../docs/bag-slots.md),
+`GetBagSlotCount(kind)`, `SetLootToRealmBags(enabled)` and `IsLootToRealmBags()`, see [docs/bag-slots.md](../docs/bag-slots.md),
 `GetItemAt(bag, slot)` (item id, 0 if empty, -1 if the item is not known yet, right after entering the world) and `MoveItem(srcBag, srcSlot, dstBag, dstSlot)` (sent unchecked): bag 255 with the slot
 in it, e.g. 23 for the first backpack slot, or the slot of a bag (19-22, 87-90, realm bags 91-94) with the slot in that bag,
 `UseItem(itemId [, g]) -> bool` (uses an item from the backpack, optionally on a unit, e.g. a quest

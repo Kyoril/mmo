@@ -127,12 +127,17 @@ MoveFromPack(REALM_BAG_ITEM, MAIN, REALM_BAG)
 MoveFromPack(FEATHER, EXTRA_BAG, 1)
 MoveFromPack(FOX_TAIL, REALM_BAG, 2)
 
+-- The choice where loot goes belongs to the account, too.
+SetLootToRealmBags(true)
+Eventually(IsLootToRealmBags, "loot goes into the realm bags")
+
 -- At once: the logout is what saves the items, and the next character asks for them while that is being written.
 Play(SECOND)
 Eventually(function() return GetItemAt(REALM_BAG, 2) == FOX_TAIL end, "the second character has the item in the realm bag")
 Assert(GetItemAt(MAIN, REALM_BAG) == REALM_BAG_ITEM and GetItemCount(REALM_BAG_ITEM) == 1, "the second character should have the realm bag, once")
 Assert(GetItemCount(FOX_TAIL) == 3, "the second character should have 3 fox tails, has " .. GetItemCount(FOX_TAIL))
 Assert(GetBagSlotCount("realm") == bought + 1, "the realm slot should be unlocked for the second character")
+Assert(IsLootToRealmBags(), "loot should go into the realm bags for the second character as well")
 Assert(GetBagSlotCount("character") == secondExtra, "the character slot belongs to the first character")
 Assert(GetItemAt(MAIN, EXTRA_BAG) == 0 and GetItemCount(FEATHER) == 0, "the character bag belongs to the first character")
 Assert(GetMoney() == secondMoney, "the second character should have its own gold, " .. secondMoney .. ", has " .. GetMoney())
@@ -140,12 +145,17 @@ Assert(GetMoney() == secondMoney, "the second character should have its own gold
 MoveItem(REALM_BAG, 2, MAIN, PACK_START)
 Eventually(function() return GetBackpackItem(0) == FOX_TAIL and GetItemAt(REALM_BAG, 2) == 0 end, "the item is taken out")
 
+-- Off again, because the other scenarios of the stack share the account. The first character has to find that.
+SetLootToRealmBags(false)
+Eventually(function() return not IsLootToRealmBags() end, "loot goes into the own bags again")
+
 Play(FIRST)
 Eventually(function() return GetItemAt(EXTRA_BAG, 1) == FEATHER end, "the character bag and its content survive")
 Assert(GetItemAt(MAIN, EXTRA_BAG) == OWN_BAG_ITEM and GetItemCount(FEATHER) == 2, "the character bag should be as it was")
 Assert(GetBagSlotCount("character") == extra + 1 and GetBagSlotCount("realm") == bought + 1, "both slots should stay unlocked")
 Assert(GetMoney() == money, "the first character should have " .. money .. " copper, has " .. GetMoney())
 Assert(GetItemAt(MAIN, REALM_BAG) == REALM_BAG_ITEM and GetItemAt(REALM_BAG, 2) == 0, "the realm bag should be there and empty")
+Assert(not IsLootToRealmBags(), "the first character should find the option switched off")
 Assert(GetItemCount(REALM_BAG_ITEM) == 1, "the realm bag should exist once, the first character has " .. GetItemCount(REALM_BAG_ITEM))
 Assert(GetItemCount(FOX_TAIL) == 0, "the item was taken out, but the first character has " .. GetItemCount(FOX_TAIL))
 

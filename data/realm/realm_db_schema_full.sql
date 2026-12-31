@@ -146,6 +146,7 @@ CREATE TABLE `account_bags` (
   `account_id` bigint unsigned NOT NULL,
   `slots` tinyint unsigned NOT NULL DEFAULT '0' COMMENT 'Unlocked realm bag slots.',
   `holder` bigint unsigned NOT NULL DEFAULT '0' COMMENT 'GUID of the character that has the realm bags, 0 if none.',
+  `loot_to_realm_bags` tinyint unsigned NOT NULL DEFAULT '0' COMMENT 'Whether looted items go into the realm bags first.',
   PRIMARY KEY (`account_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -285,6 +286,7 @@ INSERT INTO `history` (`id`) VALUES ('20261226_1_character_session');
 INSERT INTO `history` (`id`) VALUES ('20261227_1_mail_drafts');
 INSERT INTO `history` (`id`) VALUES ('20261228_1_hub_returns');
 INSERT INTO `history` (`id`) VALUES ('20261230_1_bag_slots');
+INSERT INTO `history` (`id`) VALUES ('20261231_1_realm_bag_loot');
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

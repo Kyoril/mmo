@@ -845,7 +845,7 @@ namespace mmo
 
 		const GameTime startTime = GetAsyncTimeMs();
 
-		mysql::Select select(m_connection, "SELECT name, level, map, instance, x, y, z, o, gender, race, class, xp, hp, mana, rage, energy, timePlayed, money, bank_bag_slots, extra_bag_slots, (SELECT slots FROM account_bags WHERE account_bags.account_id = characters.account_id), bind_map, bind_x, bind_y, bind_z, bind_o, last_group, mood_emote, idle_pose, sit_pose, sleep_pose, gm_flags FROM characters WHERE id = " + std::to_string(characterId) + " AND account_id = " + std::to_string(accountId) + " LIMIT 1");
+		mysql::Select select(m_connection, "SELECT name, level, map, instance, x, y, z, o, gender, race, class, xp, hp, mana, rage, energy, timePlayed, money, bank_bag_slots, extra_bag_slots, (SELECT slots FROM account_bags WHERE account_bags.account_id = characters.account_id), (SELECT loot_to_realm_bags FROM account_bags WHERE account_bags.account_id = characters.account_id), bind_map, bind_x, bind_y, bind_z, bind_o, last_group, mood_emote, idle_pose, sit_pose, sleep_pose, gm_flags FROM characters WHERE id = " + std::to_string(characterId) + " AND account_id = " + std::to_string(accountId) + " LIMIT 1");
 		if (select.Success())
 		{
 			if (const mysql::Row row(select); row)
@@ -886,6 +886,9 @@ namespace mmo
 
 				// Stays 0 if the account has no realm bags yet.
 				row.GetField<uint8, uint16>(index++, result.realmBagSlotCount);
+				uint16 lootToRealmBags = 0;
+				row.GetField(index++, lootToRealmBags);
+				result.lootToRealmBags = lootToRealmBags != 0;
 
 				// Load bind position and rotation
 				row.GetField(index++, result.bindMap);
@@ -1722,13 +1725,14 @@ namespace mmo
 		}
 
 		/// Does nothing for a character whose account was deleted.
-		void AppendRealmBagSlotStatement(std::vector<String>& statements, const uint64 characterId, const uint32 slots)
+		void AppendRealmBagStatement(std::vector<String>& statements, const uint64 characterId, const uint32 slots, const bool lootToRealmBags)
 		{
 			statements.push_back(std::format(
-				"INSERT INTO `account_bags` (`account_id`, `slots`, `holder`) "
-				"SELECT c.`account_id`, {1}, c.`id` FROM `characters` c WHERE c.`id` = {0} AND c.`account_id` IS NOT NULL "
-				"ON DUPLICATE KEY UPDATE `slots` = IF(`account_bags`.`holder` IN (0, {0}), {1}, `account_bags`.`slots`);"
-				, characterId, slots));
+				"INSERT INTO `account_bags` (`account_id`, `slots`, `loot_to_realm_bags`, `holder`) "
+				"SELECT c.`account_id`, {1}, {2}, c.`id` FROM `characters` c WHERE c.`id` = {0} AND c.`account_id` IS NOT NULL "
+				"ON DUPLICATE KEY UPDATE `slots` = IF(`account_bags`.`holder` IN (0, {0}), {1}, `account_bags`.`slots`), "
+				"`loot_to_realm_bags` = IF(`account_bags`.`holder` IN (0, {0}), {2}, `account_bags`.`loot_to_realm_bags`);"
+				, characterId, slots, lootToRealmBags ? 1 : 0));
 		}
 
 		void AppendClassStatements(std::vector<String>& statements, const uint64 characterId, const std::vector<CharacterClassData>& knownClasses)
@@ -1809,7 +1813,7 @@ namespace mmo
 	{
 		std::vector<String> statements;
 		AppendCharacterStatement(statements, characterId, save);
-		AppendRealmBagSlotStatement(statements, characterId, save.realmBagSlots);
+		AppendRealmBagStatement(statements, characterId, save.realmBagSlots, save.lootToRealmBags);
 
 		statements.push_back(std::format("DELETE FROM `character_spells` WHERE `character`={0};", characterId));
 		RowList spells;

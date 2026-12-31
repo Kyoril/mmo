@@ -430,6 +430,9 @@ namespace mmo
 			/// @brief 32 bit number of unlocked realm bag slots.
 			RealmBagSlotCount,
 
+			/// @brief 32 bit, 1 if looted items go into the realm bags first.
+			LootToRealmBags,
+
 			// Field count
 			PlayerFieldCount,
 		};

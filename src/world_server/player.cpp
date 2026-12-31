@@ -1279,6 +1279,9 @@ namespace mmo
 		case game::client_realm_packet::BuyBagSlot:
 			OnBuyBagSlot(opCode, buffer.size(), reader);
 			break;
+		case game::client_realm_packet::SetLootToRealmBags:
+			OnSetLootToRealmBags(opCode, buffer.size(), reader);
+			break;
 		case game::client_realm_packet::SendMail:
 			OnSendMail(opCode, buffer.size(), reader);
 			break;

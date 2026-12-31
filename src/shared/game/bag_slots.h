@@ -118,4 +118,20 @@ namespace mmo
 
 		return inventory_change_failure::Okay;
 	}
+
+	/// Checks whether a looted item goes into the realm bags if the player wants that (GamePlayerS::IsLootToRealmBags).
+	/// @param entryFlags The flags of the item entry (see item_flags).
+	/// @param bonding When the item is bound (see item_binding).
+	/// @param itemClass The class of the item entry.
+	/// @returns false for everything that may not enter a realm bag once it is picked up, and for conjured items, which do not last.
+	constexpr bool IsLootedIntoRealmBags(const uint32 entryFlags, const uint32 bonding, const uint32 itemClass)
+	{
+		if ((entryFlags & item_flags::Conjured) != 0)
+		{
+			return false;
+		}
+
+		const uint32 itemFlags = bonding == item_binding::BindWhenPickedUp ? entryFlags | item_flags::Bound : entryFlags;
+		return CanItemEnterRealmBag(itemFlags, itemClass) == inventory_change_failure::Okay;
+	}
 }

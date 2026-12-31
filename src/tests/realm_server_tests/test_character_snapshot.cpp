@@ -40,6 +40,7 @@ TEST_CASE("A snapshot carries bag and bank slots, emotes, mood and poses", "[cha
 	character->Set<uint32>(object_fields::BankBagSlotCount, 3);
 	character->Set<uint32>(object_fields::ExtraBagSlotCount, 2);
 	character->Set<uint32>(object_fields::RealmBagSlotCount, 4);
+	character->Set<uint32>(object_fields::LootToRealmBags, 1);
 	character->Set<uint32>(object_fields::MoodEmote, 11);
 	character->Set<uint32>(object_fields::IdlePoseEmote, 12);
 	character->Set<uint32>(object_fields::SitPoseEmote, 13);
@@ -53,6 +54,7 @@ TEST_CASE("A snapshot carries bag and bank slots, emotes, mood and poses", "[cha
 	CHECK(data.bankBagSlotCount == 3);
 	CHECK(data.extraBagSlotCount == 2);
 	CHECK(data.realmBagSlotCount == 4);
+	CHECK(data.lootToRealmBags);
 	CHECK(data.moodEmote == 11);
 	CHECK(data.idlePoseEmote == 12);
 	CHECK(data.sitPoseEmote == 13);
@@ -111,6 +113,7 @@ TEST_CASE("A world node gets the bag slots and what is in the realm bags", "[cha
 	sent.bankBagSlotCount = 1;
 	sent.extraBagSlotCount = 2;
 	sent.realmBagSlotCount = 3;
+	sent.lootToRealmBags = true;
 	sent.items = { item };
 	sent.sleepPoseEmote = 14;
 
@@ -127,6 +130,7 @@ TEST_CASE("A world node gets the bag slots and what is in the realm bags", "[cha
 	CHECK(received.bankBagSlotCount == 1);
 	CHECK(received.extraBagSlotCount == 2);
 	CHECK(received.realmBagSlotCount == 3);
+	CHECK(received.lootToRealmBags);
 	REQUIRE(received.items.size() == 1);
 	CHECK(received.items[0].slot == item.slot);
 	CHECK(received.items[0].stackCount == 7);

@@ -1195,6 +1195,9 @@ namespace mmo
 		/// @param expectedCount How many slots of this kind the bot believes to have bought already.
 		void BuyBagSlot(bag_slot_kind::Type kind, uint8 expectedCount);
 
+		/// Tells the server whether looted items should go into the realm bags first.
+		void SetLootToRealmBags(bool enabled);
+
 		/// Result of the last purchase of a bag slot (buy_bag_slot_result), or -1 for none.
 		[[nodiscard]] int32 GetLastBuyBagSlotResult() const { return m_lastBuyBagSlotResult; }
 

@@ -1110,6 +1110,17 @@ namespace mmo
 		Set<uint32>(field, GetBagSlotCount(kind) + 1);
 	}
 
+	bool GamePlayerS::SetLootToRealmBags(const bool enabled)
+	{
+		if (enabled && GetRealmBagSlotCount() == 0)
+		{
+			return false;
+		}
+
+		Set<uint32>(object_fields::LootToRealmBags, enabled ? 1 : 0);
+		return true;
+	}
+
 	bool GamePlayerS::HasMoney(const uint32 amount) const
 	{
 		return Get<uint32>(object_fields::Money) >= amount;

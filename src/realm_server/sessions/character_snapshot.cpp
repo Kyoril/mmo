@@ -42,6 +42,7 @@ namespace mmo
 		data.bankBagSlotCount = character.GetBankBagSlotCount();
 		data.extraBagSlotCount = character.GetExtraBagSlotCount();
 		data.realmBagSlotCount = character.GetRealmBagSlotCount();
+		data.lootToRealmBags = character.IsLootToRealmBags();
 
 		const auto& knownEmotes = character.GetKnownEmoteIds();
 		data.emoteIds.assign(knownEmotes.begin(), knownEmotes.end());
