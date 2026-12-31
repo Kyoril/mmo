@@ -212,6 +212,8 @@ UiTest.StubApi({
 	"GetSpellEffectiveDuration",
 	"GetSpellModFlat",
 	"GetSpellModPct",
+	"GetSpellOwnCooldownDuration",
+	"GetSpellOwnCooldownRemaining",
 	"GetSpellWeaponRequirement",
 	"GetSubZoneText",
 	"GetSubsystemStatus",
