@@ -8,7 +8,11 @@ source_group(src\\win FILES ${winSources})
 
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 
-add_executable(ui_test WIN32 ${srcFiles} ${winSources})
+# The client's own cooldown sweep: it needs nothing but a material.
+set(clientSources ../mmo_client/ui/cooldown_frame.cpp ../mmo_client/ui/cooldown_frame.h)
+source_group(src\\client FILES ${clientSources})
+
+add_executable(ui_test WIN32 ${srcFiles} ${winSources} ${clientSources})
 mmo_deploy_runtime_dependencies(ui_test)
 
 target_link_libraries(ui_test
@@ -21,6 +25,8 @@ target_link_libraries(ui_test
 	tex_v1_0
 	assets
 	frame_ui
+	scene_graph
+	graphics
 	expat
 	lua
 	luabind

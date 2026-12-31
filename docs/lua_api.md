@@ -534,6 +534,11 @@ The following bindings are exposed by the FrameUI system (`src/shared/frame_ui/f
 **Returns:** ItemHandle - A handle to the item, or nil if not found  
 **Description:** Returns a handle to the item in the specified inventory slot.
 
+### GetSpellOwnCooldownRemaining / GetSpellOwnCooldownDuration
+**Parameters:** `spellId` (number) - The spell ID  
+**Returns:** number - Seconds left / total seconds of the spell's own cooldown, 0 if it is not running  
+**Description:** Unlike `GetSpellCooldownRemaining`, `GetSpellCooldownProgress` and `IsSpellOnCooldown` these ignore the global cooldown. After a login the duration is the time that was left then.
+
 ### PickupContainerItem
 **Parameters:** `slot` (number) - The combined slot ID  
 **Returns:** None  

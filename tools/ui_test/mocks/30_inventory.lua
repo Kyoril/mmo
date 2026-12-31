@@ -67,6 +67,10 @@ function BuyBagSlot(kind)
 	end
 end
 
+-- No spell has a cooldown running, see scenarios/inventory_cooldown.lua.
+function GetSpellOwnCooldownRemaining() return 0 end
+function GetSpellOwnCooldownDuration() return 0 end
+
 -- No bank bags.
 function GetBankBagNumSlots() return 0 end
 function GetNumBankBagSlots() return 0 end

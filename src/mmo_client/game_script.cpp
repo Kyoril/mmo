@@ -1927,6 +1927,11 @@ namespace mmo
 																  { return this->m_cooldownManager.GetCooldownRemaining(spellId); }),
 					   luabind::def<std::function<bool(uint32)>>("IsSpellOnCooldown", [this](uint32 spellId)
 																 { return this->m_cooldownManager.IsOnCooldown(spellId); }),
+					   // The spell's own cooldown only, without the global cooldown the functions above mix in.
+					   luabind::def<std::function<float(uint32)>>("GetSpellOwnCooldownRemaining", [this](uint32 spellId)
+																  { return this->m_cooldownManager.GetOwnCooldownRemaining(spellId); }),
+					   luabind::def<std::function<float(uint32)>>("GetSpellOwnCooldownDuration", [this](uint32 spellId)
+																  { return this->m_cooldownManager.GetOwnCooldownDuration(spellId); }),
 
 				   // Spell modifier queries — allow Lua tooltips to reflect server-side spell mods.
 				   // GetSpellModFlat/Pct take spellId and modOp; they look up the spell's familyflags

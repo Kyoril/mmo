@@ -13,6 +13,7 @@ function GetInventorySlotItem(unit, slot)
 		GetId = function() return 4 end, GetName = function() return "Ashen Quarterstaff" end, GetQuality = function() return 2 end,
 		GetIcon = function() return "Interface/Icons/Items/ashen_quarterstaff_icon.htex" end,
 		GetStackCount = function() return 1 end, IsUsable = function() return true end,
+		GetSpell = function() return nil end,
 	}
 end
 
