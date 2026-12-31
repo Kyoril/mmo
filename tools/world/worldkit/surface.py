@@ -59,6 +59,28 @@ def sample(outer: np.ndarray, inner: np.ndarray, lx: float, lz: float) -> tuple[
     return float(a + b * u + c * v), float(_slope_degrees(b, c))
 
 
+def sample_many(outer: np.ndarray, inner: np.ndarray, lx: np.ndarray, lz: np.ndarray) -> np.ndarray:
+    """Heights at many page-local points at once, the same surface as sample()."""
+    gx = np.clip(np.asarray(lx, np.float64) / CELL_SIZE, 0.0, INNER_PER_PAGE)
+    gz = np.clip(np.asarray(lz, np.float64) / CELL_SIZE, 0.0, INNER_PER_PAGE)
+    cx = np.minimum(gx.astype(int), INNER_PER_PAGE - 1)
+    cz = np.minimum(gz.astype(int), INNER_PER_PAGE - 1)
+    u = gx - cx
+    v = gz - cz
+
+    nearest = np.stack([v, 1.0 - u, 1.0 - v, u]).argmin(axis=0)   # the edges in the order of _ORDER
+    heights = np.zeros(gx.shape, np.float64)
+    for number, name in enumerate(_ORDER):
+        p0, p1 = _TRIANGLES[name]
+        planes = np.tensordot(_INV[name], np.stack([
+            outer[cz + p0[1], cx + p0[0]],
+            outer[cz + p1[1], cx + p1[0]],
+            inner[cz, cx],
+        ]).astype(np.float64), axes=1)
+        heights = np.where(nearest == number, planes[0] + planes[1] * u + planes[2] * v, heights)
+    return heights
+
+
 def max_cell_slopes(outer: np.ndarray, inner: np.ndarray) -> np.ndarray:
     """(128, 128) float32: steepest of the four fan triangles of every cell, in degrees."""
     corners = {

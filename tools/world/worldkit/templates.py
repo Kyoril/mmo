@@ -107,7 +107,9 @@ def _local_rect(info, tags, scale):
 
 def settle(info, tags, query, x: float, z: float, yaw: float, scale: float):
     """Height and tilt that put the asset on the ground: aligned assets follow the terrain normal; others
-    stand upright with their lowest footprint corner on the ground. Both sink by half the tag's allowance."""
+    stand upright with their lowest footprint corner on the ground. Both sink by half the tag's allowance,
+    and a root goes below the ground on top of that."""
+    base = (info.bounds_min[1] + tags.root) * scale
     floats = bool(tags.tags & FLOATING_TAGS)
     ground = support_height(query, x, z, floats)
     if ground is None:
@@ -122,11 +124,11 @@ def settle(info, tags, query, x: float, z: float, yaw: float, scale: float):
         roll = -math.degrees(math.asin(float(normal[0])))
         pitch = math.degrees(math.atan2(float(normal[2]), float(normal[1])))
         rotation = quat_to_matrix(quat_from_yaw_tilt(yaw, pitch, roll))
-        y = ground - float((rotation @ np.array([0.0, info.bounds_min[1] * scale, 0.0]))[1]) - tags.sink * 0.5
+        y = ground - float((rotation @ np.array([0.0, base, 0.0]))[1]) - tags.sink * 0.5
     elif floats and query.water_depth_at(x, z) > 0.0:
         # Piers and boats over water rest on its surface at their centre; a corner on the shore does not lift
         # or sink them.
-        y = ground - tags.sink * 0.5 - info.bounds_min[1] * scale
+        y = ground - tags.sink * 0.5 - base
     else:
         rotation = quat_to_matrix(quat_from_yaw_tilt(yaw))
         grounds = [ground]
@@ -136,7 +138,7 @@ def settle(info, tags, query, x: float, z: float, yaw: float, scale: float):
             if h is None:
                 return None
             grounds.append(h)
-        y = min(grounds) - tags.sink * 0.5 - info.bounds_min[1] * scale
+        y = min(grounds) - tags.sink * 0.5 - base
     return round(y, 3), round(pitch, 2), round(roll, 2)
 
 
