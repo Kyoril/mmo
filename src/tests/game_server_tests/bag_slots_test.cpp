@@ -410,6 +410,14 @@ TEST_CASE("Quest items, quivers and bound bags stay out", "[bag_slots]")
 		CHECK_FALSE(f.At(realm));
 	}
 
+	SECTION("A bound quest item is refused as a quest item, all of them are bound when picked up")
+	{
+		f.Give(QuestItemId, 2);
+		f.Bind(own);
+		CHECK(f.Swap(own, realm).GetError() == inventory_change_failure::QuestItemInRealmBag);
+		CHECK_FALSE(f.At(realm));
+	}
+
 	SECTION("Quiver")
 	{
 		f.Give(QuiverId, 1);

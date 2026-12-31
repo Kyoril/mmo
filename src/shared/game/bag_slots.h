@@ -105,14 +105,15 @@ namespace mmo
 	/// @returns Okay, or the reason why the item has to stay with its character.
 	constexpr InventoryChangeFailure CanItemEnterRealmBag(const uint32 itemFlags, const uint32 itemClass)
 	{
-		if ((itemFlags & item_flags::Bound) != 0)
-		{
-			return inventory_change_failure::BoundItemInRealmBag;
-		}
-
+		// First, because quest items are bound as well when they are picked up.
 		if (itemClass == QuestItemClass)
 		{
 			return inventory_change_failure::QuestItemInRealmBag;
+		}
+
+		if ((itemFlags & item_flags::Bound) != 0)
+		{
+			return inventory_change_failure::BoundItemInRealmBag;
 		}
 
 		return inventory_change_failure::Okay;
