@@ -30,6 +30,7 @@ The following systems are fully implemented and should not be suggested as futur
 - **Zones inside buildings, zone sound by day and night** — areas of world models override the terrain's zone (inns with name and tavern music), zones have separate music and ambience for the night with a crossfade; see [docs/zone-audio.md](docs/zone-audio.md)
 - **Guests of the inns, hearths and chimney smoke** — creatures sit down at waypoints and get up again (facing and stand state per waypoint, chair pose per spawn), conversations by triggers, fires and smoke as prop kits; see [docs/inns.md](docs/inns.md)
 - **Pet system** — temporary swarms and persistent (stored, nameable, class-locked) pets, taming, pet AI, pet frame/bar, GM pet commands; authoring guide in [docs/pets.md](docs/pets.md)
+- **Bag slots and realm bags** — characters buy up to four more bag slots; realm bags (German: Realm-Taschen) are bought slots whose bags and items all characters of an account share on a realm, handed from one to the next once it is saved; see [docs/bag-slots.md](docs/bag-slots.md)
 
 ## Agentic Workflow
 

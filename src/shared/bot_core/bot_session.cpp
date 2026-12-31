@@ -13,6 +13,7 @@
 #include <cctype>
 #include <chrono>
 #include <thread>
+#include <utility>
 
 using namespace std::chrono_literals;
 
@@ -90,6 +91,7 @@ namespace mmo
 		m_context->SetWorldReady(false);
 		m_worldReady = false;
 		m_realmConnectionAttempted = false;
+		m_isSwitchingCharacter = false;
 		m_disconnected = false;
 
 		// A reconnect is a fresh session: whatever tolerance the scenario armed for the previous
@@ -116,6 +118,34 @@ namespace mmo
 		}
 
 		m_realm->Logout();
+	}
+
+	void BotSession::SwitchCharacter(const std::string& name)
+	{
+		m_config.characterName = name;
+
+		// A refusal is final for everybody else, see Fail.
+		m_stopRequested = false;
+		m_exitCode = bot_exit_code::Success;
+		m_failureStage = bot_failure_stage::None;
+
+		m_isSwitchingCharacter = m_worldReady;
+		if (m_worldReady)
+		{
+			BeginLogoutCycle();
+		}
+		else
+		{
+			m_realm->RequestCharEnum();
+		}
+	}
+
+	void BotSession::EnterWorld(const CharacterView& character)
+	{
+		m_config.characterName = character.GetName();
+		m_context->SetCurrentMapId(character.GetMapId());
+		ILOG("Entering world with existing character \"" << m_config.characterName << "\" on map " << character.GetMapId());
+		m_realm->EnterWorld(character);
 	}
 
 	void BotSession::BeginReroll(const std::string& newName, const uint8 race, const uint8 characterClass, const uint8 gender)
@@ -342,11 +372,7 @@ namespace mmo
 						return;
 					}
 
-					const CharacterView& character = views[*resolution.resolvedIndex];
-					m_config.characterName = character.GetName();
-					m_context->SetCurrentMapId(character.GetMapId());
-					ILOG("Entering world with existing character \"" << m_config.characterName << "\" on map " << character.GetMapId());
-					m_realm->EnterWorld(character);
+					EnterWorld(views[*resolution.resolvedIndex]);
 					return;
 				}
 				case StartupCharacterResolutionKind::CreateCharacter:
@@ -508,6 +534,20 @@ namespace mmo
 				m_context->SetWorldReady(false);
 				m_worldReady = false;
 				m_movementController.Reset();
+
+				if (std::exchange(m_isSwitchingCharacter, false))
+				{
+					const auto& views = m_realm->GetCharacterViews();
+					const auto next = std::find_if(views.begin(), views.end(), [this](const CharacterView& view)
+						{
+							return equalsIgnoreCase(view.GetName(), m_config.characterName);
+						});
+					if (next != views.end())
+					{
+						EnterWorld(*next);
+						return;
+					}
+				}
 				m_realm->RequestCharEnum();
 			});
 

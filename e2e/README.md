@@ -219,6 +219,11 @@ accepts it only on a page the npc offers this character — the root menu or a p
 through `GossipMenu` options — and only if the option's condition is met, so a refused option simply
 has no effect),
 `BuyBankBagSlot(g)` (opens the bank at the banker `g` and buys the next bag slot) and `GetBankBagSlotCount()`,
+`BuyBagSlot(kind, expectedCount)` (buys a bag slot, kind `"character"` or `"realm"`; `expectedCount` is how many of them are bought
+already), `LastBuyBagSlotResult()` (`buy_bag_slot_result`: 0 = bought, 2 = not enough gold, 3 = another count; -1 until the answer comes)
+and `GetBagSlotCount(kind)`, see [docs/bag-slots.md](../docs/bag-slots.md),
+`GetItemAt(bag, slot)` (item id, 0 if empty) and `MoveItem(srcBag, srcSlot, dstBag, dstSlot)` (sent unchecked): bag 255 with the slot
+in it, e.g. 23 for the first backpack slot, or the slot of a bag (19-22, 87-90, realm bags 91-94) with the slot in that bag,
 `UseItem(itemId [, g]) -> bool` (uses an item from the backpack, optionally on a unit, e.g. a quest
 item whose spell targets a creature; false if the backpack holds no such item),
 `DoEmote(emoteId)` (emote 4 = Sit, a pose emote that toggles: performing it again
@@ -343,6 +348,10 @@ character, like godmode)
 - `IsDirect()`, `IsNodeConnected()`, `CutNodeConnection()`, `CutNodeOnTransfer()` and `AcceptPartyOnTransfer()` (at the next map change),
   `SetNodePort(port)` (0 = the real one), `Relogin([whileEntering])`, `TryReconnect()` (false if the login is
   refused) and `LastEnterWorldFailure()` test the connection to the world node, see the `node_*` scenarios.
+- `PlayCharacter(name [, timeoutMs]) -> bool` changes to another character of the account, over the same connection, and creates it if it
+  does not exist. A known character enters in the moment of the logout, while the last one is still being saved. As long as the realm
+  answers that a character is being saved, it tries again; default 60 s. `play_character` in the transcript has the number of refusals.
+  All scenarios of a stack share the account, so leave nothing in its realm bags.
 - `GetShardChanges()`, `GetLoadingScreens()` and `LastShardChangeMs()` (from the word of the old node to the own
   character of the new one) tell how the player got to another shard. `IsWaitingNodeConnected()`,
   `CutWaitingNode()` and `SetWaitingNodeUnreachable(bool)` deal with the second connection, on which the client waits
