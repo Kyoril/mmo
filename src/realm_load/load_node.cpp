@@ -611,6 +611,9 @@ namespace mmo
 		object->Set<uint32>(object_fields::Xp, data.xp);
 		object->Set<uint32>(object_fields::Money, data.money);
 		object->Set<uint32>(object_fields::BankBagSlotCount, data.bankBagSlotCount);
+		object->Set<uint32>(object_fields::ExtraBagSlotCount, data.extraBagSlotCount);
+		object->Set<uint32>(object_fields::RealmBagSlotCount, data.realmBagSlotCount);
+		object->Set<uint32>(object_fields::LootToRealmBags, data.lootToRealmBags ? 1 : 0);
 		object->Set<uint64>(object_fields::Guild, data.guildId);
 		for (const auto& [questId, status] : data.questStatus)
 		{

@@ -94,9 +94,9 @@ namespace mmo
 
 	/// @brief Lowers the 3D render resolution while the GPU cannot hold a target frame rate, and raises it
 	///        back once there is headroom again.
-	/// @remarks Fed with the GPU time per frame, so a CPU-bound frame (where a lower resolution would not
-	///          help) never lowers the scale. The scale moves in coarse steps with hysteresis because every
-	///          change reallocates the render targets.
+	/// @remarks Fed with the CPU and the GPU time per frame, so a CPU-bound frame (where a lower resolution
+	///          would not help) never lowers the scale. The scale moves in coarse steps with hysteresis because
+	///          every change reallocates the render targets, which costs a frame of 30 to 45 ms.
 	class DynamicResolutionController final
 	{
 	public:
@@ -104,6 +104,8 @@ namespace mmo
 		static constexpr float MinScale = 0.5f;
 		/// Scale change per step.
 		static constexpr float Step = 0.1f;
+		/// How much longer than the CPU the GPU has to work before a lower resolution is worth it.
+		static constexpr double GpuBoundFactor = 1.1;
 
 	public:
 		/// @brief Sets the frame rate to hold. Zero or less disables the controller (scale 1).
@@ -114,9 +116,11 @@ namespace mmo
 
 		/// @brief Feeds one frame into the controller.
 		/// @param frameSeconds Wall time of the frame.
-		/// @param gpuMilliseconds GPU time of a recent frame. Negative when no measurement is available.
+		/// @param cpuMilliseconds Time the CPU worked on the frame, without waiting for the GPU, the display or
+		///        a frame rate limit.
+		/// @param gpuMilliseconds Time the GPU worked on a recent frame. Negative when no measurement is available.
 		/// @return True if the scale changed.
-		bool Update(double frameSeconds, double gpuMilliseconds);
+		bool Update(double frameSeconds, double cpuMilliseconds, double gpuMilliseconds);
 
 		/// @brief Returns the factor to multiply the player's render scale with, in [MinScale, 1].
 		[[nodiscard]] float GetScale() const { return m_scale; }
@@ -129,6 +133,7 @@ namespace mmo
 		float m_scale = 1.0f;
 
 		double m_windowSeconds = 0.0;
+		double m_windowCpuMs = 0.0;
 		double m_windowGpuMs = 0.0;
 		uint32 m_windowSamples = 0;
 

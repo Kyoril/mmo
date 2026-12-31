@@ -3,6 +3,8 @@
 #include "base/typedefs.h"
 #include "attribute.h"
 
+#include <array>
+
 namespace io
 {
 	class Writer;
@@ -72,6 +74,9 @@ namespace mmo
 	}
 
 	typedef inventory_type::Type InventoryType;
+
+	/// Id of the item class of quest items (item_classes in the game data).
+	inline constexpr uint32 QuestItemClass = 9;
 
 
 	namespace inventory_change_failure
@@ -157,7 +162,12 @@ namespace mmo
 			TooMuchGold = 77,
 			NotDuringArenaMatch = 78,
 			CannotTradeThat = 79,
-			PersonalArenaRatingTooLow = 80
+			PersonalArenaRatingTooLow = 80,
+			/// Realm bags are shared by all characters of an account, so nothing bound goes in.
+			BoundItemInRealmBag = 81,
+			QuestItemInRealmBag = 82,
+
+			Count_
 		};
 	}
 
@@ -318,6 +328,50 @@ namespace mmo
 	{
 		return subslot == player_glider_slots::Slot;
 	}
+
+	/// The bag slots 5 to 8 of a character, which have to be unlocked one after the other. Like the glider
+	/// slot they follow everything else, so that no existing slot number moved.
+	namespace player_extra_bag_slots
+	{
+		enum Enum
+		{
+			Start = 87,
+			End = 91,
+
+			Count_ = (End - Start)
+		};
+	}
+
+	typedef player_extra_bag_slots::Enum PlayerExtraBagSlots;
+
+	/// The realm bag slots, which have to be unlocked one after the other. The bags in them and their
+	/// content belong to all characters of the account on this realm.
+	namespace player_realm_bag_slots
+	{
+		enum Enum
+		{
+			Start = 91,
+			End = 95,
+
+			Count_ = (End - Start)
+		};
+	}
+
+	typedef player_realm_bag_slots::Enum PlayerRealmBagSlots;
+
+	/// All slots of bag 255 for the bags a character carries, in the order they are filled. Realm bags are not
+	/// among them, because nothing is stored there by itself.
+	inline constexpr std::array<uint8, player_inventory_slots::Count_ + player_extra_bag_slots::Count_> CarriedBagSlots =
+	{
+		player_inventory_slots::Start + 0,
+		player_inventory_slots::Start + 1,
+		player_inventory_slots::Start + 2,
+		player_inventory_slots::Start + 3,
+		player_extra_bag_slots::Start + 0,
+		player_extra_bag_slots::Start + 1,
+		player_extra_bag_slots::Start + 2,
+		player_extra_bag_slots::Start + 3
+	};
 
 	namespace item_binding
 	{

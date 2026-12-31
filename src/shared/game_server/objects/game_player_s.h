@@ -15,6 +15,7 @@
 #include "game_server/trade_skill_book.h"
 #include "game_server/quest_status_data.h"
 #include "game_server/pets/persistent_pet.h"
+#include "game/bag_slots.h"
 #include "game/pet_defines.h"
 #include "game/pet_packets.h"
 #include "game/quest.h"
@@ -333,6 +334,36 @@ namespace mmo
 			return static_cast<uint8>(Get<uint32>(object_fields::BankBagSlotCount));
 		}
 
+		/// Gets the number of unlocked additional bag slots.
+		uint8 GetExtraBagSlotCount() const noexcept override
+		{
+			return static_cast<uint8>(Get<uint32>(object_fields::ExtraBagSlotCount));
+		}
+
+		/// Gets the number of unlocked realm bag slots.
+		uint8 GetRealmBagSlotCount() const noexcept override
+		{
+			return static_cast<uint8>(Get<uint32>(object_fields::RealmBagSlotCount));
+		}
+
+		/// Whether looted items go into the realm bags first (see Inventory::AddLoot).
+		bool IsLootToRealmBags() const noexcept
+		{
+			return Get<uint32>(object_fields::LootToRealmBags) != 0;
+		}
+
+		/// Chooses whether looted items go into the realm bags first.
+		/// @returns false if nothing was changed because the account has no realm bag slot yet.
+		bool SetLootToRealmBags(bool enabled);
+
+		/// Gets the number of bought bag slots of a kind.
+		uint8 GetBagSlotCount(bag_slot_kind::Type kind) const noexcept;
+
+		/// Buys the next bag slot of a kind. Anything but Ok changes nothing.
+		/// @param kind The kind of the slot.
+		/// @param expectedCount How many slots of this kind the client believes to have, so that a repeated request does not buy another one.
+		buy_bag_slot_result::Type BuyBagSlot(bag_slot_kind::Type kind, uint8 expectedCount);
+
 		/// Notifies the network layer that the player used a mailbox world object.
 		void NotifyMailboxUsed(const uint64 mailboxGuid) const
 		{
@@ -528,6 +559,15 @@ namespace mmo
 
 		/// Determines whether the character fulfulls all requirements of the given quests.
 		bool FulfillsQuestRequirements(const proto::QuestEntry &entry) const;
+
+		/// Evaluates all open and finished quests again that ask for items. Another character of the account may have
+		/// changed the realm bags in the meantime, so the saved status can be wrong. Must be called when the character
+		/// enters the world, after its class, quest data and inventory are loaded.
+		void RevalidateItemQuests();
+
+		/// Determines whether the character owns all items the given quest asks for. Amounts of the same item in
+		/// several requirements add up, because handing in the quest takes all of them.
+		bool HasRequiredQuestItems(const proto::QuestEntry &entry) const;
 
 		/// Determines whether the players questlog is full.
 		bool IsQuestlogFull() const;
@@ -1025,6 +1065,9 @@ namespace mmo
 
 		/// Does the work of ApplyAttributeSpending except for refreshing the attribute stages.
 		bool ReplayAttributeSpending(const CharacterClassData& classData);
+
+		/// Unlocks the next bag slot of a kind. Whether there is one, and the payment, are up to the caller.
+		void UnlockNextBagSlot(bag_slot_kind::Type kind);
 
 	private:
 		String m_name;

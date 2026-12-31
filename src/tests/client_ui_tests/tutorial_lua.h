@@ -21,7 +21,7 @@ namespace mmo
 			x = 0, y = 0, z = 0, quests = {}, kills = 0, inArea = false, hostileTarget = false,
 			talentPoints = 0, health = 100, sitting = false, gliding = false, instance = false,
 			professions = false, partySize = 0, known = {}, auras = {}, spells = {}, bar = {},
-			items = {}, equipped = {}, bags = {},
+			items = {}, equipped = {}, bags = {}, realmBag = 0,
 		};
 
 		function IsTutorialStateKnown() return world.stateKnown; end
@@ -94,10 +94,17 @@ namespace mmo
 			TutorialEngine.OnEvent("SPELL_LEARNED", spell.name);
 		end
 
-		-- Backpack slots count from 100, the slots of bag 0 to 3 from 256 * (19 + bag).
-		NUM_BACKPACK_SLOTS, NUM_BAG_SLOTS = 16, 4;
-		function GetContainerNumSlots(bag) return world.bags[bag] or 0; end
-		function GetBackpackSlot(index) return 100 + index; end
+		-- Backpack slots count from 100, the slots of bag 0 to 3 from 256 * (19 + bag), those of the realm bag from 256 * 91.
+		BAG_SLOT_CHARACTER, BAG_SLOT_REALM = 0, 1;
+		function InventoryFrame_GetItemSlots(section)
+			local slots = {};
+			for index = 0, section == BAG_SLOT_CHARACTER and 15 or -1 do table.insert(slots, 100 + index); end
+			for bag = 0, section == BAG_SLOT_CHARACTER and 3 or -1 do
+				for index = 0, (world.bags[bag] or 0) - 1 do table.insert(slots, (19 + bag) * 256 + index); end
+			end
+			for index = 0, section == BAG_SLOT_REALM and world.realmBag - 1 or -1 do table.insert(slots, 91 * 256 + index); end
+			return slots;
+		end
 		SLOTS = {
 			HEAD = { 1 }, CHEST = { 2 }, FINGER = { 3, 4 }, WEAPON = { 5, 6 }, TWO_HANDED_WEAPON = { 5 },
 			SHIELD = { 6 }, GLIDER = { 7 },

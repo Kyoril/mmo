@@ -5,6 +5,9 @@
 #include "game_server/objects/game_bag_s.h"
 #include "shared/proto_data/items.pb.h"
 
+#include <algorithm>
+#include <limits>
+
 namespace mmo
 {
 	SlotManager::SlotManager(const ISlotManagerContext& context) noexcept
@@ -100,29 +103,65 @@ namespace mmo
 		return InventoryResult<void>::Success();
 	}
 
-	void SlotManager::ForEachBag(const BagCallback& callback) const noexcept
+	uint16 SlotManager::FindRealmBagSlots(
+		const proto::ItemEntry& entry,
+		const uint16 amount,
+		SlotAllocationResult& result) const noexcept
 	{
-		// Enumerates all possible bags
-		static constexpr std::array<uint8, 5> bags =
-		{
-			player_inventory_slots::Bag_0,
-			player_inventory_slots::Start + 0,
-			player_inventory_slots::Start + 1,
-			player_inventory_slots::Start + 2,
-			player_inventory_slots::Start + 3
-		};
-
-		for (const auto& bag : bags)
+		uint32 room = 0;
+		for (uint8 bag = player_realm_bag_slots::Start; bag < player_realm_bag_slots::End; ++bag)
 		{
 			uint8 slotStart = 0, slotEnd = 0;
 			if (!GetBagSlotRange(bag, slotStart, slotEnd))
 			{
-				continue;  // Skip this bag
+				continue;
 			}
 
-			if (!callback(bag, slotStart, slotEnd))
+			for (uint8 slot = slotStart; slot < slotEnd; ++slot)
 			{
-				break;  // Stop iteration requested by callback
+				const uint16 absoluteSlot = InventorySlot::FromRelative(bag, slot).GetAbsolute();
+				const auto item = m_context.GetItemAtSlot(absoluteSlot);
+				if (!item)
+				{
+					result.emptySlots.add(absoluteSlot);
+					room += entry.maxstack();
+				}
+				else if (item->GetEntry().id() == entry.id() && item->GetStackCount() < entry.maxstack())
+				{
+					result.usedCapableSlots.add(absoluteSlot);
+					room += entry.maxstack() - item->GetStackCount();
+				}
+			}
+		}
+
+		result.availableStacks = static_cast<uint16>(std::min<uint32>(room, std::numeric_limits<uint16>::max()));
+		return std::min(amount, result.availableStacks);
+	}
+
+	void SlotManager::ForEachBag(const BagCallback& callback) const noexcept
+	{
+		// Returns false if the callback wants no more bags
+		const auto visitBag = [this, &callback](const uint8 bag) -> bool
+		{
+			uint8 slotStart = 0, slotEnd = 0;
+			if (!GetBagSlotRange(bag, slotStart, slotEnd))
+			{
+				return true;  // Skip this bag
+			}
+
+			return callback(bag, slotStart, slotEnd);
+		};
+
+		if (!visitBag(player_inventory_slots::Bag_0))
+		{
+			return;
+		}
+
+		for (const uint8 bag : CarriedBagSlots)
+		{
+			if (!visitBag(bag))
+			{
+				return;
 			}
 		}
 	}

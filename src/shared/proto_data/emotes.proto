@@ -34,10 +34,14 @@ message EmoteEntry {
 	// Pose/PoseVariant only: clip played once on a voluntary stand-up (e.g. "SleepEnd").
 	// Skipped when the pose is cancelled by movement. Empty = blend straight to idle.
 	optional string animationend = 15;
+	// Words separated by spaces which find the emote in the search of the emote window (e.g. "greet hello").
+	optional string keywords = 16;
 
 	repeated LocalizedString textnotarget_loc = 200;
 	repeated LocalizedString texttarget_loc = 201;
 	repeated LocalizedString textself_loc = 202;
+	repeated LocalizedString name_loc = 203;
+	repeated LocalizedString keywords_loc = 204;
 }
 
 message Emotes {

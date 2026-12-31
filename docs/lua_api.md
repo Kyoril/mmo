@@ -559,10 +559,58 @@ The following bindings are exposed by the FrameUI system (`src/shared/frame_ui/f
 **Returns:** number - The number of slots in the container  
 **Description:** Returns the number of slots in the specified container.
 
+### GetNumBagSlots
+**Parameters:** None  
+**Returns:** number - 4 to 8  
+**Description:** Returns how many bag slots of the character are unlocked.
+
+### GetNumRealmBagSlots
+**Parameters:** None  
+**Returns:** number - 0 to 4  
+**Description:** Returns how many realm bag slots are unlocked. All characters of the account on this realm share them.
+
+### GetBagSlotId
+**Parameters:** `index` (number) - Index of the bag slot, from 0  
+**Returns:** number - The combined slot ID of the slot the bag itself lies in, or -1 beyond the last slot  
+**Description:** Returns the slot of one of the character's bags. It does not check whether the slot is unlocked. The slots in the bag are `(slotId % 256) * 256 + slot`, with `slot` from 0.
+
+### GetRealmBagSlotId
+**Parameters:** `index` (number) - Index of the realm bag slot, from 0  
+**Returns:** number - The combined slot ID of the slot the bag itself lies in, or -1 beyond the last slot  
+**Description:** The same as `GetBagSlotId` for realm bags.
+
+### GetSlotContainerSize
+**Parameters:** `slotId` (number) - The combined slot ID of a bag, e.g. from `GetBagSlotId`  
+**Returns:** number - The number of slots in the bag, or 0 if there is no bag in the slot  
+**Description:** Returns the size of the bag in the specified slot. Unlike `GetContainerNumSlots` it works for all bags: those of the character, realm bags and bank bags.
+
+### GetNextBagSlotPrice
+**Parameters:** `kind` (number) - `BAG_SLOT_CHARACTER` or `BAG_SLOT_REALM`  
+**Returns:** number - The price in copper, or 0 if all slots of this kind are bought  
+**Description:** Returns the price of the next bag slot.
+
+### BuyBagSlot
+**Parameters:** `kind` (number) - `BAG_SLOT_CHARACTER` or `BAG_SLOT_REALM`  
+**Returns:** None  
+**Description:** Buys the next bag slot, without asking for confirmation. If it fails, `GAME_ERROR` is raised with `ERR_BAG_SLOT_ALL_BOUGHT`, `ERR_BAG_SLOT_NOT_ENOUGH_MONEY` or `ERR_BAG_SLOT_NOT_NOW` (the character is dead or not in the world).
+
+### IsLootToRealmBags
+**Parameters:** None  
+**Returns:** boolean  
+**Description:** Returns whether looted items go into the realm bags first. The setting belongs to the account on this realm.
+
+### SetLootToRealmBags
+**Parameters:** `enabled` (boolean) - Whether looted items go into the realm bags first  
+**Returns:** None  
+**Description:** Changes the setting. Does nothing without a realm bag slot.
+
+### Bag slot events
+`BAG_SLOTS_CHANGED` is raised when the number of unlocked bag slots or realm bag slots changes. It can come twice for one purchase. When a bag is put into a bag slot, taken out or replaced, `EQUIPMENT_CHANGED` is raised, for realm bags and additional bags as well. A window that shows the bags listens to both.
+
 ### GetItemCount
 **Parameters:** `id` (number) - The item ID  
-**Returns:** number - The count of the item in the player's inventory  
-**Description:** Returns the count of the specified item in the player's inventory.
+**Returns:** number - The count of the item in the player's possession  
+**Description:** Returns how many of the specified item the player owns: worn, carried, in the bank and in the realm bags.
 
 ### PickupSpell
 **Parameters:** `spell` (number) - The spell ID  
@@ -625,6 +673,16 @@ The following bindings are exposed by the FrameUI system (`src/shared/frame_ui/f
 **Parameters:** `message` (string) - The message to send, `type` (string) - The type of chat message, `target` (string, optional) - The target for whisper or channel messages  
 **Returns:** None  
 **Description:** Sends a chat message of the specified type to the specified target.
+
+### GetNumEmotes
+**Returns:** `number` - How many emotes the player character knows
+
+### GetEmoteInfo
+**Parameters:** `index` (number) - Position among the known emotes, from 1  
+**Returns:** `table` or `nil` - `id`, `name` and `keywords` in the language of the client, `icon`, `type` (`emote_type`),
+`command` (first chat command without slash, empty if there is none), `commands` (all of them, separated by spaces)  
+**Description:** The same table comes from `GetActionButtonEmote(slot)`, `GetQuestRewardEmote()` and
+`GetQuestInfoRewardEmote(quest)`. The emote window sorts it into categories by `type` (`EmoteCatalog.lua`).
 
 ## Guild Functions
 

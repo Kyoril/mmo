@@ -9,6 +9,7 @@
 #include "auth_protocol/auth_protocol.h"
 #include "base/big_number.h"
 #include "base/signal.h"
+#include "game/bag_slots.h"
 #include "game/character_view.h"
 #include "game/movement_type.h"
 
@@ -542,6 +543,14 @@ namespace mmo
 		/// Sends a packet to the server indicating that the player wants to purchase the next bank bag slot.
 		///	@param bankerGuid The guid of the banker npc the player is interacting with.
 		void BuyBankBagSlot(uint64 bankerGuid);
+
+		/// Asks the server for the next additional bag slot or realm bag slot.
+		///	@param kind The kind of the slot.
+		///	@param boughtCount How many slots of this kind the client believes to be bought already.
+		void BuyBagSlot(bag_slot_kind::Type kind, uint8 boughtCount);
+
+		/// Tells the server whether looted items should go into the realm bags first.
+		void SetLootToRealmBags(bool enabled);
 
 		/// Requests the mail list from the realm.
 		void MailListRequest();

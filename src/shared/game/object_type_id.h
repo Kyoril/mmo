@@ -418,6 +418,21 @@ namespace mmo
 			/// @brief float change of the breath per second, negative under water (one uint32 slot).
 			BreathRate,
 
+			/// @brief 64 bit guids of the bags in the additional bag slots (player_extra_bag_slots).
+			ExtraBagSlot_1,
+
+			/// @brief 64 bit guids of the bags in the realm bag slots (player_realm_bag_slots).
+			RealmBagSlot_1 = ExtraBagSlot_1 + player_extra_bag_slots::Count_ * 2,
+
+			/// @brief 32 bit number of unlocked additional bag slots.
+			ExtraBagSlotCount = RealmBagSlot_1 + player_realm_bag_slots::Count_ * 2,
+
+			/// @brief 32 bit number of unlocked realm bag slots.
+			RealmBagSlotCount,
+
+			/// @brief 32 bit, 1 if looted items go into the realm bags first.
+			LootToRealmBags,
+
 			// Field count
 			PlayerFieldCount,
 		};

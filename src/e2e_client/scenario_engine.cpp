@@ -2,6 +2,7 @@
 
 #include "scenario_engine.h"
 #include "scenario_transcript.h"
+#include "bot_core/io_poll.h"
 #include "bot_core/secondary_login_session.h"
 
 #include "base/clock.h"
@@ -31,6 +32,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <thread>
 
 namespace mmo
 {
@@ -129,6 +131,19 @@ namespace mmo
 			throw std::runtime_error(message);
 		}
 
+		/// Ends the scenario if the connection is lost or its time is over.
+		void checkSession()
+		{
+			if (g_runtime->session->IsStopRequested())
+			{
+				abortScenario(bot_exit_code::Disconnected, "connection to the server was lost");
+			}
+			if (std::chrono::steady_clock::now() >= g_runtime->deadline)
+			{
+				abortScenario(bot_exit_code::Timeout, "scenario watchdog timeout exceeded");
+			}
+		}
+
 		/// One pump step that also enforces the global watchdog and connection health.
 		void pumpChecked()
 		{
@@ -142,14 +157,7 @@ namespace mmo
 				g_runtime->secondSession->Pump();
 			}
 
-			if (session.IsStopRequested())
-			{
-				abortScenario(bot_exit_code::Disconnected, "connection to the server was lost");
-			}
-			if (std::chrono::steady_clock::now() >= g_runtime->deadline)
-			{
-				abortScenario(bot_exit_code::Timeout, "scenario watchdog timeout exceeded");
-			}
+			checkSession();
 		}
 
 		std::string guidToString(const uint64 guid)
@@ -470,6 +478,47 @@ namespace mmo
 				pumpChecked();
 			}
 			return entries > 0;
+		}
+
+		/// Logs out and enters the world with another character of the account, which is created if it does not exist. Like a
+		/// player it tries again while the realm answers that a character is still being saved.
+		bool luaPlayCharacter(const std::string& name, const uint32 timeoutMs)
+		{
+			BotSession& session = *g_runtime->session;
+			const auto start = std::chrono::steady_clock::now();
+			const auto until = start + std::chrono::milliseconds(timeoutMs);
+			bool isInWorld = false;
+			uint32 refusals = 0;
+			const scoped_connection entered { session.GetRealm().VerifyNewWorld.connect([&isInWorld](uint32, Vector3, float) { isInWorld = true; }) };
+
+			session.SwitchCharacter(name);
+			while (!isInWorld && std::chrono::steady_clock::now() < until)
+			{
+				// Without the sleep of a pump, so that the next character enters while the realm is busy with the last one.
+				PollRestarting(session.GetIoService());
+				session.Update();
+				std::this_thread::yield();
+				if (session.IsStopRequested() && session.GetFailureStage() == bot_failure_stage::EnterWorld &&
+					session.GetEnterWorldFailure() != game::player_login_response::CharacterBeingSaved)
+				{
+					abortScenario(bot_exit_code::ScenarioFailed, "PlayCharacter: the realm does not let " + name +
+						" into the world, player_login_response " + std::to_string(session.GetEnterWorldFailure()));
+				}
+				if (session.IsStopRequested() && session.GetFailureStage() == bot_failure_stage::EnterWorld)
+				{
+					++refusals;
+					session.SwitchCharacter(name);
+				}
+				checkSession();
+			}
+
+			if (g_runtime->transcript)
+			{
+				const auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
+				g_runtime->transcript->Event("play_character", { { "name", name }, { "result", isInWorld ? "in_world" : "timeout" },
+					{ "refusals", refusals }, { "ms", duration.count() } });
+			}
+			return isInWorld;
 		}
 
 		void luaExpectDisconnect()
@@ -1289,6 +1338,55 @@ namespace mmo
 			}
 		}
 
+		bag_slot_kind::Type bagSlotKind(const std::string& kind)
+		{
+			if (kind == "character")
+			{
+				return bag_slot_kind::Character;
+			}
+			if (kind == "realm")
+			{
+				return bag_slot_kind::Realm;
+			}
+			abortScenario(bot_exit_code::ScenarioFailed, "a kind of bag slots is \"character\" or \"realm\", not \"" + kind + "\"");
+		}
+
+		int32 luaGetBagSlotCount(const std::string& kind)
+		{
+			const bag_slot_kind::Type slotKind = bagSlotKind(kind);
+			const BotUnit* selfUnit = self();
+			return selfUnit ? static_cast<int32>(selfUnit->GetBagSlotCount(slotKind)) : -1;
+		}
+
+		void luaSetLootToRealmBags(const bool enabled)
+		{
+			g_runtime->session->GetRealm().SetLootToRealmBags(enabled);
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("SetLootToRealmBags", { { "enabled", enabled } });
+			}
+		}
+
+		bool luaIsLootToRealmBags()
+		{
+			const BotUnit* selfUnit = self();
+			return selfUnit && selfUnit->IsLootToRealmBags();
+		}
+
+		void luaBuyBagSlot(const std::string& kind, const uint32 expectedCount)
+		{
+			g_runtime->session->GetRealm().BuyBagSlot(bagSlotKind(kind), static_cast<uint8>(expectedCount));
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("BuyBagSlot", { { "kind", kind }, { "expected_count", expectedCount } });
+			}
+		}
+
+		int32 luaLastBuyBagSlotResult()
+		{
+			return g_runtime->session->GetRealm().GetLastBuyBagSlotResult();
+		}
+
 		int32 luaGetXp()
 		{
 			const BotUnit* selfUnit = self();
@@ -1392,8 +1490,9 @@ namespace mmo
 
 		/// The living creature of an entry closest to a position, for places with several of one
 		/// entry (a field of strayed sows): FindUnitByEntry yields whichever the client met first,
-		/// which may well stand out of reach.
-		std::string luaFindNearestUnitByEntry(const uint32 entry, const float x, const float y, const float z)
+		/// which may well stand out of reach. ignored is a table with the guids to look past as keys,
+		/// for creatures that already come along and may stand closer than the one that is wanted.
+		std::string luaFindNearestUnitByEntry(const uint32 entry, const float x, const float y, const float z, const luabind::object& ignored)
 		{
 			const Vector3 position(x, y, z);
 			std::string result;
@@ -1408,8 +1507,14 @@ namespace mmo
 					const float distSqr = (unit.GetPosition() - position).GetSquaredLength();
 					if (distSqr < nearestSqr)
 					{
+						const std::string guid = guidToString(unit.GetGuid());
+						if (isObjectTruthy(luabind::object(ignored[guid])))
+						{
+							return;
+						}
+
 						nearestSqr = distSqr;
-						result = guidToString(unit.GetGuid());
+						result = guid;
 					}
 				});
 			return result;
@@ -1972,6 +2077,45 @@ namespace mmo
 		{
 			const BotItemState* item = backpackItem(packIndex, "GetBackpackItemCount");
 			return item ? static_cast<int32>(std::max(item->stackCount, 1u)) : 0;
+		}
+
+		/// The item id in a slot, 0 if it is empty, -1 if the server has named an item there but not described it yet.
+		int32 luaGetItemAt(const uint32 bag, const uint32 slot)
+		{
+			const BotObjectManager& objects = g_runtime->session->GetRealm().GetObjectManager();
+			uint64 guid = 0;
+			if (bag == player_inventory_slots::Bag_0)
+			{
+				guid = objects.GetSelfInventorySlot(static_cast<uint8>(slot));
+			}
+			else if (const uint64 bagGuid = objects.GetSelfInventorySlot(static_cast<uint8>(bag)); bagGuid != 0)
+			{
+				const BotItemState* container = objects.GetItem(bagGuid);
+				if (!container)
+				{
+					return -1;
+				}
+				guid = slot < container->slots.size() ? container->slots[slot] : 0;
+			}
+
+			if (guid == 0)
+			{
+				return 0;
+			}
+			const BotItemState* item = objects.GetItem(guid);
+			return item ? static_cast<int32>(item->entry) : -1;
+		}
+
+		/// Moves an item between any two slots. Sent unchecked, so a scenario can also test what the server refuses.
+		void luaMoveItem(const uint32 srcBag, const uint32 srcSlot, const uint32 dstBag, const uint32 dstSlot)
+		{
+			g_runtime->session->GetRealm().SwapItem(static_cast<uint8>(srcBag), static_cast<uint8>(srcSlot),
+				static_cast<uint8>(dstBag), static_cast<uint8>(dstSlot));
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("MoveItem",
+					{ { "src_bag", srcBag }, { "src_slot", srcSlot }, { "dst_bag", dstBag }, { "dst_slot", dstSlot } });
+			}
 		}
 
 		/// Splits count items off a backpack stack into another backpack slot (both 0-based). Sent
@@ -3038,6 +3182,7 @@ namespace mmo
 				luabind::def_lambda("LastEnterWorldFailure", &luaLastEnterWorldFailure),
 				luabind::def_lambda("TryReconnectImpl", &luaTryReconnect),
 				luabind::def_lambda("ReloginImpl", &luaRelogin),
+				luabind::def_lambda("PlayCharacterImpl", &luaPlayCharacter),
 				luabind::def_lambda("ExpectDisconnect", &luaExpectDisconnect),
 				luabind::def_lambda("IsDisconnected", &luaIsDisconnected),
 				luabind::def_lambda("LastKickReason", &luaLastKickReason),
@@ -3132,6 +3277,13 @@ namespace mmo
 				luabind::def_lambda("GetMoney", &luaGetMoney),
 				luabind::def_lambda("GetBankBagSlotCount", &luaGetBankBagSlotCount),
 				luabind::def_lambda("BuyBankBagSlot", &luaBuyBankBagSlot),
+				luabind::def_lambda("GetBagSlotCount", &luaGetBagSlotCount),
+				luabind::def_lambda("BuyBagSlot", &luaBuyBagSlot),
+				luabind::def_lambda("SetLootToRealmBags", &luaSetLootToRealmBags),
+				luabind::def_lambda("IsLootToRealmBags", &luaIsLootToRealmBags),
+				luabind::def_lambda("LastBuyBagSlotResult", &luaLastBuyBagSlotResult),
+				luabind::def_lambda("GetItemAt", &luaGetItemAt),
+				luabind::def_lambda("MoveItem", &luaMoveItem),
 				luabind::def_lambda("GetXp", &luaGetXp),
 				luabind::def_lambda("GetNextLevelXp", &luaGetNextLevelXp),
 				luabind::def_lambda("GetStandState", &luaGetStandState),
@@ -3288,6 +3440,7 @@ namespace mmo
 			function LoginElsewhere(timeoutMs) return LoginElsewhereImpl(timeoutMs or 15000) end
 			function TryReconnect(timeoutMs) return TryReconnectImpl(timeoutMs or 30000) end
 			function Relogin(whileEntering, timeoutMs) return ReloginImpl(whileEntering or false, timeoutMs or 30000) end
+			function PlayCharacter(name, timeoutMs) return PlayCharacterImpl(name, timeoutMs or 60000) end
 			function Reconnect(timeoutMs) return ReconnectImpl(timeoutMs or 30000) end
 
 			function FindUnitByEntry(entry)
@@ -3296,8 +3449,8 @@ namespace mmo
 				return guid
 			end
 
-			function FindNearestUnitByEntry(entry, x, y, z)
-				local guid = FindNearestUnitByEntryImpl(entry, x, y, z)
+			function FindNearestUnitByEntry(entry, x, y, z, ignored)
+				local guid = FindNearestUnitByEntryImpl(entry, x, y, z, ignored or {})
 				if guid == "" then return nil end
 				return guid
 			end

@@ -5,6 +5,7 @@
 #include "version.h"
 #include "game/field_map.h"
 #include "game/group.h"
+#include "game/inventory_fields.h"
 #include "game/loot.h"
 #include "game/movement_info.h"
 #include "game/object_type_id.h"
@@ -148,6 +149,7 @@ namespace mmo
 			m_petSpells = game::PetSpellsData();
 			m_petSpellsPackets = 0;
 			m_lastPetResult = -1;
+			m_lastBuyBagSlotResult = -1;
 
 			// Accept LogonChallenge packets from here on
 			RegisterPacketHandler(game::realm_client_packet::AuthChallenge, *this, &BotRealmConnector::OnAuthChallenge);
@@ -675,6 +677,7 @@ namespace mmo
 		RegisterPacketHandler(game::realm_client_packet::MoveFear, *this, &BotRealmConnector::OnMovementControl);
 		RegisterPacketHandler(game::realm_client_packet::MoveDisorient, *this, &BotRealmConnector::OnMovementControl);
 		RegisterPacketHandler(game::realm_client_packet::InventoryError, *this, &BotRealmConnector::OnInventoryError);
+		RegisterPacketHandler(game::realm_client_packet::BuyBagSlotResult, *this, &BotRealmConnector::OnBuyBagSlotResult);
 		RegisterPacketHandler(game::realm_client_packet::QuestGiverStatus, *this, &BotRealmConnector::OnQuestGiverStatus);
 		RegisterPacketHandler(game::realm_client_packet::QuestGiverQuestList, *this, &BotRealmConnector::OnQuestGiverQuestList);
 		RegisterPacketHandler(game::realm_client_packet::QuestGiverQuestDetails, *this, &BotRealmConnector::OnQuestGiverQuestDetails);
@@ -1652,6 +1655,20 @@ namespace mmo
 		});
 	}
 
+	void BotRealmConnector::SwapItem(const uint8 srcBag, const uint8 srcSlot, const uint8 dstBag, const uint8 dstSlot)
+	{
+		sendSinglePacket([srcBag, srcSlot, dstBag, dstSlot](game::OutgoingPacket& packet)
+		{
+			packet.Start(game::client_realm_packet::SwapItem);
+			packet
+				<< io::write<uint8>(srcBag)
+				<< io::write<uint8>(srcSlot)
+				<< io::write<uint8>(dstBag)
+				<< io::write<uint8>(dstSlot);
+			packet.Finish();
+		});
+	}
+
 	void BotRealmConnector::SplitItem(const uint8 srcBag, const uint8 srcSlot, const uint8 dstBag, const uint8 dstSlot, const uint8 count)
 	{
 		sendSinglePacket([srcBag, srcSlot, dstBag, dstSlot, count](game::OutgoingPacket& packet)
@@ -2507,18 +2524,18 @@ namespace mmo
 			unit.SetPower(powerType, power, maxPower);
 		}
 
-		// The bot's own equipment, bag and backpack slots. Only its own player object carries
+		// The slots of the bot's own main bag: equipment, backpack, all kinds of bags and so on. Only its own player object carries
 		// them; for everyone else the server leaves them out.
 		if (typeId == ObjectTypeId::Player && guid == m_selectedCharacterGuid)
 		{
-			for (uint32 slot = 0; slot < player_inventory_pack_slots::End; ++slot)
+			for (uint8 slot = 0; slot < player_realm_bag_slots::End; ++slot)
 			{
-				const uint32 field = object_fields::InvSlotHead + slot * 2;
+				const uint32 field = GetInventorySlotField(slot);
 				const auto low = static_cast<FieldMap<uint32>::FieldIndexType>(field);
 				const auto high = static_cast<FieldMap<uint32>::FieldIndexType>(field + 1);
 				if (creation || fieldMap.IsFieldMarkedAsChanged(low) || fieldMap.IsFieldMarkedAsChanged(high))
 				{
-					m_objectManager.SetSelfInventorySlot(static_cast<uint8>(slot), fieldMap.GetFieldValue<uint64>(low));
+					m_objectManager.SetSelfInventorySlot(slot, fieldMap.GetFieldValue<uint64>(low));
 				}
 			}
 		}
@@ -2558,6 +2575,21 @@ namespace mmo
 			(creation || fieldMap.IsFieldMarkedAsChanged(object_fields::BankBagSlotCount)))
 		{
 			unit.SetBankBagSlotCount(fieldMap.GetFieldValue<uint32>(object_fields::BankBagSlotCount));
+		}
+		if (typeId == ObjectTypeId::Player &&
+			(creation || fieldMap.IsFieldMarkedAsChanged(object_fields::ExtraBagSlotCount)))
+		{
+			unit.SetBagSlotCount(bag_slot_kind::Character, fieldMap.GetFieldValue<uint32>(object_fields::ExtraBagSlotCount));
+		}
+		if (typeId == ObjectTypeId::Player &&
+			(creation || fieldMap.IsFieldMarkedAsChanged(object_fields::RealmBagSlotCount)))
+		{
+			unit.SetBagSlotCount(bag_slot_kind::Realm, fieldMap.GetFieldValue<uint32>(object_fields::RealmBagSlotCount));
+		}
+		if (typeId == ObjectTypeId::Player &&
+			(creation || fieldMap.IsFieldMarkedAsChanged(object_fields::LootToRealmBags)))
+		{
+			unit.SetLootToRealmBags(fieldMap.GetFieldValue<uint32>(object_fields::LootToRealmBags) != 0);
 		}
 
 		// Experience fields are player-only and used by scenario assertions.
@@ -4443,6 +4475,20 @@ namespace mmo
 		return PacketParseResult::Pass;
 	}
 
+	PacketParseResult BotRealmConnector::OnBuyBagSlotResult(game::IncomingPacket& packet)
+	{
+		uint8 kind = 0;
+		uint8 result = 0;
+		uint8 count = 0;
+		if (!(packet >> io::read<uint8>(kind) >> io::read<uint8>(result) >> io::read<uint8>(count)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		m_lastBuyBagSlotResult = result;
+		return PacketParseResult::Pass;
+	}
+
 	void BotRealmConnector::CheatGodmode(const bool enable)
 	{
 		sendSinglePacket([enable](game::OutgoingPacket& packet) {
@@ -4491,6 +4537,29 @@ namespace mmo
 				packet.Finish();
 				});
 		}
+	}
+
+	void BotRealmConnector::SetLootToRealmBags(const bool enabled)
+	{
+		sendSinglePacket([enabled](game::OutgoingPacket& packet)
+		{
+			packet.Start(game::client_realm_packet::SetLootToRealmBags);
+			packet << io::write<uint8>(enabled ? 1 : 0);
+			packet.Finish();
+		});
+	}
+
+	void BotRealmConnector::BuyBagSlot(const bag_slot_kind::Type kind, const uint8 expectedCount)
+	{
+		m_lastBuyBagSlotResult = -1;
+		sendSinglePacket([kind, expectedCount](game::OutgoingPacket& packet)
+		{
+			packet.Start(game::client_realm_packet::BuyBagSlot);
+			packet
+				<< io::write<uint8>(kind)
+				<< io::write<uint8>(expectedCount);
+			packet.Finish();
+		});
 	}
 
 	void BotRealmConnector::CheatResetCooldowns()

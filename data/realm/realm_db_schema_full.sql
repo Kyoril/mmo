@@ -42,6 +42,7 @@ CREATE TABLE `characters` (
   `session_number` bigint unsigned NOT NULL DEFAULT '0',
   `session_node` bigint unsigned NOT NULL DEFAULT '0',
   `session_played` bigint unsigned NOT NULL DEFAULT '0',
+  `extra_bag_slots` tinyint unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   UNIQUE KEY `UNIQUE_NAME` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_german1_ci;
@@ -119,6 +120,50 @@ CREATE TABLE `account_tutorial_lessons` (
   `lesson_id` smallint unsigned NOT NULL,
   PRIMARY KEY (`account_id`,`lesson_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+/*Table structure for tables `character_extra_bag_items`, `account_bags` and `account_bag_items` */
+
+DROP TABLE IF EXISTS `character_extra_bag_items`;
+
+CREATE TABLE `character_extra_bag_items` (
+  `owner` bigint unsigned NOT NULL COMMENT 'GUID of the character who owns this item.',
+  `entry` int unsigned NOT NULL COMMENT 'Entry of the item template.',
+  `slot` smallint unsigned NOT NULL COMMENT 'Slot of this item.',
+  `creator` bigint unsigned DEFAULT NULL COMMENT 'GUID of the creator of this item (NULL if unknown)',
+  `count` smallint unsigned NOT NULL DEFAULT '1' COMMENT 'Number of items',
+  `durability` smallint unsigned NOT NULL DEFAULT '0' COMMENT 'Item''s durability (if this item has any durability).',
+  `flags` int unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY (`owner`,`slot`),
+  KEY `owner_field` (`owner`),
+  KEY `creator_field` (`creator`),
+  CONSTRAINT `character_extra_bag_items_ibfk_1` FOREIGN KEY (`owner`) REFERENCES `characters` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `character_extra_bag_items_ibfk_2` FOREIGN KEY (`creator`) REFERENCES `characters` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_german1_ci;
+
+DROP TABLE IF EXISTS `account_bags`;
+
+CREATE TABLE `account_bags` (
+  `account_id` bigint unsigned NOT NULL,
+  `slots` tinyint unsigned NOT NULL DEFAULT '0' COMMENT 'Unlocked realm bag slots.',
+  `holder` bigint unsigned NOT NULL DEFAULT '0' COMMENT 'GUID of the character that has the realm bags, 0 if none.',
+  `loot_to_realm_bags` tinyint unsigned NOT NULL DEFAULT '0' COMMENT 'Whether looted items go into the realm bags first.',
+  PRIMARY KEY (`account_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+DROP TABLE IF EXISTS `account_bag_items`;
+
+CREATE TABLE `account_bag_items` (
+  `account_id` bigint unsigned NOT NULL COMMENT 'Account whose characters own this item.',
+  `entry` int unsigned NOT NULL COMMENT 'Entry of the item template.',
+  `slot` smallint unsigned NOT NULL COMMENT 'Slot of this item.',
+  `creator` bigint unsigned DEFAULT NULL COMMENT 'GUID of the creator of this item (NULL if unknown)',
+  `count` smallint unsigned NOT NULL DEFAULT '1' COMMENT 'Number of items',
+  `durability` smallint unsigned NOT NULL DEFAULT '0' COMMENT 'Item''s durability (if this item has any durability).',
+  `flags` int unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY (`account_id`,`slot`),
+  KEY `creator_field` (`creator`),
+  CONSTRAINT `account_bag_items_ibfk_1` FOREIGN KEY (`creator`) REFERENCES `characters` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_german1_ci;
 
 /*Table structure for table `world` */
 
@@ -240,6 +285,8 @@ INSERT INTO `history` (`id`) VALUES ('20261225_2_account_deletion');
 INSERT INTO `history` (`id`) VALUES ('20261226_1_character_session');
 INSERT INTO `history` (`id`) VALUES ('20261227_1_mail_drafts');
 INSERT INTO `history` (`id`) VALUES ('20261228_1_hub_returns');
+INSERT INTO `history` (`id`) VALUES ('20261230_1_bag_slots');
+INSERT INTO `history` (`id`) VALUES ('20261231_1_realm_bag_loot');
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

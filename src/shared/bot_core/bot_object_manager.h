@@ -4,6 +4,7 @@
 
 #include "bot_unit.h"
 #include "base/signal.h"
+#include "game/item.h"
 #include "game/quest.h"
 
 #include <functional>
@@ -292,8 +293,8 @@ namespace mmo
 		void SetItem(const BotItemState& item);
 
 		/// @brief Records which item sits in one of the bot's own inventory slots.
-		/// @param slot Absolute slot within the main bag: equipment 0-18, bag slots 19-22,
-		///        backpack 23-38.
+		/// @param slot Slot of the main bag (player_equipment_slots, player_inventory_pack_slots, CarriedBagSlots,
+		///        player_realm_bag_slots and so on).
 		/// @param itemGuid The item there, or 0 for an empty slot.
 		void SetSelfInventorySlot(uint8 slot, uint64 itemGuid);
 
@@ -413,7 +414,7 @@ namespace mmo
 		std::unordered_map<uint64, BotItemState> m_items;
 
 		/// Item guids in the bot's own equipment, bag and backpack slots, indexed by absolute slot.
-		std::array<uint64, 39> m_selfInventorySlots {};
+		std::array<uint64, player_realm_bag_slots::End> m_selfInventorySlots {};
 
 		/// The bot's own quest log slots.
 		std::array<QuestField, MaxQuestLogSize> m_selfQuestLog {};

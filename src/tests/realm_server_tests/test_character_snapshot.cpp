@@ -8,11 +8,14 @@
 #include "realm_server/sessions/character_snapshot.h"
 #include "game_server/objects/game_player_s.h"
 #include "base/timer_queue.h"
+#include "binary_io/container_source.h"
+#include "binary_io/vector_sink.h"
 #include "shared/proto_data/project.h"
 #include "asio/io_service.hpp"
 
 #include <memory>
 #include <set>
+#include <vector>
 
 using namespace mmo;
 
@@ -24,7 +27,7 @@ namespace
 	}
 }
 
-TEST_CASE("A snapshot carries bank slots, emotes, mood and poses", "[character_snapshot]")
+TEST_CASE("A snapshot carries bag and bank slots, emotes, mood and poses", "[character_snapshot]")
 {
 	asio::io_service io;
 	TimerQueue timers{ io };
@@ -35,6 +38,9 @@ TEST_CASE("A snapshot carries bank slots, emotes, mood and poses", "[character_s
 	const auto character = std::make_shared<GamePlayerS>(project, timers);
 	character->Initialize();
 	character->Set<uint32>(object_fields::BankBagSlotCount, 3);
+	character->Set<uint32>(object_fields::ExtraBagSlotCount, 2);
+	character->Set<uint32>(object_fields::RealmBagSlotCount, 4);
+	character->Set<uint32>(object_fields::LootToRealmBags, 1);
 	character->Set<uint32>(object_fields::MoodEmote, 11);
 	character->Set<uint32>(object_fields::IdlePoseEmote, 12);
 	character->Set<uint32>(object_fields::SitPoseEmote, 13);
@@ -46,6 +52,9 @@ TEST_CASE("A snapshot carries bank slots, emotes, mood and poses", "[character_s
 	ApplyCharacterSnapshot(data, *character, 0);
 
 	CHECK(data.bankBagSlotCount == 3);
+	CHECK(data.extraBagSlotCount == 2);
+	CHECK(data.realmBagSlotCount == 4);
+	CHECK(data.lootToRealmBags);
 	CHECK(data.moodEmote == 11);
 	CHECK(data.idlePoseEmote == 12);
 	CHECK(data.sitPoseEmote == 13);
@@ -91,4 +100,41 @@ TEST_CASE("A snapshot carries money, experience, powers and home", "[character_s
 	CHECK(data.maxMana == 8);
 	CHECK(data.bindMap == 2);
 	CHECK(data.bindPosition == Vector3(1.0f, 2.0f, 3.0f));
+}
+
+TEST_CASE("A world node gets the bag slots and what is in the realm bags", "[character_snapshot]")
+{
+	ItemData item;
+	item.entry = 5;
+	item.slot = (player_realm_bag_slots::Start << 8) | 2;
+	item.stackCount = 7;
+
+	CharacterData sent;
+	sent.bankBagSlotCount = 1;
+	sent.extraBagSlotCount = 2;
+	sent.realmBagSlotCount = 3;
+	sent.lootToRealmBags = true;
+	sent.items = { item };
+	sent.sleepPoseEmote = 14;
+
+	std::vector<char> buffer;
+	io::VectorSink sink(buffer);
+	io::Writer writer(sink);
+	writer << sent;
+
+	CharacterData received;
+	io::ContainerSource source(buffer);
+	io::Reader reader(source);
+	REQUIRE(reader >> received);
+
+	CHECK(received.bankBagSlotCount == 1);
+	CHECK(received.extraBagSlotCount == 2);
+	CHECK(received.realmBagSlotCount == 3);
+	CHECK(received.lootToRealmBags);
+	REQUIRE(received.items.size() == 1);
+	CHECK(received.items[0].slot == item.slot);
+	CHECK(received.items[0].stackCount == 7);
+
+	// Comes after the slots.
+	CHECK(received.sleepPoseEmote == 14);
 }

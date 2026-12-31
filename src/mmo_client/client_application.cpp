@@ -41,6 +41,7 @@
 #include "systems/trainer_client.h"
 #include "systems/vendor_client.h"
 #include "systems/bank_client.h"
+#include "systems/bag_slot_client.h"
 #include "systems/mail_client.h"
 #include "ui/minimap.h"
 #include "ui/world_map.h"
@@ -268,6 +269,7 @@ namespace mmo
 		context.lootClient = std::make_unique<LootClient>(realmConnector, context.clientCache->GetItemCache());
 		context.vendorClient = std::make_unique<VendorClient>(realmConnector, context.clientCache->GetItemCache());
 		context.bankClient = std::make_unique<BankClient>(realmConnector);
+		context.bagSlotClient = std::make_unique<BagSlotClient>(realmConnector);
 		context.mailClient = std::make_unique<MailClient>(realmConnector, context.clientCache->GetItemCache());
 		context.trainerClient = std::make_unique<TrainerClient>(realmConnector, context.project->spells, context.project->talents);
 		context.inventoryClient = std::make_unique<InventoryClient>(realmConnector);
@@ -305,6 +307,7 @@ namespace mmo
 		context.minimap->RegisterScriptFunctions(&context.gameScript->GetLuaState());
 		context.worldMap->RegisterScriptFunctions(&context.gameScript->GetLuaState());
 		context.bankClient->RegisterScriptFunctions(&context.gameScript->GetLuaState());
+		context.bagSlotClient->RegisterScriptFunctions(&context.gameScript->GetLuaState());
 		context.mailClient->RegisterScriptFunctions(&context.gameScript->GetLuaState());
 		context.subsystemClient->RegisterScriptFunctions(&context.gameScript->GetLuaState());
 		context.bugReportClient->RegisterScriptFunctions(&context.gameScript->GetLuaState());
@@ -417,6 +420,7 @@ namespace mmo
 		if (context.lootClient) context.lootClient->Shutdown();
 		if (context.vendorClient) context.vendorClient->Shutdown();
 		if (context.bankClient) context.bankClient->Shutdown();
+		if (context.bagSlotClient) context.bagSlotClient->Shutdown();
 		if (context.mailClient) context.mailClient->Shutdown();
 		if (context.trainerClient) context.trainerClient->Shutdown();
 		if (context.inventoryClient) context.inventoryClient->Shutdown();
@@ -432,6 +436,7 @@ namespace mmo
 
 		context.vendorClient.reset();
 		context.bankClient.reset();
+		context.bagSlotClient.reset();
 		context.mailClient.reset();
 		context.lootClient.reset();
 		context.trainerClient.reset();

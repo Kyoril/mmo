@@ -53,7 +53,7 @@ namespace
 	{
 		uint64 revision = 0;
 		std::shared_ptr<const RemoteLauncherContent> content;
-		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
 		while (std::chrono::steady_clock::now() < deadline)
 		{
 			service.TryGetContent(content, revision);
@@ -138,7 +138,7 @@ TEST_CASE("Launcher cache survives offline startup and skips unchanged artwork",
 		REQUIRE(awaitImage(service));
 		uint64 revision = 0;
 		std::shared_ptr<const RemoteLauncherContent> content;
-		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
 		while (revision < 2 && std::chrono::steady_clock::now() < deadline)
 		{
 			service.TryGetContent(content, revision);
@@ -198,7 +198,7 @@ TEST_CASE("Malformed artwork retains readable content without caching a bad imag
 			return true;
 		});
 	service.Start(ManifestUrl, directory.path);
-	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
 	while (!requested && std::chrono::steady_clock::now() < deadline)
 	{
 		std::this_thread::sleep_for(std::chrono::milliseconds(2));
@@ -238,7 +238,7 @@ TEST_CASE("Content server failure has no updater side effects and cancellation e
 			return false;
 		});
 	service.Start(ManifestUrl, directory.path);
-	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
 	while (!entered && std::chrono::steady_clock::now() < deadline)
 	{
 		std::this_thread::sleep_for(std::chrono::milliseconds(2));

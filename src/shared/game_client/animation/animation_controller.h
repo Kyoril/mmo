@@ -11,6 +11,7 @@
 #include "animation_binding.h"
 #include "animation_context.h"
 #include "animation_layers.h"
+#include "idle_pose_timer.h"
 
 namespace mmo
 {
@@ -144,7 +145,10 @@ namespace mmo
 		void SetSpecialIdleClip(const String& clipName);
 
 		/// @brief Restarts the stationary-idle timer that eases into the special idle pose.
-		void ResetIdleTimer() { m_idleSeconds = 0.0f; }
+		void ResetIdleTimer() { m_idlePoseTimer.Restart(); }
+
+		/// @brief Lets a standing unit show its special idle pose without waiting.
+		void SkipIdleTimer() { m_idlePoseTimer.Skip(); }
 
 	private:
 		/// @brief Rebuilds the slot binding table when the mesh, profile, condition set or
@@ -195,7 +199,10 @@ namespace mmo
 		float m_lowerBodyWeight{1.0f};
 
 		/// Seconds the unit has been standing still; drives the special idle transition.
-		float m_idleSeconds{0.0f};
+		IdlePoseTimer m_idlePoseTimer;
+
+		/// True while the base layer plays a pose (sitting, lying, special idle), which blends slower.
+		bool m_changingPose{false};
 
 		/// True while the loot pose owns the body. Used to detect the entry frame, where the
 		/// clip is rewound and any playing one-shot is fast-forwarded out of the way.

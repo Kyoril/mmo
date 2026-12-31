@@ -927,6 +927,9 @@ namespace mmo
 		characterObject->Set<uint32>(object_fields::Xp, characterData.xp);
 		characterObject->Set<uint32>(object_fields::Money, characterData.money);
 		characterObject->Set<uint32>(object_fields::BankBagSlotCount, characterData.bankBagSlotCount);
+		characterObject->Set<uint32>(object_fields::ExtraBagSlotCount, characterData.extraBagSlotCount);
+		characterObject->Set<uint32>(object_fields::RealmBagSlotCount, characterData.realmBagSlotCount);
+		characterObject->Set<uint32>(object_fields::LootToRealmBags, characterData.lootToRealmBags ? 1 : 0);
 		characterObject->Set<uint64>(object_fields::Guild, characterData.guildId);
 
 		// Restore the persisted mood and per-context pose selections (the stand state itself

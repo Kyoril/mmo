@@ -1276,6 +1276,12 @@ namespace mmo
 		case game::client_realm_packet::BuyBankBagSlot:
 			OnBuyBankBagSlot(opCode, buffer.size(), reader);
 			break;
+		case game::client_realm_packet::BuyBagSlot:
+			OnBuyBagSlot(opCode, buffer.size(), reader);
+			break;
+		case game::client_realm_packet::SetLootToRealmBags:
+			OnSetLootToRealmBags(opCode, buffer.size(), reader);
+			break;
 		case game::client_realm_packet::SendMail:
 			OnSendMail(opCode, buffer.size(), reader);
 			break;
@@ -2013,6 +2019,10 @@ namespace mmo
 		// and hide it so it renders as disabled. Its stat contribution was already filtered out by the
 		// proficiency guard in ApplyItemStats during construction.
 		m_character->GetInventory().RevalidateEquippedItems();
+
+		// Another character of the account may have changed the realm bags since the quests were saved. The client
+		// already knows this character and its items, so it gets every change like one during the game.
+		m_character->RevalidateItemQuests();
 		
 		// Once again update health and power values after constructing inventory
 		m_character->Set<uint32>(object_fields::Health, Clamp(m_characterData.hp, 0u, m_character->Get<uint32>(object_fields::MaxHealth)));

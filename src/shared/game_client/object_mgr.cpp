@@ -3,6 +3,7 @@
 
 #include "game_bag_c.h"
 #include "game_item_c.h"
+#include "inventory_lookup.h"
 #include "unit_handle.h"
 #include "base/macros.h"
 #include "base/non_copyable.h"
@@ -313,50 +314,22 @@ namespace mmo
 			return false;
 		}
 
-		// Check player inventory
-		for (uint8 slot = player_inventory_pack_slots::Start; slot < player_inventory_pack_slots::End; ++slot)
+		const auto slot = FindCarriedItem(*player,
+			[](const uint64 guid) { return Get<GameBagC>(guid); },
+			[entryId](const uint64 guid)
+			{
+				const auto item = Get<GameItemC>(guid);
+				return item && item->Get<uint32>(object_fields::Entry) == entryId;
+			});
+		if (!slot)
 		{
-			const uint64 guid = player->Get<uint64>(object_fields::PackSlot_1 + (slot - player_inventory_pack_slots::Start) * 2);
-			if (!guid)
-			{
-				continue;
-			}
-
-			if (const auto item = Get<GameItemC>(guid); item && item->Get<uint32>(object_fields::Entry) == entryId)
-			{
-				out_bag = player_inventory_slots::Bag_0;
-				out_slot = slot;
-				out_guid = guid;
-				return true;
-			}
+			return false;
 		}
 
-		// Check player bags
-		for (uint8 bag = player_inventory_slots::Start; bag < player_inventory_slots::End; ++bag)
-		{
-			const uint64 bagGuid = player->Get<uint64>(object_fields::InvSlotHead + bag * 2);
-			if (const auto bagItem = Get<GameBagC>(bagGuid); bagItem)
-			{
-				for (uint8 slot = 0; slot < bagItem->Get<uint32>(object_fields::NumSlots); ++slot)
-				{
-					const uint64 itemGuid = bagItem->Get<uint64>(object_fields::Slot_1 + slot * 2);
-					if (itemGuid == 0)
-					{
-						continue;
-					}
-
-					if (const auto item = Get<GameItemC>(itemGuid); item && item->Get<uint32>(object_fields::Entry) == entryId)
-					{
-						out_bag = bag;
-						out_slot = slot;
-						out_guid = itemGuid;
-						return true;
-					}
-				}
-			}
-		}
-
-		return false;
+		out_bag = static_cast<uint8>(*slot >> 8);
+		out_slot = static_cast<uint8>(*slot & 0xFF);
+		out_guid = GetItemGuidAtSlot(*player, *slot);
+		return true;
 	}
 
 	void ObjectMgr::RemoveAllObjects()

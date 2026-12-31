@@ -133,7 +133,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x0000003e;
+		constexpr uint32 ProtocolVersion = 0x00000040;
 
 		/// Largest payload, in bytes, that a single incoming game packet may announce.
 		/// See mmo::auth::MaxIncomingPacketSize — same reasoning, same value.
@@ -665,6 +665,14 @@ namespace mmo
 				/// GAME MASTER. Sets the base swim speed of the own character. Payload: float units per second.
 				CheatSwimSpeed,
 
+				/// Buys the next bag slot of a kind. Handled by the world node. Payload: uint8 kind (bag_slot_kind),
+				/// uint8 number of bought slots of this kind the client believes to have.
+				BuyBagSlot,
+
+				/// Chooses whether looted items go into the realm bags first. Handled by the world node, which ignores it
+				/// without a realm bag slot. The answer is the player field LootToRealmBags. Payload: uint8 enabled.
+				SetLootToRealmBags,
+
 				/// Counter constant
 				Count_,
 			};
@@ -1187,6 +1195,10 @@ namespace mmo
 				/// Answer to GmNodeList. Payload: see game/shard_list.h.
 				GmNodeListResult,
 
+				/// Answer to BuyBagSlot. Payload: uint8 kind (bag_slot_kind), uint8 result (buy_bag_slot_result),
+				/// uint8 number of bought slots of this kind.
+				BuyBagSlotResult,
+
 				/// Counter constant
 				Count_,
 			};
@@ -1318,6 +1330,9 @@ namespace mmo
 
 				/// The connection to the world node broke while the character was in the world.
 				ConnectionLost,
+
+				/// The character, or the last one of the account, is still being saved. It is worth trying again in a moment.
+				CharacterBeingSaved,
 			};
 		};
 

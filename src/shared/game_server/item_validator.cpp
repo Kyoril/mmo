@@ -2,6 +2,7 @@
 
 #include "item_validator.h"
 
+#include "game/bag_slots.h"
 #include "game_server/objects/game_item_s.h"
 #include "game_server/objects/game_bag_s.h"
 #include "shared/proto_data/items.pb.h"
@@ -60,7 +61,7 @@ namespace mmo
 			return ValidateBagPackSlot(slot, entry);
 		}
 
-		if (slot.IsBag() || slot.IsBankBagContent())
+		if (slot.IsBag() || slot.IsBankBagContent() || slot.IsRealmBagContent())
 		{
 			return ValidateBagSlot(slot, entry);
 		}
@@ -80,6 +81,11 @@ namespace mmo
 		if (slot.IsBankBag())
 		{
 			return ValidateBankBagSlot(slot, entry);
+		}
+
+		if (slot.IsRealmBag())
+		{
+			return ValidateRealmBagSlot(slot, entry);
 		}
 
 		// Unknown slot type
@@ -432,6 +438,11 @@ namespace mmo
 			return InventoryResult<void>::Failure(inventory_change_failure::NotABag);
 		}
 
+		if (!IsBagSlotUnlocked(slot.GetSlot(), m_player.GetExtraBagSlotCount(), m_player.GetRealmBagSlotCount()))
+		{
+			return InventoryResult<void>::Failure(inventory_change_failure::MustPurchaseThatBagSlot);
+		}
+
 		// Only one quiver can be equipped at a time
 		// This requires knowledge of other equipped bags
 		// Will be validated by the caller with access to full inventory state
@@ -453,6 +464,24 @@ namespace mmo
 		// Bank bag slots have to be purchased one by one before they can be used
 		const uint8 slotIndex = slot.GetSlot() - player_bank_bag_slots::Start;
 		if (slotIndex >= m_player.GetBankBagSlotCount())
+		{
+			return InventoryResult<void>::Failure(inventory_change_failure::MustPurchaseThatBagSlot);
+		}
+
+		return InventoryResult<void>::Success();
+	}
+
+	InventoryResult<void> ItemValidator::ValidateRealmBagSlot(
+		InventorySlot slot,
+		const proto::ItemEntry& entry) const
+	{
+		// Quivers belong to one character
+		if (entry.inventorytype() != inventory_type::Bag)
+		{
+			return InventoryResult<void>::Failure(inventory_change_failure::NotABag);
+		}
+
+		if (!IsBagSlotUnlocked(slot.GetSlot(), m_player.GetExtraBagSlotCount(), m_player.GetRealmBagSlotCount()))
 		{
 			return InventoryResult<void>::Failure(inventory_change_failure::MustPurchaseThatBagSlot);
 		}

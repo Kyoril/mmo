@@ -21,7 +21,7 @@ sys.dont_write_bytecode = True
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "bugs"))
 
-from bugloop import claude, config as loop_config, github, gitops, guard, loop, state as loop_state  # noqa: E402
+from bugloop import claude, config as loop_config, github, gitops, guard, loop, state as loop_state, verification  # noqa: E402
 
 BUG_ID = "65f0aa00bb11cc22dd33ee44"
 BRANCH = "bugfix/dd33ee44"
@@ -1827,6 +1827,18 @@ class LoopTests(unittest.TestCase):
 		self.loop.poll_once()
 		self.assertFalse(loop_state.breaker_active(self.artifacts))
 
+	def test_an_older_green_nightly_does_not_clear_the_breaker(self):
+		# On 2026-12-31 GitHub listed a green run of 12 December first, and the breaker came off.
+		self.make(verdict=dict(GOOD_VERDICT, category="not_a_bug"))
+		self.loop.nightly = lambda: ("nightly run 7", self.BLAMING_RED)
+		self.loop.poll_once()
+		for name in ("nightly run 6", "nightly run \u00b2"):
+			with self.subTest(name):
+				self.loop.nightly = lambda: (name, {"passed": True, "merges_since_last_green": []})
+				self.loop.poll_once()
+				self.assertTrue(loop_state.breaker_active(self.artifacts))
+				self.assertEqual(self.state.data["breaker_source"]["nightly_run"], 7)
+
 	def test_green_nightly_keeps_a_breaker_set_by_hand(self):
 		self.make(verdict=dict(GOOD_VERDICT, category="not_a_bug"))
 		loop_state.trip_breaker(self.artifacts, "rollback of nightly-x", self.now, by_hand=True)
@@ -2061,6 +2073,15 @@ class LoopTests(unittest.TestCase):
 		self.assertFalse(loop.proof_exempt([guard.FileChange("docs/ui.md", 1, 0, False)]))
 		self.assertTrue(loop.proof_exempt([guard.FileChange("data/client/ClientDB/items.data", 0, 0, True),
 			guard.FileChange("data/editor/data/items.data", 0, 0, True)]))
+
+	def test_an_e2e_proof_this_machine_cannot_run_parks_without_a_fix_round(self):
+		self.make(fix=dict(GOOD_FIX, confidence="medium"), self_correct_rounds=2)
+		self.verifier.proof_result = {"ok": False, "before": "", "after": "", "unavailable": True,
+			"reason": verification.E2E_UNAVAILABLE}
+		self.loop.poll_once()
+		self.assertEqual(self.runner.calls.count("fix"), 1)
+		parked = [entry for entry in self.state.data["outcomes"] if entry["outcome"] == "parked"]
+		self.assertEqual(parked[0]["reasons"][0], "proof: " + verification.E2E_UNAVAILABLE)
 
 	def test_data_only_claim_does_not_waive_the_regression_proof(self):
 		fix = dict(GOOD_FIX, data_only=True, regression_test={"kind": "none"})
@@ -2744,6 +2765,51 @@ class LoopTests(unittest.TestCase):
 		self.assertTrue(loop_state.breaker_active(self.artifacts))
 		self.assertIn("the circuit breaker is tripped", self.loop._ship_blockers())
 		self.assertIn("the circuit breaker is tripped", self.loop._ship_blockers(by_maintainer=True))
+
+	def approve_emergency_fix(self, breaker_run=10):
+		"""The emergency fix of a red nightly is parked, then the maintainer decides to ship it."""
+		self.ci_red(bugs=[dict(BUG, status="resolved")])
+		gh = self.loop.github
+		gh.runs_by_workflow["nightly-release.yml"] = [run(10, "failure", "red1", event="schedule")]
+		gh.jobs_by_run[10] = [{"id": 100, "conclusion": "failure", "steps": [{"name": "gate", "conclusion": "failure"}]}]
+		self.loop.nightly = lambda: ("nightly run {}".format(breaker_run), self.BLAMING_NIGHTLY)
+		self.verifier.proof_ok = False
+		self.loop.poll_once()
+		ticket = self.state.emergency_ticket()
+		self.assertTrue(self.state.ci_phase()["parked"])
+		self.assertTrue(loop_state.breaker_active(self.artifacts))
+		self.worktree.branch_heads["bugfix/" + ticket[-8:]] = "head1"
+		self.api.bugs[ticket]["status"] = "needs_decision"
+		self.api.bugs[ticket]["decision"] = self.decision("ship")
+		return ticket
+
+	def test_a_ship_decision_on_the_emergency_fix_passes_the_breaker_its_nightly_tripped(self):
+		# On 2026-12-31 the approved fix of the red nightly waited for a green nightly.
+		ticket = self.approve_emergency_fix()
+		self.loop.poll_once()
+		self.assertEqual([b for b, _ in self.worktree.shipped], ["bugfix/" + ticket[-8:]])
+		self.assertTrue(any("shipping despite the breaker" in note for note in self.api.notes(ticket)))
+		self.assertTrue(loop_state.breaker_active(self.artifacts))
+
+	def test_a_queued_ship_decision_on_the_emergency_fix_passes_the_breaker(self):
+		ticket = self.approve_emergency_fix()
+		self.api.bugs[ticket]["decision"] = None
+		self.state.enqueue_ship(ticket, "bugfix/" + ticket[-8:], "red", "head1", by_maintainer=True)
+		self.loop.poll_once()
+		self.assertEqual([b for b, _ in self.worktree.shipped], ["bugfix/" + ticket[-8:]])
+
+	def test_a_breaker_set_by_hand_holds_a_ship_decision_on_the_emergency_fix(self):
+		self.approve_emergency_fix()
+		loop_state.trip_breaker(self.artifacts, "hold everything", self.now, by_hand=True)
+		self.loop.poll_once()
+		self.loop.poll_once()
+		self.assertEqual(self.worktree.shipped, [])
+		self.assertEqual(len(self.state.data["ship_queue"]), 1)
+
+	def test_a_breaker_of_another_nightly_holds_a_ship_decision_on_the_emergency_fix(self):
+		self.approve_emergency_fix(breaker_run=99)
+		self.loop.poll_once()
+		self.assertEqual(self.worktree.shipped, [])
 
 	def test_breaker_set_by_hand_parks_the_emergency_fix_once(self):
 		ticket, branch = self.run_emergency_with_red_nightly(nightly_red=False)

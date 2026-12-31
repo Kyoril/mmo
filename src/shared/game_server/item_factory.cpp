@@ -77,10 +77,10 @@ namespace mmo
 		// Assign container (parent bag or owner)
 		uint64 containerGuid = ownerGuid;
 
-		if (slot.IsBag() || slot.IsBankBagContent())
+		if (slot.IsBag() || slot.IsBankBagContent() || slot.IsRealmBagContent())
 		{
 			// Item is in an equipped bag - derive bag equip slot from bag ID
-			// Bag ID (19-22, or 67-73 in the bank) maps to bag equip slot in main inventory
+			// Bag ID (19-22 and 87-90, 67-73 in the bank, 91-94 for realm bags) maps to bag equip slot in main inventory
 			const uint8 bagId = slot.GetBag();
 			const uint16 bagEquipSlot = InventorySlot::FromRelative(
 				player_inventory_slots::Bag_0,
