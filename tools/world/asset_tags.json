@@ -72,6 +72,8 @@
     {"match": "Models/FalwynRing/Silberhain/*", "tags": ["tree"], "scale": [0.85, 1.2], "max_slope": 40, "sink": 0.25, "footprint_scale": 0.08, "may_overlap": ["plant", "bush", "herb"]},
     {"match": "Models/FalwynRing/Windschatten/*", "tags": ["tree"], "scale": [0.85, 1.2], "max_slope": 40, "sink": 0.25, "footprint_scale": 0.08, "may_overlap": ["plant", "bush", "herb"]},
     {"match": "Models/FalwynRing/Urwald/Slim_*", "root": 2.1},
+    {"match": "Models/FalwynRing/Silberhain/Birch_0*", "root": 2.05},
+    {"match": "Models/FalwynRing/Silberhain/Birch_Group_*", "root": 2.05},
     {"match": "Models/FalwynRing/Nordwald/Spruce_Old_01*", "root": 3.6},
     {"match": "Models/FalwynRing/Nordwald/Spruce_Old_0[23]*", "root": 1.4},
     {"match": "Models/FalwynRing/Windschatten/Pine_Wind_*", "root": 0.65},

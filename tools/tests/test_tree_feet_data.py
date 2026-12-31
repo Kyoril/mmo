@@ -35,6 +35,7 @@ TREES = {	# models -> material of their trunk
 	"Trees/SM_[Tt]ree_0[56].hmsh": "Tree_01_Branch.hmat",
 	"FalwynRing/Urwald/Slim_*[0-9].hmsh": "Ring_Forest_SlimBark.hmi",
 	"FalwynRing/Nordwald/Spruce_Old_0[123].hmsh": "Bark.hmat",
+	"FalwynRing/Silberhain/Birch_[0GY]*[1-5].hmsh": "Ring_Silber_Foot.hmi",
 	"FalwynRing/Windschatten/Pine_Wind_0[123].hmsh": "Ring_Bark_Pine.hmi",
 	"Dreamscape/Trees/SM_Tree_[A-F]_0[123].hmsh": "TreeTrunk_01.hmi",
 }
