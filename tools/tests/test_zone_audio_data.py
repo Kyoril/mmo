@@ -26,6 +26,7 @@ ENTITIES = CLIENT / "Worlds/Development/Development/Entities"
 CHEST = np.array([0.0, 1.0, 0.0])   # where the client asks for the zone, above the feet
 
 INNS = {"Oakenshire Inn", "Crossroads Inn", "Haven Inn"}
+UNDERGROUND = {"Rock Cellar", "Old Cistern"}   # brook and dripping water sound the same at every hour
 PEOPLE_INSIDE = {"Old Harbin": "Oakenshire Inn", "Malrik Duskwright": "Oakenshire Inn", "Marta Coldwell": "Crossroads Inn"}
 PEOPLE_OUTSIDE = ("Road-Warden Petra Lowell", "Ysolde Marrow")
 
@@ -83,28 +84,29 @@ class ZoneAudioDataTest(unittest.TestCase):
 		return found
 
 	def zone_at(self, feet):
+		"""Name of the zone at this place, None in the open. The smallest volume wins, as in the client."""
 		point = np.append(feet + CHEST, 1.0)
-		names = set()
+		around = []
 		for zone, to_model, (low, high) in self.volumes:
 			local = (to_model @ point)[:3]
 			if (local >= low).all() and (local <= high).all():
-				names.add(self.zones[zone].name)
-		return names
+				around.append((np.prod(high - low), self.zones[zone].name))
+		return min(around)[1] if around else None
 
 	def test_people_of_the_inns_are_in_the_zone_of_their_inn(self):
 		for person, inn in PEOPLE_INSIDE.items():
 			with self.subTest(person=person):
-				self.assertEqual(self.zone_at(self.people[person]), {inn})
+				self.assertEqual(self.zone_at(self.people[person]), inn)
 
 	def test_the_zone_ends_at_the_walls(self):
 		for person in PEOPLE_OUTSIDE:
 			with self.subTest(person=person):
-				self.assertEqual(self.zone_at(self.people[person]), set())
+				self.assertNotIn(self.zone_at(self.people[person]), INNS)
 
 	def test_every_inn_is_a_place_with_its_own_name_and_the_tavern_music(self):
 		inns = [zone for zone in self.zones.values() if zone.name in INNS]
 		self.assertEqual({zone.name for zone in inns}, INNS)
-		self.assertEqual({zone for zone, _, _ in self.volumes}, {zone.id for zone in inns})
+		self.assertLessEqual({zone.id for zone in inns}, {zone for zone, _, _ in self.volumes})
 		for zone in inns:
 			with self.subTest(inn=zone.name):
 				self.assertEqual({entry.locale for entry in zone.name_loc if entry.value}, {1, 2, 3, 4})
@@ -129,7 +131,7 @@ class ZoneAudioDataTest(unittest.TestCase):
 
 	def test_day_ambience_comes_with_a_night_ambience(self):
 		for zone in self.zones.values():
-			if zone.ambience_sound:
+			if zone.ambience_sound and zone.name not in UNDERGROUND:
 				with self.subTest(zone=zone.name):
 					self.assertNotIn(zone.night_ambience_sound, (0, zone.ambience_sound))
 
