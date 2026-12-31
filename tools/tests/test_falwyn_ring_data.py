@@ -248,6 +248,21 @@ class FalwynRingTests(unittest.TestCase):
 				with self.subTest(landmark=file.stem, way=way):
 					self.assertEqual([], blocked[:3], "no way past it")
 
+	def test_the_mushroom_troops_stand_on_the_ground(self):
+		"""Their stems end a little below the ground. Whoever shapes the ground anew has to seat them again."""
+		for file in LANDMARKS:
+			job = json.loads(file.read_text(encoding="utf-8"))
+			origin = np.array(job["place"][0]["position"])
+			for prop in job["worldModel"]["props"]:
+				if "/Umbrella_" not in prop["mesh"] or not prop["mesh"].endswith(".hmsh"):
+					continue
+				feet = placed_points(prop, origin)[model_points(prop["mesh"])[:, 1] < -.3]
+				gap = max(y - sample(x, z) for x, y, z in feet[::max(1, len(feet) // 200)])
+				x, y, z = np.array(prop["position"]) + origin
+				with self.subTest(group=job["worldModel"]["name"], prop=prop["name"], at=(round(x), round(z))):
+					self.assertLess(gap, .05, "a stem hangs above the ground")
+					self.assertLess(sample(x, z) - y, .8, "sunk into the ground")
+
 	def test_roads_lead_onto_their_bridges(self):
 		"""The land at a bridge belongs to the river, so neither the road nor its clearing comes up to the deck by itself."""
 		gaps = []

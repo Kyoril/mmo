@@ -578,7 +578,16 @@ namespace mmo
 
 		/// @brief Returns the GPU time of the most recently resolved timed frame in milliseconds.
 		/// @return The GPU time, or a negative value when no measurement is available.
+		/// @remark Measured from the first to the last command of the frame, so it includes the time the GPU
+		///         waited for the CPU in between: in a CPU-bound frame it is about as long as the CPU time.
 		[[nodiscard]] virtual double GetLastFrameGpuTimeMs() const { return -1.0; }
+
+		/// @brief Returns the time the GPU spent in the outermost scopes (see BeginGpuScope) of the most
+		///        recently resolved timed frame in milliseconds.
+		/// @remark Leaves out what lies between the scopes, above all the wait for the CPU to build the next
+		///         commands, so it tells how much work the GPU has.
+		/// @return The GPU time, or a negative value when no measurement is available.
+		[[nodiscard]] virtual double GetLastFrameGpuWorkMs() const { return -1.0; }
 
 		/// @brief Returns the number of draw calls issued since the device was created.
 		/// @remark Monotonic, so a caller measures a span of work by taking the difference.

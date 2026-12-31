@@ -8,7 +8,7 @@
     "name": "Umbrella_A",
     "position": [
      0.111,
-     0.685,
+     1.243,
      1.54
     ],
     "yaw": 0.0,
@@ -19,7 +19,7 @@
     "name": "Umbrella_B",
     "position": [
      -2.459,
-     0.048,
+     1.162,
      -5.129
     ],
     "yaw": 90.0,
@@ -30,7 +30,7 @@
     "name": "Umbrella_D",
     "position": [
      -4.827,
-     0.3,
+     0.778,
      1.163
     ],
     "yaw": 200.0,
@@ -52,7 +52,7 @@
     "name": "Umbrella_Spores.hpar",
     "position": [
      -0.016,
-     0.745,
+     1.408,
      0.034
     ],
     "yaw": 0.0,

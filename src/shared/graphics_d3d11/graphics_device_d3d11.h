@@ -204,6 +204,8 @@ namespace mmo
 
 		[[nodiscard]] double GetLastFrameGpuTimeMs() const override { return m_lastFrameGpuTimeMs; }
 
+		[[nodiscard]] double GetLastFrameGpuWorkMs() const override { return m_lastFrameGpuWorkMs; }
+
 		[[nodiscard]] uint64 GetTotalDrawCount() const override { return m_totalDrawCount; }
 
 		[[nodiscard]] uint64 GetTotalPrimitiveCount() const override { return m_totalPrimitiveCount; }
@@ -434,6 +436,7 @@ namespace mmo
 			ComPtr<ID3D11Query> end;
 			uint64 drawsAtBegin = 0;
 			uint64 primitivesAtBegin = 0;
+			bool outermost = false;
 		};
 
 		/// One in-flight whole-frame GPU measurement.
@@ -456,5 +459,6 @@ namespace mmo
 		uint32 m_frameGpuTimerIndex = 0;
 		bool m_frameGpuTimerOpen = false;
 		double m_lastFrameGpuTimeMs = -1.0;
+		double m_lastFrameGpuWorkMs = -1.0;
 	};
 }
