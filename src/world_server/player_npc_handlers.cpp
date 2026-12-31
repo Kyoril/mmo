@@ -17,6 +17,7 @@
 #include "game/vendor.h"
 #include "game_server/condition_mgr.h"
 #include "game_server/gossip_menu_graph.h"
+#include "game_server/trainer_purchase.h"
 
 namespace mmo
 {
@@ -551,12 +552,6 @@ namespace mmo
 		ASSERT(m_character);
 		ASSERT(m_character->GetWorldInstance());
 
-		if (m_character->HasSpell(spellId))
-		{
-			ELOG("Player already knows that spell!");
-			return;
-		}
-
 		GameCreatureS* trainerNpc = m_character->GetWorldInstance()->FindByGuid<GameCreatureS>(trainerGuid);
 		if (!trainerNpc)
 		{
@@ -577,63 +572,14 @@ namespace mmo
 			return;
 		}
 
-		// A class trainer only sells to players whose active class matches its class.
-		if (!IsTrainerClassAllowed(*trainerEntry))
+		const TrainerPurchaseResult result = BuyTrainerSpell(*m_character, *trainerNpc, *trainerEntry, spellId);
+		if (result.error)
 		{
-			SendTrainerBuyError(trainerGuid, trainer_result::FailedWrongClass);
-			return;
+			SendTrainerBuyError(trainerGuid, *result.error);
 		}
-
-		for (const auto& trainerSpellEntry : trainerEntry->spells())
+		else if (result.learned)
 		{
-			if (trainerSpellEntry.spell() == spellId)
-			{
-				const proto::SpellEntry* spellEntry = m_project.spells.getById(spellId);
-				if (!spellEntry)
-				{
-					ELOG("Unknown spell " << spellId << " offered by trainer id " << log_hex_digit(trainerEntry->id()) << ", can't buy spell!");
-					return;
-				}
-
-				// Follow-up ranks of a talent spell need the talent. The client never asks for this (its
-				// trainer list shows the rank locked), so no error code is sent. Checked before any money
-				// is taken: a dormant rank the player already owns must not be sold twice.
-				if (!m_character->IsTalentGateSatisfied(*spellEntry))
-				{
-					WLOG("Player " << log_hex_digit(m_character->GetGuid()) << " tried to buy spell " << spellId << " without its required talent");
-					return;
-				}
-
-				// Class trainers gate their spells by the player's CLASS level (so a fresh class
-				// has to be leveled up first); other trainer types keep using the character level.
-				const bool useClassLevel = trainerEntry->type() == proto::TrainerEntry_TrainerType_CLASS_TRAINER;
-				const uint32 effectiveLevel = useClassLevel ? m_character->GetActiveClassLevel() : m_character->GetLevel();
-				if (effectiveLevel < trainerSpellEntry.reqlevel())
-				{
-					SendTrainerBuyError(trainerGuid, trainer_result::FailedLevelTooLow);
-					return;
-				}
-
-				if (trainerSpellEntry.reqskill() != 0)
-				{
-					const TradeSkillData* skill = m_character->GetTradeSkills().Get(trainerSpellEntry.reqskill());
-					if (!skill || skill->value < trainerSpellEntry.reqskillval())
-					{
-						SendTrainerBuyError(trainerGuid, trainer_result::FailedSkillTooLow);
-						return;
-					}
-				}
-
-				if (!m_character->ConsumeMoney(trainerSpellEntry.spellcost()))
-				{
-					SendTrainerBuyError(trainerGuid, trainer_result::FailedNotEnoughMoney);
-					return;
-				}
-
-				m_character->AddSpell(spellId);
-				SendTrainerBuySucceeded(trainerGuid, spellId);
-				return;
-			}
+			SendTrainerBuySucceeded(trainerGuid, spellId);
 		}
 	}
 
