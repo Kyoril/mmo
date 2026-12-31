@@ -11,7 +11,7 @@ namespace mmo
 {
 	namespace
 	{
-		/// Every attempt but the last one fails only because another login of the account got ahead.
+		/// There is another attempt only if another login of the account got ahead. Everything else that fails ends the request at once.
 		constexpr uint32 MaxAttempts = 3;
 	}
 

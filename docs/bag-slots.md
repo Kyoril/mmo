@@ -37,6 +37,7 @@ Background and decisions: [the design](superpowers/specs/2026-12-30-bag-slots-de
 - What is consumed comes from the own bags first, then from the realm bags, then from the bank.
 - Equipping an item out of a realm bag puts the one worn before into the character's own bags. Without room there nothing happens.
 - Sorting treats own bags and realm bags as two groups. No item changes from one to the other.
+- Conjured items in realm bags vanish at logout, as everywhere else: the realm leaves them out when it loads a character (`MySQLDatabase::LoadItems`).
 - Another character may have changed the realm bags, so quests that ask for items are checked again at every login.
 - Deleting a character leaves the realm bags alone. Deleting the account deletes them.
 

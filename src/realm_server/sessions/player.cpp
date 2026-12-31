@@ -493,7 +493,7 @@ namespace mmo
 
 			if (!claim)
 			{
-				ELOG("Character " << log_hex_digit(guid) << " cannot enter the world: it or the last character of account " << strongThis->m_accountId << " is still being saved");
+				ELOG("Character " << log_hex_digit(guid) << " cannot enter the world with the realm bags of account " << strongThis->m_accountId << ": it or the character that had them last is still being saved, other logins of the account got ahead, or the database failed");
 				strongThis->OnWorldJoinFailed(game::player_login_response::CharacterBeingSaved);
 				return;
 			}
