@@ -193,3 +193,48 @@ TEST_CASE("InventoryButton_RightClick_At_Vendor_Plays_Coin_Sound", "[inventory_b
 	CHECK(usedSlots == "23;");
 	CHECK(sounds == "COINS;");
 }
+
+TEST_CASE("InventoryButton_Release_After_Slot_Changed_Does_Nothing", "[inventory_button]")
+{
+	// The buttons of the inventory and the bank get other slots while the window scrolls or the bags change. The
+	// release still goes to the pressed button. The numbers of the mouse buttons are those of mmo::MouseButton.
+	const auto run = [](const std::string& chunk)
+	{
+		lua_State* state = luaL_newstate();
+		REQUIRE(state != nullptr);
+		luaL_openlibs(state);
+
+		RunChunk(state, g_stubs);
+		RunChunk(state, g_collect);
+		RunFile(state, g_scriptPath);
+		RunChunk(state, R"lua(
+			ActionButton_OnLeave = function() end;
+			vendorVisible = true;
+			slot = {
+				id = 23,
+				SetOnEnterHandler = function() end,
+				SetOnLeaveHandler = function() end,
+				SetProperty = function() end,
+				SetClickedHandler = function(self, handler) self.click = handler; end,
+				SetOnMouseDownHandler = function(self, handler) self.press = handler; end,
+			};
+			InventoryItemButton_OnLoad(slot);
+		)lua");
+		RunChunk(state, chunk.c_str());
+
+		const std::string calls = Collect(state, "UseContainerItem") + Collect(state, "PickupContainerItem") + Collect(state, "PlayUISound");
+		lua_close(state);
+		return calls;
+	};
+
+	CHECK(run("slot:press(2); slot:click('RIGHT');") == "23;COINS;");
+	CHECK(run("slot:press(2); slot.id = 31; slot:click('RIGHT');") == "");
+	CHECK(run("slot:press(1); slot:click('LEFT');") == "23;");
+	CHECK(run("slot:press(1); slot.id = 31; slot:click('LEFT');") == "");
+	CHECK(run("slot:press(1); InventoryItemButton_OnDrag(slot, 'LEFT');") == "23;");
+	CHECK(run("slot:press(1); slot.id = 31; InventoryItemButton_OnDrag(slot, 'LEFT');") == "");
+
+	// The next press counts again, and each mouse button for itself.
+	CHECK(run("slot:press(2); slot.id = 31; slot:click('RIGHT'); slot:press(2); slot:click('RIGHT');") == "31;COINS;");
+	CHECK(run("slot:press(2); slot.id = 31; slot:press(1); slot:click('RIGHT'); slot:click('LEFT');") == "31;");
+}

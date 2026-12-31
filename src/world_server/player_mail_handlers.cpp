@@ -53,6 +53,20 @@ namespace mmo
 		return m_character->GetSquaredDistanceTo(mailbox->GetPosition(), true) <= interactionDistance * interactionDistance;
 	}
 
+	/// Puts an item that was taken for a mail back into the inventory, and leaves a trace if that is not possible.
+	static void RestoreMailAttachment(Inventory& inventory, const proto::Project& project, const MailAttachment& attachment, const uint16 slot)
+	{
+		const auto* entry = project.items.getById(attachment.entry);
+		const InventoryChangeFailure result = entry
+			? inventory.RestoreItem(*entry, attachment.stackCount, slot)
+			: inventory_change_failure::ItemNotFound;
+		if (result != inventory_change_failure::Okay)
+		{
+			ELOG("Could not give " << static_cast<uint32>(attachment.stackCount) << "x item " << attachment.entry
+				<< " of a mail back to player " << log_hex_digit(inventory.GetOwner().GetGuid()) << " (error " << static_cast<uint32>(result) << ") - item lost");
+		}
+	}
+
 	void Player::OnSendMail(uint16 opCode, uint32 size, io::Reader& contentReader)
 	{
 		String recipient, subject, body;
@@ -145,9 +159,9 @@ namespace mmo
 				return;
 			}
 
-			// Only carried items: equipment, the bag bar, the bank and buyback are out.
+			// Only items in the character's bags and in realm bags: equipment, the bag slots, the bank and buyback are out.
 			const InventorySlot inventorySlot = InventorySlot::FromAbsolute(slot);
-			if (!inventorySlot.IsInventory() && !inventorySlot.IsBag())
+			if (!inventorySlot.IsCarried() && !inventorySlot.IsRealmBagContent())
 			{
 				SendMailSendResult(mail_result::InternalError);
 				return;
@@ -207,10 +221,7 @@ namespace mmo
 				// Roll back already removed items
 				for (size_t j = 0; j < i; ++j)
 				{
-					if (const auto* entry = m_project.items.getById(draft.attachments[j].entry))
-					{
-						inventory.CreateItems(*entry, draft.attachments[j].stackCount);
-					}
+					RestoreMailAttachment(inventory, m_project, draft.attachments[j], itemSlots[j]);
 				}
 
 				SendMailSendResult(mail_result::InternalError);
@@ -223,6 +234,7 @@ namespace mmo
 		m_pendingMail.active = true;
 		m_pendingMail.escrowedMoney = totalCost;
 		m_pendingMail.attachments = draft.attachments;
+		m_pendingMail.itemSlots = itemSlots;
 
 		// The realm commits the mail as soon as it arrives, so the sender's side of the escrow must
 		// be in the database first. Otherwise the inventory and money only reached it with the next
@@ -253,12 +265,9 @@ namespace mmo
 			m_character->AddMoney(m_pendingMail.escrowedMoney);
 
 			// Refund the escrowed items
-			for (const auto& attachment : m_pendingMail.attachments)
+			for (size_t i = 0; i < m_pendingMail.attachments.size(); ++i)
 			{
-				if (const auto* entry = m_project.items.getById(attachment.entry))
-				{
-					m_character->GetInventory().CreateItems(*entry, attachment.stackCount);
-				}
+				RestoreMailAttachment(m_character->GetInventory(), m_project, m_pendingMail.attachments[i], m_pendingMail.itemSlots[i]);
 			}
 
 			// The escrow was saved before the draft went out; save the refund too, or a crash now

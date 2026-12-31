@@ -258,6 +258,13 @@ An account has one session, and a character one user, on whichever worker they a
   gets the account. Every `OpenSession` is followed by a `CloseSession` when the connection ends. A kick by the login server is `KickAccount`.
 - **Character:** whoever wants to load, delete or move a character claims it first (`CharacterClaims::Claim`). It is granted when nobody else has it, in
   the order of asking. After 15 seconds without it, a login fails, a deletion does nothing and a summons is refused.
+- **Realm bags:** all characters of an account share them, so a character enters the world only by `RealmBagHandover`, which also claims the
+  one that had them last (`account_bags.holder`): claim it, which waits until it is written, make the new one the holder, give it back,
+  claim the new one and check that it still is the holder. It never has both, so two logins cannot block each other. The holder changes only in
+  the hands of who has it claimed. The database compares the session number for that, like for a save, so a worker that was given up changes
+  nothing when it wakes up. If another login was faster, it starts again, three times at most. The holder stays set after a logout and
+  through a change of node or shard. A save of a character that is not the holder is refused. A login that fails here is answered with
+  `CharacterBeingSaved`.
 - A worker gives a character back when neither a session nor a world node needs it. The node counts because it saves the character while
   removing it: whoever loaded it before would see old data. A node that is lost has no characters any more. What a node keeps for a lost
   link counts too, see [When a worker is lost](#when-a-worker-is-lost).

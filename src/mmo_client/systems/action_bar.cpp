@@ -1,13 +1,13 @@
 
 #include "action_bar.h"
-#include "game/inventory_fields.h"
 
 #include "cursor.h"
 #include "spell_cast.h"
 #include "frame_ui/frame_mgr.h"
 #include "game/spell.h"
 #include "game/spell_target_map.h"
-#include "game_client/game_bag_c.h"
+#include "game_client/game_item_c.h"
+#include "game_client/inventory_lookup.h"
 #include "game_client/object_mgr.h"
 
 namespace mmo
@@ -309,29 +309,7 @@ namespace mmo
 		{
 		case CursorItemType::Item:
 			{
-				const uint8 bag = static_cast<uint8>(g_cursor.GetCursorItem() >> 8) & 0xFF;
-				const uint8 bagSlot = g_cursor.GetCursorItem() & 0xFF;
-
-				uint64 itemGuid = 0;
-
-				if (bag == player_inventory_slots::Bag_0)
-				{
-					if (const uint32 field = GetInventorySlotField(bagSlot); field != InvalidField)
-					{
-						itemGuid = player->Get<uint64>(field);
-					}
-				}
-				else
-				{
-					if (const uint64 bagGuid = player->Get<uint64>(object_fields::InvSlotHead + bag * 2); bagGuid != 0)
-					{
-						if (const std::shared_ptr<GameBagC> bag = ObjectMgr::Get<GameBagC>(bagGuid); bag && bagSlot < bag->GetBagSlots())
-						{
-							itemGuid = bag->Get<uint64>(object_fields::Slot_1 + bagSlot * 2);
-						}
-					}
-				}
-
+				const uint64 itemGuid = GetItemGuidAtSlot(*player, static_cast<uint16>(g_cursor.GetCursorItem()));
 				if (itemGuid != 0)
 				{
 					const std::shared_ptr<GameItemC> item = ObjectMgr::Get<GameItemC>(itemGuid);

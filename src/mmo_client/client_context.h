@@ -25,6 +25,7 @@ namespace mmo
 	class SoundEntryPlayer;
 	class LootClient;
 	class VendorClient;
+	class BagSlotClient;
 	class BankClient;
 	class MailClient;
 	class TrainerClient;
@@ -95,6 +96,8 @@ namespace mmo
 		std::unique_ptr<LootClient> lootClient;
 		std::unique_ptr<VendorClient> vendorClient;
 		std::unique_ptr<BankClient> bankClient;
+		/// @brief Purchase of additional bag slots and realm bag slots.
+		std::unique_ptr<BagSlotClient> bagSlotClient;
 		std::unique_ptr<MailClient> mailClient;
 		std::unique_ptr<TrainerClient> trainerClient;
 		std::unique_ptr<InventoryClient> inventoryClient;

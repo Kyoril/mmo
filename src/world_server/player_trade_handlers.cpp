@@ -297,13 +297,12 @@ namespace mmo
 			return;
 		}
 
-		// Only carried items: backpack and the content of equipped bags. Equipment, the bag bar,
-		// the bank (reachable without a banker) and buyback are all out. TradeSession::Execute's
-		// space check also relies on every offered item freeing one bag slot.
+		// Only the content of the backpack, of equipped bags and of realm bags. Equipment, the bag slots,
+		// the bank (reachable without a banker) and buyback are all out.
 		const InventorySlot slot = InventorySlot::FromAbsolute(inventorySlot);
-		if (!slot.IsInventory() && !slot.IsBag())
+		if (!slot.IsCarried() && !slot.IsRealmBagContent())
 		{
-			WLOG("Player tried to trade an item that is not carried in a bag");
+			WLOG("Player tried to trade an item that lies in no bag");
 			return;
 		}
 

@@ -144,7 +144,8 @@ namespace mmo
 		 * The callback receives the bag ID and slot range, and can stop iteration
 		 * by returning false.
 		 *
-		 * Iteration order: Main inventory (Bag_0), then bag slots 0-3.
+		 * Iteration order: Main inventory (Bag_0), then the bags in CarriedBagSlots: the first bag slots and the bought ones of the
+		 * character. Realm bags are left out, because nothing is stored there by itself.
 		 *
 		 * @param callback Function to execute for each bag.
 		 */

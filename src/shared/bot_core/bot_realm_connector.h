@@ -465,6 +465,9 @@ namespace mmo
 		/// Result of the last PetResult received (pet_result), or -1 for none.
 		int32 m_lastPetResult = -1;
 
+		/// Result of the last BuyBagSlotResult received (buy_bag_slot_result), or -1 for none.
+		int32 m_lastBuyBagSlotResult = -1;
+
 		/// Last spell visualization the server told us to play, if any.
 		struct SpellVisual
 		{
@@ -904,6 +907,13 @@ namespace mmo
 		/// @param dstSlot The destination slot.
 		void SwapInventoryItems(uint8 srcSlot, uint8 dstSlot);
 
+		/// Moves an item to another slot, also into or out of a bag. An item there comes back in a swap.
+		/// @param srcBag The bag of the item: 255, or the slot of a bag in bag 255.
+		/// @param srcSlot The slot inside that bag.
+		/// @param dstBag The bag of the destination.
+		/// @param dstSlot The slot inside that bag.
+		void SwapItem(uint8 srcBag, uint8 srcSlot, uint8 dstBag, uint8 dstSlot);
+
 		/// Moves part of a stack into an empty slot.
 		/// @param srcBag The bag of the stack (255 for the backpack).
 		/// @param srcSlot The slot of the stack inside that bag.
@@ -1180,6 +1190,14 @@ namespace mmo
 		/// Opens the bank at a banker within reach and buys the next bank bag slot there.
 		void BuyBankBagSlot(uint64 bankerGuid);
 
+		/// Buys the next bag slot of a kind. Forgets the result of the last purchase.
+		/// @param kind The kind of the slot.
+		/// @param expectedCount How many slots of this kind the bot believes to have bought already.
+		void BuyBagSlot(bag_slot_kind::Type kind, uint8 expectedCount);
+
+		/// Result of the last purchase of a bag slot (buy_bag_slot_result), or -1 for none.
+		[[nodiscard]] int32 GetLastBuyBagSlotResult() const { return m_lastBuyBagSlotResult; }
+
 		/// GAME MASTER only. Clears every cooldown of the current target (or of the character).
 		void CheatResetCooldowns();
 
@@ -1403,6 +1421,7 @@ namespace mmo
 		PacketParseResult OnMovementControl(game::IncomingPacket& packet);
 		PacketParseResult OnReviveOffer(game::IncomingPacket& packet);
 		PacketParseResult OnInventoryError(game::IncomingPacket& packet);
+		PacketParseResult OnBuyBagSlotResult(game::IncomingPacket& packet);
 		PacketParseResult OnQuestGiverStatus(game::IncomingPacket& packet);
 		PacketParseResult OnQuestGiverQuestList(game::IncomingPacket& packet);
 		PacketParseResult OnQuestGiverQuestDetails(game::IncomingPacket& packet);

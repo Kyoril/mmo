@@ -66,6 +66,14 @@ namespace mmo
             return InventoryResult<void>::Success();
         }
 
+        // Take off what is worn, so that the item from the realm bag finds an empty slot
+        if (ReplacesWornItemFromRealmBag())
+        {
+            m_context.SwapItemSlots(
+                m_destSlot.GetAbsolute(),
+                m_context.FindEmptySlot());
+        }
+
         // Simple slot swap
         m_context.SwapItemSlots(
             m_sourceSlot.GetAbsolute(),
@@ -148,7 +156,7 @@ namespace mmo
             }
 
             // The slot may lie beyond the end of its bag, or in a bag that does not take this item
-            const auto slotResult = m_context.IsValidSlot(m_destSlot.GetAbsolute(), sourceItem->GetEntry());
+            const auto slotResult = ValidateEntry(m_destSlot, *sourceItem);
             if (slotResult != inventory_change_failure::Okay)
             {
                 return InventoryResult<void>::Failure(slotResult);
@@ -179,7 +187,9 @@ namespace mmo
             }
         }
 
-        if ((m_sourceSlot.IsBagBar() && !m_destSlot.IsBagBar()) || (m_sourceSlot.IsBankBag() && !m_destSlot.IsBankBag()))
+        if ((m_sourceSlot.IsBagBar() && !m_destSlot.IsBagBar()) ||
+            (m_sourceSlot.IsBankBag() && !m_destSlot.IsBankBag()) ||
+            (m_sourceSlot.IsRealmBag() && !m_destSlot.IsRealmBag()))
         {
             // Check that the new slot is not inside the bag itself
             auto bag = m_context.GetBagAtSlot(m_destSlot.GetAbsolute());
@@ -204,16 +214,29 @@ namespace mmo
         }
 
         // Verify destination slot for source item
-        auto result = m_context.IsValidSlot(m_destSlot.GetAbsolute(), sourceItem->GetEntry());
+        auto result = ValidateEntry(m_destSlot, *sourceItem);
         if (result != inventory_change_failure::Okay)
         {
             return InventoryResult<void>::Failure(result);
         }
 
-        // If there is an item in the destination slot, also verify the source slot
-        if (destItem)
+        if (ReplacesWornItemFromRealmBag())
         {
-            result = m_context.IsValidSlot(m_sourceSlot.GetAbsolute(), destItem->GetEntry());
+            // Everything that comes off needs a slot, before anything moves
+            const bool offhandComesOff =
+                m_destSlot.GetSlot() == player_equipment_slots::Mainhand &&
+                sourceItem->GetEntry().inventorytype() == inventory_type::TwoHandedWeapon &&
+                m_context.GetItemAtSlot(InventorySlot::FromRelative(player_inventory_slots::Bag_0, player_equipment_slots::Offhand).GetAbsolute());
+            if (m_context.GetFreeSlotCount() < (offhandComesOff ? 2 : 1))
+            {
+                return InventoryResult<void>::Failure(
+                    inventory_change_failure::InventoryFull);
+            }
+        }
+        else if (destItem && !CanMergeStacks())
+        {
+            // The items trade places, so the source slot has to take the other item. When stacks merge, nothing enters it.
+            result = ValidateEntry(m_sourceSlot, *destItem);
             if (result != inventory_change_failure::Okay)
             {
                 return InventoryResult<void>::Failure(result);
@@ -266,6 +289,25 @@ namespace mmo
         const uint32 destEntry = destItem->Get<uint32>(object_fields::Entry);
 
         return sourceEntry == destEntry;
+    }
+
+    bool SwapItemsCommand::ReplacesWornItemFromRealmBag() const
+    {
+        return m_sourceSlot.IsRealmBagContent() &&
+            m_destSlot.IsEquipment() &&
+            m_context.GetItemAtSlot(m_destSlot.GetAbsolute()) &&
+            !CanMergeStacks();
+    }
+
+    InventoryChangeFailure SwapItemsCommand::ValidateEntry(const InventorySlot slot, const GameItemS &item) const
+    {
+        const InventoryChangeFailure result = m_context.IsValidSlot(slot.GetAbsolute(), item.GetEntry());
+        if (result != inventory_change_failure::Okay)
+        {
+            return result;
+        }
+
+        return m_context.CanItemEnterSlot(slot.GetAbsolute(), item);
     }
 
     bool SwapItemsCommand::IsStackSplit() const noexcept

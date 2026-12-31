@@ -1071,6 +1071,45 @@ namespace mmo
 		return static_cast<uint8>(std::min(cost, 255.0));
 	}
 
+	uint8 GamePlayerS::GetBagSlotCount(const bag_slot_kind::Type kind) const noexcept
+	{
+		return kind == bag_slot_kind::Realm ? GetRealmBagSlotCount() : GetExtraBagSlotCount();
+	}
+
+	buy_bag_slot_result::Type GamePlayerS::BuyBagSlot(const bag_slot_kind::Type kind, const uint8 expectedCount)
+	{
+		if (!IsAlive() || !GetWorldInstance())
+		{
+			return buy_bag_slot_result::NotNow;
+		}
+
+		const uint8 count = GetBagSlotCount(kind);
+		if (count != expectedCount)
+		{
+			return buy_bag_slot_result::OutOfDate;
+		}
+
+		const uint32 price = GetBagSlotPrice(kind, count);
+		if (price == 0)
+		{
+			return buy_bag_slot_result::AllBought;
+		}
+
+		if (!ConsumeMoney(price))
+		{
+			return buy_bag_slot_result::NotEnoughMoney;
+		}
+
+		UnlockNextBagSlot(kind);
+		return buy_bag_slot_result::Ok;
+	}
+
+	void GamePlayerS::UnlockNextBagSlot(const bag_slot_kind::Type kind)
+	{
+		const uint32 field = kind == bag_slot_kind::Realm ? object_fields::RealmBagSlotCount : object_fields::ExtraBagSlotCount;
+		Set<uint32>(field, GetBagSlotCount(kind) + 1);
+	}
+
 	bool GamePlayerS::HasMoney(const uint32 amount) const
 	{
 		return Get<uint32>(object_fields::Money) >= amount;
@@ -1677,6 +1716,12 @@ namespace mmo
 			}
 		}
 
+		// Nothing is taken unless everything is there. The items may be gone although the quest is complete.
+		if (!HasRequiredQuestItems(*entry))
+		{
+			return false;
+		}
+
 		// Try to remove all required quest items
 		for (const auto &req : entry->requirements())
 		{
@@ -1993,21 +2038,95 @@ namespace mmo
 				}
 			}
 
-			// Item required
-			if (req.itemid() != 0)
-			{
-				// Not enough items? (Don't worry, getItemCount is fast as it uses a cached value)
-				if (const auto itemCount = m_inventory.GetItemCount(req.itemid()); itemCount < req.itemcount())
-				{
-					return false;
-				}
-			}
-
 			// Increase counter
 			counter++;
 		}
 
-		return true;
+		return HasRequiredQuestItems(entry);
+	}
+
+	bool GamePlayerS::HasRequiredQuestItems(const proto::QuestEntry &entry) const
+	{
+		std::map<uint32, uint32> requiredItems;
+		for (const auto &req : entry.requirements())
+		{
+			if (req.itemid() != 0)
+			{
+				requiredItems[req.itemid()] += req.itemcount();
+			}
+		}
+
+		return std::all_of(requiredItems.begin(), requiredItems.end(), [this](const auto &required)
+		{
+			return m_inventory.GetItemCount(required.first) >= required.second;
+		});
+	}
+
+	void GamePlayerS::RevalidateItemQuests()
+	{
+		for (uint8 i = 0; i < MaxQuestLogSize; ++i)
+		{
+			QuestField field = Get<QuestField>(object_fields::QuestLogSlot_1 + i * (sizeof(QuestField) / sizeof(uint32)));
+			if (field.questId == 0)
+			{
+				continue;
+			}
+
+			const auto it = m_quests.find(field.questId);
+			if (it == m_quests.end())
+			{
+				continue;
+			}
+
+			const auto *quest = GetProject().quests.getById(field.questId);
+			if (!quest)
+			{
+				continue;
+			}
+
+			const auto &requirements = quest->requirements();
+			if (std::none_of(requirements.begin(), requirements.end(), [](const auto &req) { return req.itemid() != 0 || req.sourceid() != 0; }))
+			{
+				continue;
+			}
+
+			QuestStatus newStatus = it->second.status;
+			if (it->second.status == quest_status::Complete)
+			{
+				// Only missing items open a finished quest again. Kills cannot get lost, and a script may have
+				// finished the quest without all of them being counted.
+				if (!HasRequiredQuestItems(*quest))
+				{
+					newStatus = quest_status::Incomplete;
+				}
+			}
+			else if (it->second.status == quest_status::Incomplete)
+			{
+				// Class-gated quests are frozen while a non-matching class is active: no progress.
+				if (IsQuestClassAllowed(*quest) && FulfillsQuestRequirements(*quest))
+				{
+					newStatus = quest_status::Complete;
+				}
+			}
+
+			if (newStatus == it->second.status)
+			{
+				continue;
+			}
+
+			it->second.status = newStatus;
+			field.status = newStatus;
+			Set<QuestField>(object_fields::QuestLogSlot_1 + i * (sizeof(QuestField) / sizeof(uint32)), field);
+			if (m_netPlayerWatcher)
+			{
+				m_netPlayerWatcher->OnQuestDataChanged(field.questId, it->second);
+			}
+
+			if (newStatus == quest_status::Complete)
+			{
+				ScheduleAutoRewardCheck(field.questId);
+			}
+		}
 	}
 
 	bool GamePlayerS::IsQuestlogFull() const
@@ -2301,7 +2420,7 @@ namespace mmo
 			{
 				if (req.itemid() == entry.id())
 				{
-					if (m_inventory.GetItemCount(entry.id()) < req.itemcount())
+					if (!HasRequiredQuestItems(*quest))
 					{
 						validateQuest = true;
 					}

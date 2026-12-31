@@ -42,6 +42,8 @@ namespace mmo
 		EnterWorldFailed,
 		/// The connection to the world the character was in broke.
 		WorldConnectionLost,
+		/// The last character of the account is still being saved.
+		CharacterBeingSaved,
 		/// The world is full; the character waits for a place.
 		Queued,
 	};

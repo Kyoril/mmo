@@ -97,6 +97,7 @@ namespace mmo
 
 		static void SetSelectedObjectGuid(uint64 guid);
 
+		/// Gets how many items of an entry the active player owns: worn, carried, in the bank and in the realm bags.
 		static uint32 GetItemCount(uint32 itemId);
 
 		static std::shared_ptr<GamePlayerC> GetActivePlayer();
@@ -105,6 +106,12 @@ namespace mmo
 
 		static std::shared_ptr<UnitHandle> GetUnitHandleByName(const std::string& unitName);
 
+		/// Searches an item of the active player in the backpack, its bags and then the realm bags.
+		/// @param entryId Entry id of the item.
+		/// @param out_bag Receives the bag slot, or player_inventory_slots::Bag_0 for the backpack.
+		/// @param out_slot Receives the slot in the bag.
+		/// @param out_guid Receives the guid of the item.
+		/// @returns false if the player carries no such item. The parameters are unchanged then.
 		static bool FindItem(uint32 entryId, uint8& out_bag, uint8& out_slot, uint64& out_guid);
 
 		template<typename C>

@@ -43,6 +43,24 @@ World Server                              Realm Server
 
 ---
 
+## Slot Numbers and Client Opcodes of the Bag Slots
+
+`ItemData.slot` is the absolute slot, `(bag << 8) | slot`. In bag 255 the slots 87 to 90 are the additional bag slots of the character
+and 91 to 94 the realm bag slots; the content of a bag there has the bag's slot as its bag number, e.g. `(91 << 8) | 2`. No older slot
+number has moved. The realm stores these items in tables of their own (`GetItemStorage`), and refuses a save of a character that does not
+have the realm bags of its account.
+
+Slots are bought with two opcodes between client and world node:
+
+| Opcode | Payload |
+|---|---|
+| `client_realm_packet::BuyBagSlot` | uint8 kind (0 character, 1 realm), uint8 number of bought slots of this kind the client believes to have |
+| `realm_client_packet::BuyBagSlotResult` | uint8 kind, uint8 result (`buy_bag_slot_result`), uint8 number of bought slots of this kind |
+
+`CharacterData` carries both numbers of bought slots behind the number of bank bag slots. See [bag-slots.md](bag-slots.md).
+
+---
+
 ## Critical Design Decision: Inventory Loading Timing
 
 ### Problem Statement

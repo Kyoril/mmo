@@ -4,6 +4,22 @@
 
 namespace mmo
 {
+	namespace
+	{
+		/// Checks whether a slot of bag 255 holds the bags a character carries.
+		constexpr bool IsCarriedBagSlot(const uint8 slot)
+		{
+			return (slot >= player_inventory_slots::Start && slot < player_inventory_slots::End) ||
+			       (slot >= player_extra_bag_slots::Start && slot < player_extra_bag_slots::End);
+		}
+
+		/// Checks whether a slot of bag 255 is a realm bag slot.
+		constexpr bool IsRealmBagSlot(const uint8 slot)
+		{
+			return slot >= player_realm_bag_slots::Start && slot < player_realm_bag_slots::End;
+		}
+	}
+
 	InventorySlot InventorySlot::FromAbsolute(uint16 absolute)
 	{
 		return InventorySlot(absolute);
@@ -23,15 +39,12 @@ namespace mmo
 
 	bool InventorySlot::IsBag() const noexcept
 	{
-		return (GetBag() >= player_inventory_slots::Start) && 
-		       (GetBag() < player_inventory_slots::End);
+		return IsCarriedBagSlot(GetBag());
 	}
 
 	bool InventorySlot::IsBagPack() const noexcept
 	{
-		return (GetBag() == player_inventory_slots::Bag_0) && 
-		       (GetSlot() >= player_inventory_slots::Start) && 
-		       (GetSlot() < player_inventory_slots::End);
+		return GetBag() == player_inventory_slots::Bag_0 && IsCarriedBagSlot(GetSlot());
 	}
 
 	bool InventorySlot::IsInventory() const noexcept
@@ -43,9 +56,7 @@ namespace mmo
 
 	bool InventorySlot::IsBagBar() const noexcept
 	{
-		return (GetBag() == player_inventory_slots::Bag_0) && 
-		       (GetSlot() >= player_inventory_slots::Start) && 
-		       (GetSlot() < player_inventory_slots::End);
+		return GetBag() == player_inventory_slots::Bag_0 && IsCarriedBagSlot(GetSlot());
 	}
 
 	bool InventorySlot::IsBankItem() const noexcept
@@ -68,6 +79,16 @@ namespace mmo
 		       (GetBag() < player_bank_bag_slots::End);
 	}
 
+	bool InventorySlot::IsRealmBag() const noexcept
+	{
+		return GetBag() == player_inventory_slots::Bag_0 && IsRealmBagSlot(GetSlot());
+	}
+
+	bool InventorySlot::IsRealmBagContent() const noexcept
+	{
+		return IsRealmBagSlot(GetBag());
+	}
+
 	bool InventorySlot::IsBuyBack() const noexcept
 	{
 		return (GetSlot() >= player_buy_back_slots::Start) && 
@@ -81,11 +102,11 @@ namespace mmo
 
 	bool InventorySlot::IsStorage() const noexcept
 	{
-		return IsCarried() || IsBankItem() || IsBankBagContent();
+		return IsCarried() || IsBankItem() || IsBankBagContent() || IsRealmBagContent();
 	}
 
 	bool InventorySlot::IsMovable() const noexcept
 	{
-		return IsStorage() || IsEquipment() || IsBagPack() || IsBankBag();
+		return IsStorage() || IsEquipment() || IsBagPack() || IsBankBag() || IsRealmBag();
 	}
 }
