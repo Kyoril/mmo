@@ -1167,10 +1167,6 @@ namespace mmo
 		/// @param vendorGuid The vendor npc the list belongs to.
 		void SendBuyBackList(uint64 vendorGuid);
 
-		/// Returns true if the player's active class may use this trainer. Class trainers with a
-		/// configured class id only serve that class; all other trainers serve everyone.
-		bool IsTrainerClassAllowed(const proto::TrainerEntry& trainer) const;
-
 		void HandleTrainerGossip(const proto::TrainerEntry& trainer, const GameCreatureS& trainerUnit);
 
 		void SendTrainerList(const proto::TrainerEntry& trainer, const GameCreatureS& trainerUnit);
