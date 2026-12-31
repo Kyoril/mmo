@@ -34,6 +34,22 @@ namespace mmo
 		SendBuyBagSlotResult(kind, result);
 	}
 
+	void Player::OnSetLootToRealmBags(uint16 opCode, uint32 size, io::Reader& contentReader)
+	{
+		uint8 enabled = 0;
+		if (!(contentReader >> io::read<uint8>(enabled)))
+		{
+			ELOG("Failed to read SetLootToRealmBags packet!");
+			return;
+		}
+
+		// Stored with the next save. The client sees the player field change.
+		if (!m_character->SetLootToRealmBags(enabled != 0))
+		{
+			WLOG("Player " << m_character->GetName() << " wants loot in realm bags without having a slot for one");
+		}
+	}
+
 	void Player::SendBuyBagSlotResult(const bag_slot_kind::Type kind, const buy_bag_slot_result::Type result)
 	{
 		SendPacket([kind, result, this](game::OutgoingPacket& packet)

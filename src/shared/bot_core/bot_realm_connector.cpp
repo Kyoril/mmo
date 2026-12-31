@@ -2586,6 +2586,11 @@ namespace mmo
 		{
 			unit.SetBagSlotCount(bag_slot_kind::Realm, fieldMap.GetFieldValue<uint32>(object_fields::RealmBagSlotCount));
 		}
+		if (typeId == ObjectTypeId::Player &&
+			(creation || fieldMap.IsFieldMarkedAsChanged(object_fields::LootToRealmBags)))
+		{
+			unit.SetLootToRealmBags(fieldMap.GetFieldValue<uint32>(object_fields::LootToRealmBags) != 0);
+		}
 
 		// Experience fields are player-only and used by scenario assertions.
 		if (typeId == ObjectTypeId::Player)
@@ -4532,6 +4537,16 @@ namespace mmo
 				packet.Finish();
 				});
 		}
+	}
+
+	void BotRealmConnector::SetLootToRealmBags(const bool enabled)
+	{
+		sendSinglePacket([enabled](game::OutgoingPacket& packet)
+		{
+			packet.Start(game::client_realm_packet::SetLootToRealmBags);
+			packet << io::write<uint8>(enabled ? 1 : 0);
+			packet.Finish();
+		});
 	}
 
 	void BotRealmConnector::BuyBagSlot(const bag_slot_kind::Type kind, const uint8 expectedCount)

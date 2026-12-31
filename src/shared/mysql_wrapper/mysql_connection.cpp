@@ -3,6 +3,8 @@
 #include "mysql_connection.h"
 #include "mysql_exception.h"
 
+#include "log/default_log_levels.h"
+
 #include <vector>
 #include <cassert>
 
@@ -205,9 +207,10 @@ namespace mmo
 
 		Transaction::~Transaction()
 		{
-			if (!m_isCommit)
+			// Must not throw: that would end the process. If the connection is lost, the server rolls back on its own.
+			if (!m_isCommit && !m_connection.Execute("ROLLBACK"))
 			{
-				m_connection.TryExecute("ROLLBACK");
+				ELOG("Could not roll back a transaction: " << m_connection.GetErrorCode() << " - " << m_connection.GetErrorMessage());
 			}
 		}
 

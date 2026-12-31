@@ -594,6 +594,16 @@ The following bindings are exposed by the FrameUI system (`src/shared/frame_ui/f
 **Returns:** None  
 **Description:** Buys the next bag slot, without asking for confirmation. If it fails, `GAME_ERROR` is raised with `ERR_BAG_SLOT_ALL_BOUGHT`, `ERR_BAG_SLOT_NOT_ENOUGH_MONEY` or `ERR_BAG_SLOT_NOT_NOW` (the character is dead or not in the world).
 
+### IsLootToRealmBags
+**Parameters:** None  
+**Returns:** boolean  
+**Description:** Returns whether looted items go into the realm bags first. The setting belongs to the account on this realm.
+
+### SetLootToRealmBags
+**Parameters:** `enabled` (boolean) - Whether looted items go into the realm bags first  
+**Returns:** None  
+**Description:** Changes the setting. Does nothing without a realm bag slot.
+
 ### Bag slot events
 `BAG_SLOTS_CHANGED` is raised when the number of unlocked bag slots or realm bag slots changes. It can come twice for one purchase. When a bag is put into a bag slot, taken out or replaced, `EQUIPMENT_CHANGED` is raised, for realm bags and additional bags as well. A window that shows the bags listens to both.
 

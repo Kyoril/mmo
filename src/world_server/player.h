@@ -785,6 +785,12 @@ namespace mmo
 		/// @param contentReader Reader object used to read the packets content bytes.
 		void OnBuyBagSlot(uint16 opCode, uint32 size, io::Reader& contentReader);
 
+		/// Handles the client's choice whether looted items go into the realm bags first.
+		///	@param opCode The op code of the packet.
+		///	@param size The size of the packet content in bytes, excluding the packet header.
+		/// @param contentReader Reader object used to read the packets content bytes.
+		void OnSetLootToRealmBags(uint16 opCode, uint32 size, io::Reader& contentReader);
+
 		// Mail handlers, implemented in player_mail_handlers.cpp
 
 		/// Handles the client's request to send a mail. Escrows money and items before the

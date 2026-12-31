@@ -25,6 +25,13 @@ end
 
 function GetNumBagSlots() return UiTest.data.numBagSlots end
 function GetNumRealmBagSlots() return UiTest.data.numRealmBagSlots end
+function IsLootToRealmBags() return UiTest.data.lootToRealmBags == true end
+
+function SetLootToRealmBags(enabled)
+	print("SetLootToRealmBags", enabled)
+	UiTest.data.lootToRealmBags = enabled
+end
+
 function GetBagSlotId(index) return BAG_SLOT_IDS[index] or -1 end
 function GetRealmBagSlotId(index) return REALM_BAG_SLOT_IDS[index] or -1 end
 

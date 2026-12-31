@@ -476,7 +476,7 @@ namespace mmo
 
 							auto& winner = subscriber.GetGameUnit().AsPlayer();
 							std::map<uint16, uint16> addedBySlot;
-							const auto result = winner.GetInventory().CreateItems(*itemEntry, lootItem->count, &addedBySlot);
+							const auto result = winner.GetInventory().AddLoot(*itemEntry, lootItem->count, &addedBySlot);
 							if (result != inventory_change_failure::Okay)
 							{
 								ELOG("Failed to auto-deliver rolled item " << itemId << " to winner: " << result);

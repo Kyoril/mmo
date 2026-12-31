@@ -1287,6 +1287,15 @@ namespace mmo
 			});
 	}
 
+	void RealmConnector::SetLootToRealmBags(const bool enabled)
+	{
+		sendSinglePacket([enabled](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::SetLootToRealmBags);
+			packet << io::write<uint8>(enabled ? 1 : 0);
+			packet.Finish();
+			});
+	}
+
 	void RealmConnector::MailListRequest()
 	{
 		sendSinglePacket([](game::OutgoingPacket& packet) {

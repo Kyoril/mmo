@@ -25,6 +25,7 @@ namespace mmo
 		ASSERT(m_packetHandlerConnections.IsEmpty());
 
 		m_confirmedCounts.fill(0);
+		m_chosenLootToRealmBags.reset();
 
 		m_packetHandlerConnections += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::BuyBagSlotResult, *this, &BagSlotClient::OnBuyBagSlotResult);
 	}
@@ -52,7 +53,9 @@ namespace mmo
 				}
 
 				BuyBagSlot(static_cast<bag_slot_kind::Type>(kind));
-			})
+			}),
+			luabind::def_lambda("IsLootToRealmBags", [this]() -> bool { return IsLootToRealmBags(); }),
+			luabind::def_lambda("SetLootToRealmBags", [this](const bool enabled) { SetLootToRealmBags(enabled); })
 		);
 
 		lua_pushinteger(lua, bag_slot_kind::Character);
@@ -83,6 +86,29 @@ namespace mmo
 	uint32 BagSlotClient::GetNextSlotPrice(const bag_slot_kind::Type kind) const
 	{
 		return GetBagSlotPrice(kind, GetBoughtSlotCount(kind));
+	}
+
+	bool BagSlotClient::IsLootToRealmBags() const
+	{
+		if (m_chosenLootToRealmBags)
+		{
+			return *m_chosenLootToRealmBags;
+		}
+
+		const auto player = ObjectMgr::GetActivePlayer();
+		return player && player->Get<uint32>(object_fields::LootToRealmBags) != 0;
+	}
+
+	void BagSlotClient::SetLootToRealmBags(const bool enabled)
+	{
+		// The server would refuse it, and the option would show something else than it does.
+		if (GetBoughtSlotCount(bag_slot_kind::Realm) == 0)
+		{
+			return;
+		}
+
+		m_chosenLootToRealmBags = enabled;
+		m_realmConnector.SetLootToRealmBags(enabled);
 	}
 
 	PacketParseResult BagSlotClient::OnBuyBagSlotResult(game::IncomingPacket& packet)

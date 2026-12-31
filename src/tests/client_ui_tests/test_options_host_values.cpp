@@ -92,6 +92,15 @@ namespace
 			} };
 		end
 
+		-- The options as the GameUI provides them, with this test's way to show the dialog.
+		function LoadGameHost()
+			local show, hide = OptionsHost.Show, OptionsHost.Hide;
+			GameParent = { AddChild = function() end };
+			dofile(gameHostPath);
+			OptionsHost.Show, OptionsHost.Hide = show, hide;
+			OptionsHost.HideTooltip = function() end
+		end
+
 		function Open()
 			OptionsFrame_OnLoad(OptionsFrame);
 			OptionsHost.Show();
@@ -125,6 +134,8 @@ namespace
 		luaL_openlibs(state);
 
 		std::string result = RunChunk(state, g_stubs);
+		lua_pushstring(state, MMO_UI_SCRIPT_DIR "/OptionsHost.lua");
+		lua_setglobal(state, "gameHostPath");
 		const std::string path = std::string(MMO_UI_SCRIPT_DIR) + "/../SharedUI/OptionsFrame.lua";
 		if (result.empty() && (luaL_loadfile(state, path.c_str()) != LUA_OK || lua_pcall(state, 0, 0, 0) != LUA_OK))
 		{
@@ -190,6 +201,26 @@ TEST_CASE("Unavailable options of the host are greyed out and left alone", "[opt
 		Same(Widget("OPTIONS_TUTORIAL_RESET").enabled, false);
 		OptionsFrame_Defaults(); OptionsFrame_Cancel();
 		Same(writes, 0);
+	)lua") == "ok");
+}
+
+TEST_CASE("Loot into realm bags is off by default and can be chosen once there is a realm bag slot", "[options]")
+{
+	CHECK(RunOptions(R"lua(
+		local slots, enabled = 0, false;
+		GetNumRealmBagSlots = function() return slots; end
+		IsLootToRealmBags = function() return enabled; end
+		SetLootToRealmBags = function(new) enabled = new; end
+		IsTutorialStateKnown = function() return false; end
+		IsTutorialEnabled = IsTutorialStateKnown;
+		LoadGameHost(); Open();
+		Same(Widget("OPTIONS_LOOT_TO_REALM_BAGS").enabled, false);
+		Same(Widget("OPTIONS_LOOT_TO_REALM_BAGS").checked, false);
+		OptionsFrame_Okay();
+
+		slots = 1; OptionsHost.Show();
+		Widget("OPTIONS_LOOT_TO_REALM_BAGS").click(); Same(enabled, true);
+		OptionsFrame_Defaults(); Same(enabled, false);
 	)lua") == "ok");
 }
 

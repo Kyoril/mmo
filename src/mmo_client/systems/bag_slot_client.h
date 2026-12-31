@@ -7,6 +7,7 @@
 #include "net/realm_connector.h"
 
 #include <array>
+#include <optional>
 
 struct lua_State;
 
@@ -41,6 +42,12 @@ namespace mmo
 		/// Gets the price of the next slot of a kind in copper, or 0 if all are bought.
 		[[nodiscard]] uint32 GetNextSlotPrice(bag_slot_kind::Type kind) const;
 
+		/// Whether looted items go into the realm bags first.
+		[[nodiscard]] bool IsLootToRealmBags() const;
+
+		/// Chooses whether looted items go into the realm bags first. Does nothing without a realm bag slot.
+		void SetLootToRealmBags(bool enabled);
+
 	private:
 		PacketParseResult OnBuyBagSlotResult(game::IncomingPacket& packet);
 
@@ -51,5 +58,8 @@ namespace mmo
 		/// The numbers of slots by kind as the server confirmed them last. The answer to a purchase can arrive
 		/// before the player field changes. Slots are never lost, so the higher number is the newer one.
 		std::array<uint8, bag_slot_kind::Count_> m_confirmedCounts{};
+
+		/// What the player chose since entering the world. The player field follows a moment later.
+		std::optional<bool> m_chosenLootToRealmBags;
 	};
 }

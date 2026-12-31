@@ -256,6 +256,7 @@ namespace mmo
 
 		/// They belong to the account.
 		uint32 realmBagSlots = 0;
+		bool lootToRealmBags = false;
 
 		uint32 bindMap = 0;
 		Vector3 bindPosition;

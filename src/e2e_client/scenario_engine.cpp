@@ -1358,6 +1358,21 @@ namespace mmo
 			return selfUnit ? static_cast<int32>(selfUnit->GetBagSlotCount(slotKind)) : -1;
 		}
 
+		void luaSetLootToRealmBags(const bool enabled)
+		{
+			g_runtime->session->GetRealm().SetLootToRealmBags(enabled);
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("SetLootToRealmBags", { { "enabled", enabled } });
+			}
+		}
+
+		bool luaIsLootToRealmBags()
+		{
+			const BotUnit* selfUnit = self();
+			return selfUnit && selfUnit->IsLootToRealmBags();
+		}
+
 		void luaBuyBagSlot(const std::string& kind, const uint32 expectedCount)
 		{
 			g_runtime->session->GetRealm().BuyBagSlot(bagSlotKind(kind), static_cast<uint8>(expectedCount));
@@ -3264,6 +3279,8 @@ namespace mmo
 				luabind::def_lambda("BuyBankBagSlot", &luaBuyBankBagSlot),
 				luabind::def_lambda("GetBagSlotCount", &luaGetBagSlotCount),
 				luabind::def_lambda("BuyBagSlot", &luaBuyBagSlot),
+				luabind::def_lambda("SetLootToRealmBags", &luaSetLootToRealmBags),
+				luabind::def_lambda("IsLootToRealmBags", &luaIsLootToRealmBags),
 				luabind::def_lambda("LastBuyBagSlotResult", &luaLastBuyBagSlotResult),
 				luabind::def_lambda("GetItemAt", &luaGetItemAt),
 				luabind::def_lambda("MoveItem", &luaMoveItem),

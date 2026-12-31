@@ -5,6 +5,7 @@
 
 #include <utility>
 
+#include "mysql_wrapper/mysql_migrations.h"
 #include "mysql_wrapper/mysql_row.h"
 #include "mysql_wrapper/mysql_select.h"
 #include "mysql_wrapper/mysql_statement.h"
@@ -14,7 +15,6 @@
 #include "math/vector3.h"
 #include "math/degree.h"
 #include "proto_data/project.h"
-#include "virtual_dir/file_system_reader.h"
 #include <format>
 #include <ctime>
 #include <map>
@@ -116,68 +116,9 @@ namespace mmo
 
 	bool MySQLDatabase::ApplyMigrations()
 	{
-		// Apply all updates
-		ILOG("Checking for database updates...");
-
-		virtual_dir::FileSystemReader reader(m_connectionInfo.updatePath);
-		auto updates = reader.queryEntries("");
-
-		// Iterate through all updates
-		for (const auto& update : updates)
+		if (!mysql::ApplyMigrations(m_connection, m_connectionInfo.updatePath))
 		{
-			// Check for .sql ending in string
-			if (!update.ends_with(".sql"))
-			{
-				continue;
-			}
-
-			// Remove ending .sql from file
-			const auto updateName = update.substr(0, update.size() - 4);
-
-			// Check if update has already been applied
-			mysql::Select select(m_connection, "SELECT 1 FROM `history` WHERE `id` = '" + m_connection.EscapeString(updateName) + "' LIMIT 1;");
-			if (!select.Success())
-			{
-				// There was an error
-				PrintDatabaseError();
-				return false;
-			}
-
-			if (!mysql::Row(select))
-			{
-				ILOG("Applying database update " << updateName << "...");
-
-				// Row does not exist, apply update
-				std::ostringstream buffer;
-				auto stream = reader.readFile(update, true);
-
-				mysql::Transaction transaction(m_connection);
-
-				std::string line;
-				while (std::getline(*stream, line))
-				{
-					buffer << line << "\n";
-				}
-
-				buffer << "INSERT INTO `history` (`id`) VALUES ('" << m_connection.EscapeString(updateName) << "');";
-
-				if (!m_connection.Execute(buffer.str()))
-				{
-					PrintDatabaseError();
-					return false;
-				}
-
-				// Drop all results
-				do
-				{
-					if (auto* result = m_connection.StoreResult())
-					{
-						::mysql_free_result(result);
-					}
-				} while (!mysql_next_result(m_connection.GetHandle()));
-
-				transaction.Commit();
-			}
+			return false;
 		}
 
 		m_connection.Disconnect();
@@ -904,7 +845,7 @@ namespace mmo
 
 		const GameTime startTime = GetAsyncTimeMs();
 
-		mysql::Select select(m_connection, "SELECT name, level, map, instance, x, y, z, o, gender, race, class, xp, hp, mana, rage, energy, timePlayed, money, bank_bag_slots, extra_bag_slots, (SELECT slots FROM account_bags WHERE account_bags.account_id = characters.account_id), bind_map, bind_x, bind_y, bind_z, bind_o, last_group, mood_emote, idle_pose, sit_pose, sleep_pose, gm_flags FROM characters WHERE id = " + std::to_string(characterId) + " AND account_id = " + std::to_string(accountId) + " LIMIT 1");
+		mysql::Select select(m_connection, "SELECT name, level, map, instance, x, y, z, o, gender, race, class, xp, hp, mana, rage, energy, timePlayed, money, bank_bag_slots, extra_bag_slots, (SELECT slots FROM account_bags WHERE account_bags.account_id = characters.account_id), (SELECT loot_to_realm_bags FROM account_bags WHERE account_bags.account_id = characters.account_id), bind_map, bind_x, bind_y, bind_z, bind_o, last_group, mood_emote, idle_pose, sit_pose, sleep_pose, gm_flags FROM characters WHERE id = " + std::to_string(characterId) + " AND account_id = " + std::to_string(accountId) + " LIMIT 1");
 		if (select.Success())
 		{
 			if (const mysql::Row row(select); row)
@@ -945,6 +886,9 @@ namespace mmo
 
 				// Stays 0 if the account has no realm bags yet.
 				row.GetField<uint8, uint16>(index++, result.realmBagSlotCount);
+				uint16 lootToRealmBags = 0;
+				row.GetField(index++, lootToRealmBags);
+				result.lootToRealmBags = lootToRealmBags != 0;
 
 				// Load bind position and rotation
 				row.GetField(index++, result.bindMap);
@@ -1781,13 +1725,14 @@ namespace mmo
 		}
 
 		/// Does nothing for a character whose account was deleted.
-		void AppendRealmBagSlotStatement(std::vector<String>& statements, const uint64 characterId, const uint32 slots)
+		void AppendRealmBagStatement(std::vector<String>& statements, const uint64 characterId, const uint32 slots, const bool lootToRealmBags)
 		{
 			statements.push_back(std::format(
-				"INSERT INTO `account_bags` (`account_id`, `slots`, `holder`) "
-				"SELECT c.`account_id`, {1}, c.`id` FROM `characters` c WHERE c.`id` = {0} AND c.`account_id` IS NOT NULL "
-				"ON DUPLICATE KEY UPDATE `slots` = IF(`account_bags`.`holder` IN (0, {0}), {1}, `account_bags`.`slots`);"
-				, characterId, slots));
+				"INSERT INTO `account_bags` (`account_id`, `slots`, `loot_to_realm_bags`, `holder`) "
+				"SELECT c.`account_id`, {1}, {2}, c.`id` FROM `characters` c WHERE c.`id` = {0} AND c.`account_id` IS NOT NULL "
+				"ON DUPLICATE KEY UPDATE `slots` = IF(`account_bags`.`holder` IN (0, {0}), {1}, `account_bags`.`slots`), "
+				"`loot_to_realm_bags` = IF(`account_bags`.`holder` IN (0, {0}), {2}, `account_bags`.`loot_to_realm_bags`);"
+				, characterId, slots, lootToRealmBags ? 1 : 0));
 		}
 
 		void AppendClassStatements(std::vector<String>& statements, const uint64 characterId, const std::vector<CharacterClassData>& knownClasses)
@@ -1868,7 +1813,7 @@ namespace mmo
 	{
 		std::vector<String> statements;
 		AppendCharacterStatement(statements, characterId, save);
-		AppendRealmBagSlotStatement(statements, characterId, save.realmBagSlots);
+		AppendRealmBagStatement(statements, characterId, save.realmBagSlots, save.lootToRealmBags);
 
 		statements.push_back(std::format("DELETE FROM `character_spells` WHERE `character`={0};", characterId));
 		RowList spells;

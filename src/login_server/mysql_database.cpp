@@ -3,12 +3,11 @@
 #include "mysql_database.h"
 
 #include "base/timer_queue.h"
+#include "mysql_wrapper/mysql_migrations.h"
 #include "mysql_wrapper/mysql_row.h"
 #include "mysql_wrapper/mysql_select.h"
 #include "mysql_wrapper/mysql_statement.h"
 #include "log/default_log_levels.h"
-
-#include "virtual_dir/file_system_reader.h"
 
 #include <random>
 
@@ -52,68 +51,9 @@ namespace mmo
 
 	bool MySQLDatabase::ApplyMigrations()
 	{
-		// Apply all updates
-		ILOG("Checking for database updates...");
-
-		virtual_dir::FileSystemReader reader(m_connectionInfo.updatePath);
-		auto updates = reader.queryEntries("");
-
-		// Iterate through all updates
-		for (const auto& update : updates)
+		if (!mysql::ApplyMigrations(m_connection, m_connectionInfo.updatePath))
 		{
-			// Check for .sql ending in string
-			if (!update.ends_with(".sql"))
-			{
-				continue;
-			}
-
-			// Remove ending .sql from file
-			const auto updateName = update.substr(0, update.size() - 4);
-
-			// Check if update has already been applied
-			mysql::Select select(m_connection, "SELECT 1 FROM `history` WHERE `id` = '" + m_connection.EscapeString(updateName) + "' LIMIT 1;");
-			if (!select.Success())
-			{
-				// There was an error
-				PrintDatabaseError();
-				return false;
-			}
-
-			if (!mysql::Row(select))
-			{
-				ILOG("Applying database update " << updateName << "...");
-
-				// Row does not exist, apply update
-				std::ostringstream buffer;
-				auto stream = reader.readFile(update, true);
-
-				mysql::Transaction transaction(m_connection);
-
-				std::string line;
-				while (std::getline(*stream, line))
-				{
-					buffer << line << "\n";
-				}
-
-				buffer << "INSERT INTO `history` (`id`) VALUES ('" << m_connection.EscapeString(updateName) << "');";
-
-				if (!m_connection.Execute(buffer.str()))
-				{
-					PrintDatabaseError();
-					return false;
-				}
-
-				// Drop all results
-				do
-				{
-					if (auto* result = m_connection.StoreResult())
-					{
-						::mysql_free_result(result);
-					}
-				} while (!mysql_next_result(m_connection.GetHandle()));
-				
-				transaction.Commit();
-			}
+			return false;
 		}
 
 		// Disconnect

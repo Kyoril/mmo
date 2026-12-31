@@ -46,6 +46,7 @@ namespace mmo
 			save.bankBagSlots = player.Get<uint32>(object_fields::BankBagSlotCount);
 			save.extraBagSlots = player.Get<uint32>(object_fields::ExtraBagSlotCount);
 			save.realmBagSlots = player.Get<uint32>(object_fields::RealmBagSlotCount);
+			save.lootToRealmBags = player.IsLootToRealmBags();
 			save.bindMap = player.GetBindMap();
 			save.bindPosition = player.GetBindPosition();
 			save.bindFacing = player.GetBindFacing();
