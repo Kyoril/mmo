@@ -38,7 +38,7 @@ function GetEmoteInfo(index)
 	return name and { id = index, name = name, command = name:lower(), icon = "Interface/Icons/fg4_iconsFlat_dialogue.htex" } or nil
 end
 function PickupEmote(id) UiTest.pickedEmote = id end
-EmoteList_UpdatePage()
+EmoteList_Reload()
 SpellBook_SelectTab(SPELLBOOK_TAB_GENERAL)
 SpellBook_UpdatePage()
 ShowUIPanel(SpellBook)
