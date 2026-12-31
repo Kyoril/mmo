@@ -322,8 +322,27 @@ TEST_CASE("BlueGold theme manifest loads native visual templates and font roles"
 	REQUIRE(title != nullptr);
 	CHECK(title->GetFont() != nullptr);
 	CHECK(title->GetChildCount() == 3);
+	// The client registers this frame type itself.
+	manager.RegisterFrameFactory("Cooldown", [](const std::string& name) { return std::make_shared<Frame>("Cooldown", name); });
 	manager.LoadUIFile("Interface/GameUI/InventoryButton.xml");
 	REQUIRE(manager.Find("InventoryItemButtonTemplate") != nullptr);
+
+	// The cooldown frames on a slot must leave the mouse to the button while they are shown.
+	auto slot = manager.Find("InventoryItemButtonTemplate")->Clone();
+	manager.GetTopFrame()->AddChild(slot);
+	slot->SetAnchor(anchor_point::Left, anchor_point::Left, nullptr);
+	slot->SetAnchor(anchor_point::Top, anchor_point::Top, nullptr);
+	REQUIRE(slot->GetChildCount() == 3);
+	const Rect slotRect = slot->GetAbsoluteFrameRect();
+	const Point slotCenter((slotRect.left + slotRect.right) * 0.5f, (slotRect.top + slotRect.bottom) * 0.5f);
+	for (uint32 i = 0; i < 3; ++i)
+	{
+		slot->GetChild(i)->SetVisible(true);
+		REQUIRE(slot->GetChild(i)->GetAbsoluteFrameRect().IsPointInRect(slotCenter));
+	}
+	CHECK(slot->GetChildFrameAt(slotCenter, FrameHitTest::EnabledOnly) == slot);
+	CHECK(slot->GetChildFrameAt(slotCenter, FrameHitTest::IncludeDisabled) == slot);
+	CHECK(slot->GetChildFrameAt(slotCenter, FrameHitTest::Hover) == slot);
 	for (const auto& error : errors)
 	{
 		FAIL_CHECK(error);
