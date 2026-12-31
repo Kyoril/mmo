@@ -38,6 +38,9 @@ Each site is one world model `Models/FalwynRing/Wonders/Site_*.hwmo`, made by a 
 `data/world/props/falwyn_ring_wonder_*.json`. To change a site, edit the job and run
 `mmo_edit --apply-prop-kit <job.json>`.
 
+The props keep their heights when the ground under them changes: after shaping land anew, seat the sites on it again. The
+five groups of large mushrooms once hung in the air this way; `test_the_mushroom_troops_stand_on_the_ground` watches them now.
+
 | Site | Position | A traveller |
 |---|---|---|
 | Root Gate | −634 / −1219 | walks under a root that spans the Nordstraße |
