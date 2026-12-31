@@ -128,7 +128,8 @@ the name of an existing one replaces it.
 
 After a change of land, plants or paths, bake in this order:
 
-1. `--pcg-batch` for the sectors that changed, and for the neighbours it names in its log ("seams changed").
+1. `--pcg-batch` for the sectors that changed, for the neighbours it names in its log ("seams changed"), and for every
+   neighbour whose land the change raised or lowered. The log does not name those, and their plants keep the old height.
 2. `--bake-terrain-lod Worlds/Development/Development.hwld`
 3. `--bake-minimaps Worlds/Development/Development.hwld --region 26,27,37,37` (also writes the world map)
 4. `nav_builder` into an empty folder, then copy the pages that differ to `data/editor/nav/Development`.
@@ -573,6 +574,23 @@ is the plot "Greystone-Pass".
   is not to be seen. The tiles that a path crosses become `Ring_Bachbett` (`mend.py`, run after all pieces are built).
 - **A path gets its height last.** Cushions of moss and rock bands were added on top of the finished path and made parts of it
   steeper than 25 %.
+- **A piece that raises the land of its neighbour buries the neighbour's trees.** The gorge raised the hill of `Ring / Norden 02`
+  (page 29_29) by up to 11 m and the rest of the Northwood a strip of `Ring / Quellwald 01` (page 31_30). Only the crowns of 103
+  trees looked out of the ground. `test_tree_depth_data.py` fails now when a tree of map 0 stands more than 1.5 m deep. On
+  2026-12-31 the 321 plants on the changed ground were moved by as much as the ground under them, in the plant pages and in the
+  records of the two instances alike. Four trees of `Quellwald 01` were taken out, because the space above them belongs to a giant
+  or a spruce by now. A rebuild of that sector may plant these four again.
+- **Kinds of trees that share a raster have to keep away from each other.** The kinds of a wood are drawn from the same
+  candidate points, and `SelfPrune` ranks them by the seed of the point. Each kind only thins out itself, so two kinds won the
+  same point: 2534 trees of map 0 stood exactly in the trunk of another one. The kit's `apart.py` now puts two nodes in front of
+  every spawner of trees (`toTree`, at least 1 m to the kinds that rank before). They come last, behind the pruning, so nothing
+  else moves. Who stays: giants, tall trees, the firs of Oakenshire, golden trees (few, an accent), slim trees, young growth.
+  `test_tree_spacing_data.py` fails when two trees stand closer than 0.8 m.
+- **Write `RingLand` only with the kit's `fullgraph.py`.** On 2026-12-31 the graph in the repository was the one of 2026-12-26:
+  a script of the kit had written its base over it, without the nodes of all composed woods, fields and lakes. The world looked
+  right, because plants are only grown on a rebuild; the next one would have emptied every sector it touched. The kit refuses to
+  write a graph that loses nodes now, and the same test finds kinds of areas that no graph knows. A rebuild of `Turmkessel 01`
+  with the restored graph gave back the living wood, tree by tree.
 - **Rocks are not in the plant files.** The data test sees trees, not the stones of a site. `wald/walkcheck.py` measures every way
   against the triangles of all models beside it; it found the ledge that the Wachtpfad touched, and the client confirmed it.
 - **A piece of land must not end in a wall.** The hills of the Holzwald rose right up to the edge of their pages and left a
