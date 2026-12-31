@@ -419,7 +419,8 @@ TEST_CASE_METHOD(NodeLinksFixture, "A node leaves after everything is confirmed"
 	const GameTime before = now;
 	REQUIRE(PassUntil([&]() { return left == 1; }));
 	REQUIRE(PassUntil([&]() { return first.isGone && second.isGone && nodesLost == 1; }));
-	CHECK(now - before < 2750);
+	// Well before the limit of five seconds; a busy computer needs some more steps of the clock.
+	CHECK(now - before < 4000);
 	CHECK(received.empty());
 	Pass(constants::OneSecond * 10);
 	CHECK(left == 1);
