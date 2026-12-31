@@ -82,7 +82,27 @@ namespace mmo
 
         /// @brief Frustums through which an exterior group was reached. Empty when no way out is in view.
         std::vector<PortalFrustum> exteriorFrustums;
+
+        /// @brief Whether the eye is in interior rooms and every room in view is flagged Enclosed.
+        /// @details Only then the portals show all there is to see of the world outside, and what is no world
+        ///          model (terrain, foliage, creatures, lights) can be culled by them as well.
+        bool enclosed { false };
+
+        /// @brief World space boxes of the interior rooms in view, a little larger than the rooms.
+        std::vector<AABB> rooms;
+
+        /// @brief Whether anything within the given bounds can be in view: it reaches into one of the rooms, or
+        ///        one of the ways out shows it. Always true unless the view is enclosed.
+        /// @param bounds World space bounds.
+        [[nodiscard]] bool CanSee(const AABB& bounds) const;
+
+        /// @brief Whether anything of the world outside the rooms can be in view.
+        [[nodiscard]] bool CanSeeOutside() const { return !enclosed || !exteriorFrustums.empty(); }
     };
+
+    /// @brief How much larger than the room its box in PortalInteriorView::rooms is, on every side.
+    /// Keeps what only touches the room (a lantern on its wall, terrain flush with its floor).
+    constexpr float InteriorRoomMargin = 0.25f;
 
     /// @brief Determines which groups (rooms) of a world model are visible through its portals.
     ///

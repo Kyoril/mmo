@@ -1427,6 +1427,23 @@ namespace mmo
 				}
 			}
 
+			bool isEnclosed = (m_newGroupFlags & static_cast<uint32>(WorldModelGroupFlags::Enclosed)) != 0;
+			if (ImGui::Checkbox("Enclosed", &isEnclosed))
+			{
+				if (isEnclosed)
+				{
+					m_newGroupFlags |= static_cast<uint32>(WorldModelGroupFlags::Enclosed);
+				}
+				else
+				{
+					m_newGroupFlags &= ~static_cast<uint32>(WorldModelGroupFlags::Enclosed);
+				}
+			}
+			if (ImGui::IsItemHovered())
+			{
+				ImGui::SetTooltip("Every opening of this interior room has a portal: from inside, the world is drawn only where a portal shows it");
+			}
+
 			bool showSkybox = (m_newGroupFlags & static_cast<uint32>(WorldModelGroupFlags::ShowSkybox)) != 0;
 			if (ImGui::Checkbox("Show Skybox", &showSkybox))
 			{

@@ -605,7 +605,12 @@ namespace mmo
 
             // The ocean draws first and writes depth, so particles and other translucent surfaces
             // behind or under the sea are hidden by it. It reads the same scene colour and depth.
-            m_oceanPass->Render(camera, *scene.GetCameraBuffer(), m_tonemapPass->GetSettings().exposure);
+            // It is one large mesh around the camera, so enclosed rooms without a way out in view skip it.
+            const PortalInteriorView* enclosedView = scene.GetEnclosedView(camera);
+            if (!enclosedView || enclosedView->CanSeeOutside())
+            {
+                m_oceanPass->Render(camera, *scene.GetCameraBuffer(), m_tonemapPass->GetSettings().exposure);
+            }
 
             if (hasInlandWaves)
             {

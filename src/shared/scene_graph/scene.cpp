@@ -363,49 +363,10 @@ namespace mmo
 				UpdateSimulationImpl(externallyDriven);
 			}
 
-			PrepareRenderQueue();
-
-			// Update portal culling for all WorldModelInstances BEFORE FindVisibleObjects
-			// so that entity visibility is set correctly before octree traversal.
-			//
-			// A camera inside an interior room of one world model sees the rest of the world only
-			// through that room's doors: every other instance is then culled against the door frustums.
-			{
-				PROFILE_SCOPE("World models: culling");
-
-				PortalInteriorView& interiorView = m_interiorView;
-				WorldModelInstance* interiorOwner = nullptr;
-				for (auto* wmi : m_worldModelInstances)
-				{
-					if (wmi && wmi->DetectInteriorView(camera, interiorView))
-					{
-						interiorOwner = wmi;
-						break;
-					}
-				}
-
-				for (auto* wmi : m_worldModelInstances)
-				{
-					if (wmi)
-					{
-						wmi->UpdatePortalCulling(camera, (interiorOwner && wmi != interiorOwner) ? &interiorView : nullptr);
-					}
-				}
-			}
-
-			const auto visibleObjectsIt = m_camVisibleObjectsMap.find(&camera);
-			ASSERT(visibleObjectsIt != m_camVisibleObjectsMap.end());
-			visibleObjectsIt->second.Reset();
 			// The depth pre-pass renders with the ShadowMap pixel shader but must capture the full
 			// visible set (not just shadow casters) so the G-Buffer pass can reuse the same queue.
 			const bool onlyShadowCasters = (shaderType == PixelShaderType::ShadowMap) && !m_depthPrepass;
-			FindVisibleObjects(camera, visibleObjectsIt->second, onlyShadowCasters);
-
-			// Effects and ribbons are drawn by a forward pass after the lighting, never into a shadow map.
-			if (!onlyShadowCasters)
-			{
-				QueueEffects(camera);
-			}
+			QueueVisibleObjects(camera, onlyShadowCasters);
 		}
 		
 		// Clear current render target
@@ -424,6 +385,57 @@ namespace mmo
 		RenderVisibleObjects();
 
 		m_activeCamera = nullptr;
+	}
+
+	void Scene::QueueVisibleObjects(Camera& camera, const bool onlyShadowCasters)
+	{
+		PrepareRenderQueue();
+
+		// Update portal culling for all WorldModelInstances BEFORE FindVisibleObjects
+		// so that entity visibility is set correctly before octree traversal.
+		//
+		// A camera inside an interior room of one world model sees the rest of the world only
+		// through that room's doors: every other instance is then culled against the door frustums.
+		{
+			PROFILE_SCOPE("World models: culling");
+
+			PortalInteriorView& interiorView = m_interiorView;
+			WorldModelInstance* interiorOwner = nullptr;
+			m_interiorViewCamera = nullptr;
+			for (auto* wmi : m_worldModelInstances)
+			{
+				if (wmi && wmi->DetectInteriorView(camera, interiorView))
+				{
+					interiorOwner = wmi;
+					m_interiorViewCamera = &camera;
+					break;
+				}
+			}
+
+			for (auto* wmi : m_worldModelInstances)
+			{
+				if (wmi)
+				{
+					wmi->UpdatePortalCulling(camera, (interiorOwner && wmi != interiorOwner) ? &interiorView : nullptr);
+				}
+			}
+		}
+
+		const auto visibleObjectsIt = m_camVisibleObjectsMap.find(&camera);
+		ASSERT(visibleObjectsIt != m_camVisibleObjectsMap.end());
+		visibleObjectsIt->second.Reset();
+
+		// Out of enclosed rooms nothing of the world is seen but what the doors show. A shadow camera is not
+		// limited: what it does not draw would let the sun into the rooms.
+		GetRenderQueue().SetInteriorView(onlyShadowCasters ? nullptr : GetEnclosedView(camera));
+		FindVisibleObjects(camera, visibleObjectsIt->second, onlyShadowCasters);
+		GetRenderQueue().SetInteriorView(nullptr);
+
+		// Effects and ribbons are drawn by a forward pass after the lighting, never into a shadow map.
+		if (!onlyShadowCasters)
+		{
+			QueueEffects(camera);
+		}
 	}
 
 	void Scene::UpdateSceneGraph()
@@ -535,11 +547,13 @@ namespace mmo
 
 	void Scene::QueueEffects(const Camera& camera)
 	{
-		const auto isInView = [&camera](const MovableObject& effect)
+		const PortalInteriorView* interiorView = GetEnclosedView(camera);
+		const auto isInView = [&camera, interiorView](const MovableObject& effect)
 		{
 			return effect.IsVisible()
 				&& (RenderDebugFilter::hiddenInView.empty() || !RenderDebugFilter::Contains(RenderDebugFilter::hiddenInView, effect.GetMovableType()))
-				&& camera.IsVisible(effect.GetWorldBoundingBox(true));
+				&& camera.IsVisible(effect.GetWorldBoundingBox(true))
+				&& (!interiorView || interiorView->CanSee(effect.GetWorldBoundingBox(false)));
 		};
 
 		for (const auto& [name, system] : m_particleEmitters)
@@ -606,6 +620,7 @@ namespace mmo
 
 		const Vector3 cameraPosition = camera.GetDerivedPosition();
 		const float flickerTime = GetFlickerTime();
+		const PortalInteriorView* interiorView = GetEnclosedView(camera);
 
 		// Gather all visible lights
 		for (const auto& [name, light] : m_lights)
@@ -644,6 +659,12 @@ namespace mmo
 				if (!camera.IsVisible(lightSphere))
 				{
 					continue;  // Light is outside the view frustum
+				}
+
+				const Vector3 halfExtent(info.range, info.range, info.range);
+				if (interiorView && !interiorView->CanSee(AABB(info.position - halfExtent, info.position + halfExtent)))
+				{
+					continue;  // Light reaches nothing that is seen from inside the rooms
 				}
 
 				if (info.type == LightType::Point)

@@ -4,6 +4,7 @@
 #include "world_model.h"
 #include "camera.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace mmo
@@ -154,6 +155,22 @@ namespace mmo
         }
 
         return frustum;
+    }
+
+    bool PortalInteriorView::CanSee(const AABB& bounds) const
+    {
+        if (!enclosed)
+        {
+            return true;
+        }
+
+        if (bounds.IsNull())
+        {
+            return false;
+        }
+
+        return std::any_of(rooms.begin(), rooms.end(), [&bounds](const AABB& room) { return room.Intersects(bounds); }) ||
+            std::any_of(exteriorFrustums.begin(), exteriorFrustums.end(), [&bounds](const PortalFrustum& frustum) { return frustum.IsVisible(bounds); });
     }
 
     bool IsInPortalDoorway(const Vector3& point, const std::vector<Vector3>& portalVertices)
@@ -325,6 +342,41 @@ namespace mmo
             std::vector<std::vector<Vector3>> m_portalVertices;
             uint32 m_traversals = 0;
         };
+
+        /// Fills in what of the world outside the world models is in view, see PortalInteriorView::CanSee.
+        void DescribeEnclosedView(const WorldModel& model, const Matrix4& modelToWorld, const std::vector<int32>& visibleGroups, PortalInteriorView& view)
+        {
+            view.enclosed = view.eyeInInterior;
+            for (const int32 groupIndex : visibleGroups)
+            {
+                const WorldModelGroup& group = *model.GetGroup(static_cast<size_t>(groupIndex));
+                if (group.IsExterior())
+                {
+                    continue;
+                }
+
+                if (!group.IsInterior() || (group.GetFlags() & WorldModelGroupFlags::Enclosed) == 0)
+                {
+                    view.enclosed = false;
+                }
+
+                if (!view.enclosed)
+                {
+                    view.rooms.clear();
+                    return;
+                }
+
+                AABB room = group.GetBoundingBox();
+                for (const ContainmentVolume& volume : group.GetContainmentVolumes())
+                {
+                    room.Combine(volume.boundingBox);
+                }
+                room.Transform(modelToWorld);
+
+                const Vector3 margin(InteriorRoomMargin, InteriorRoomMargin, InteriorRoomMargin);
+                view.rooms.emplace_back(room.min - margin, room.max + margin);
+            }
+        }
     }
 
     void CollectVisiblePortalGroups(
@@ -339,6 +391,8 @@ namespace mmo
         {
             interiorView->eyeInInterior = false;
             interiorView->exteriorFrustums.clear();
+            interiorView->enclosed = false;
+            interiorView->rooms.clear();
         }
 
         const size_t groupCount = model.GetGroupCount();
@@ -430,6 +484,11 @@ namespace mmo
         for (const int32 seed : seeds)
         {
             collector.Traverse(seed, viewFrustum);
+        }
+
+        if (interiorView)
+        {
+            DescribeEnclosedView(model, modelToWorld, visibleGroups, *interiorView);
         }
     }
 }

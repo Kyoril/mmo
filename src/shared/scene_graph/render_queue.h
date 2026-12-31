@@ -18,6 +18,7 @@ namespace mmo
 	class MovableObject;
 	class Sphere;
 	class Camera;
+	struct PortalInteriorView;
 
 	/// @brief Debug aid that keeps chosen kinds of objects out of rendering, to measure what each
 	///        kind costs. Matched against MovableObject::GetMovableType ("Tile", "TerrainBatch",
@@ -252,6 +253,7 @@ namespace mmo
 		uint16 m_defaultRenderablePriority;
 		bool m_mergingFigureParts { false };
 		bool m_queueingShadowCasters { false };
+		const PortalInteriorView* m_interiorView { nullptr };
 
 	public:
 		RenderQueue();
@@ -271,6 +273,13 @@ namespace mmo
 
 		/// @brief Whether objects are queued for a shadow map.
 		[[nodiscard]] bool IsQueueingShadowCasters() const { return m_queueingShadowCasters; }
+
+		/// @brief Limits ProcessVisibleObject to what an eye in enclosed rooms can see.
+		/// @param view The view out of the rooms, or nullptr for no limit. Must outlive its use here.
+		void SetInteriorView(const PortalInteriorView* view) { m_interiorView = view; }
+
+		/// @brief Gets the limit set by SetInteriorView, nullptr for none.
+		[[nodiscard]] const PortalInteriorView* GetInteriorView() const { return m_interiorView; }
 
 		void AddRenderable(Renderable& renderable, uint8 groupId, uint16 priority);
 
