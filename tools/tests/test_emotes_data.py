@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
-"""Guards the icons of the emotes: every emote a player can use has a picture of its own.
+"""Guards what the emote window shows: every emote a player can use has a picture of its own, and a name
+and search keywords in every language.
 
-An emote without an icon silently shows the speech bubble, and a wrong path shows nothing at all, so
-neither is noticed until a player looks for an emote in the list.
+Whatever is missing falls back silently (speech bubble, English name), so nobody notices until a player
+looks for an emote in the list.
 
 Skips rather than fails when protoc or the data submodules are unavailable.
 
-	python tools/tests/test_emote_icons.py
+	python tools/tests/test_emotes_data.py
 """
 
 import importlib
@@ -25,6 +26,8 @@ CLIENT_ROOT = ROOT / "data/client"
 DEFAULT_KNOWN = 1
 # Not known from the start, but meant to be unlocked by players.
 DANCE = 3
+# LocaleIndex (src/shared/base/localization.h)
+LOCALES = {1: "deDE", 3: "frFR", 4: "ruRU"}
 
 
 def setUpModule():
@@ -59,8 +62,26 @@ class EmoteIconsTest(unittest.TestCase):
 				users[entry.icon.replace("\\", "/").lower()].append(entry.name)
 		self.assertEqual({}, {icon: names for icon, names in users.items() if len(names) > 1})
 
-	def test_the_client_shows_the_same_icons(self):
-		self.assertEqual({i: e.icon for i, e in EDITOR.items()}, {i: e.icon for i, e in CLIENT.items()})
+	def test_the_client_has_the_same_emotes(self):
+		self.assertEqual(EDITOR, CLIENT)
+
+
+class EmoteTextsTest(unittest.TestCase):
+	def test_every_usable_emote_has_a_name_and_keywords_in_every_language(self):
+		missing = []
+		for entry in USABLE:
+			if not entry.keywords:
+				missing.append(f"{entry.name}: keywords")
+			for field in ("name_loc", "keywords_loc"):
+				translated = {row.locale for row in getattr(entry, field) if row.value.strip()}
+				missing += [f"{entry.name}: {field} {name}" for locale, name in LOCALES.items() if locale not in translated]
+		self.assertEqual([], missing)
+
+	def test_no_two_emotes_share_a_name(self):
+		for locale, language in LOCALES.items():
+			names = [row.value for entry in USABLE for row in entry.name_loc if row.locale == locale]
+			with self.subTest(language=language):
+				self.assertEqual(len(names), len(set(names)))
 
 
 if __name__ == "__main__":

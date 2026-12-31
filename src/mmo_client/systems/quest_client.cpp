@@ -1,6 +1,7 @@
 #include "quest_client.h"
 
 #include "client_context.h"
+#include "emote_lua.h"
 #include "tutorial_client.h"
 
 #include "frame_ui/frame_mgr.h"
@@ -21,23 +22,6 @@ namespace mmo
 {
 	namespace
 	{
-		/// Builds a Lua table ({ id, name, command, icon }) for an emote entry, matching the
-		/// table shape of the emote bindings in game_script.cpp. Returns nil for nullptr.
-		luabind::object MakeEmoteObject(lua_State* luaState, const proto_client::EmoteEntry* emote)
-		{
-			if (!emote)
-			{
-				return luabind::object();
-			}
-
-			luabind::object result = luabind::newtable(luaState);
-			result["id"] = emote->id();
-			result["name"] = emote->name();
-			result["command"] = emote->aliases_size() > 0 ? emote->aliases(0) : "";
-			result["icon"] = emote->icon();
-			return result;
-		}
-
 		/// Returns the author-provided objective text of the objective which refers to the given
 		/// entry id, or an empty string when there is no such objective or it has no custom text.
 		const String& FindObjectiveText(const std::vector<QuestRequiredItem>& objectives, const uint32 entry)

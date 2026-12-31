@@ -15,6 +15,7 @@
 #include "client.h"
 #include "game_client/audio_listener.h"
 #include "client_locale.h"
+#include "emote_lua.h"
 #include "platform.h"
 #include "perf_capture.h"
 #include "base/localization.h"
@@ -4266,7 +4267,7 @@ namespace mmo
 		// Per-emote notification (e.g. the chat frame prints a clickable emote link) ...
 		if (const auto* emote = m_project.emotes.getById(emoteId))
 		{
-			FrameManager::Get().TriggerLuaEvent("EMOTE_LEARNED", emoteId, emote->name());
+			FrameManager::Get().TriggerLuaEvent("EMOTE_LEARNED", emoteId, GetEmoteName(*emote));
 		}
 
 		// ... and the generic refresh for windows displaying the whole known set.
