@@ -81,7 +81,7 @@ namespace mmo
 		Inventory &inventory = m_character->GetInventory();
 
 		std::map<uint16, uint16> addedBySlot;
-		auto result = inventory.CreateItems(*item, lootedCount, &addedBySlot);
+		auto result = inventory.AddLoot(*item, lootedCount, &addedBySlot);
 		if (result != inventory_change_failure::Okay)
 		{
 			ELOG("Failed to add item to inventory: " << result);
@@ -208,7 +208,7 @@ namespace mmo
 		const uint32 lootedCount = lootItem->count;
 
 		std::map<uint16, uint16> addedBySlot;
-		const auto result = targetCharacter->GetInventory().CreateItems(*item, lootedCount, &addedBySlot);
+		const auto result = targetCharacter->GetInventory().AddLoot(*item, lootedCount, &addedBySlot);
 		if (result != inventory_change_failure::Okay)
 		{
 			SendPacket([](game::OutgoingPacket& packet)

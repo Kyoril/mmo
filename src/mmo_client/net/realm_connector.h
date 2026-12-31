@@ -549,6 +549,9 @@ namespace mmo
 		///	@param boughtCount How many slots of this kind the client believes to be bought already.
 		void BuyBagSlot(bag_slot_kind::Type kind, uint8 boughtCount);
 
+		/// Tells the server whether looted items should go into the realm bags first.
+		void SetLootToRealmBags(bool enabled);
+
 		/// Requests the mail list from the realm.
 		void MailListRequest();
 

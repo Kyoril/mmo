@@ -138,6 +138,19 @@ namespace mmo
 			SlotAllocationResult& result) const noexcept;
 
 		/**
+		 * @brief Finds room for an item in the realm bags. Only for looted items: nothing else is stored there by itself.
+		 *
+		 * @param entry The item entry to place.
+		 * @param amount The number of items to place.
+		 * @param result Stacks with room and empty slots, in the order of the bags.
+		 * @return How many of the items the realm bags take, from 0 to amount.
+		 */
+		uint16 FindRealmBagSlots(
+			const proto::ItemEntry& entry,
+			uint16 amount,
+			SlotAllocationResult& result) const noexcept;
+
+		/**
 		 * @brief Iterates through all equipped bags.
 		 *
 		 * Executes the provided callback for each bag (including main inventory).

@@ -1,6 +1,6 @@
 # Loot into realm bags: design
 
-Status: draft, waiting for the user's approval. Size: a small change. Builds on [realm bags](2026-12-30-bag-slots-design.md).
+Status: approved by the user on 2026-12-31. Size: a small change. Builds on [realm bags](2026-12-30-bag-slots-design.md).
 
 Marks: **(user)** was decided by the user, **(proposal)** is our call and can be corrected.
 
@@ -32,7 +32,7 @@ choice: the option is off until the player switches it on. **(user)**
 
 ## Approaches
 
-- **A, proposed: stored with the realm bags.** A column in `account_bags`, loaded and saved with the number of realm slots, and a player field that
+- **A, chosen (user): stored with the realm bags.** A column in `account_bags`, loaded and saved with the number of realm slots, and a player field that
   only the owner sees. The node, which places the item, always knows it, also after a change of shard. Costs a protocol bump and a migration.
 - **B: a setting of the client**, sent at every login. No database, but it belongs to the computer: another account there would share its loot
   without having chosen to, and on a second computer the choice is gone.

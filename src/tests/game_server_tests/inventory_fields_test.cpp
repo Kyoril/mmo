@@ -43,7 +43,8 @@ TEST_CASE("The glider, breath and bag slot fields are appended at the end of the
 	CHECK(object_fields::RealmBagSlot_1 == object_fields::ExtraBagSlot_1 + 4 * 2);
 	CHECK(object_fields::ExtraBagSlotCount == object_fields::RealmBagSlot_1 + 4 * 2);
 	CHECK(object_fields::RealmBagSlotCount == object_fields::ExtraBagSlotCount + 1);
-	CHECK(object_fields::PlayerFieldCount == object_fields::RealmBagSlotCount + 1);
+	CHECK(object_fields::LootToRealmBags == object_fields::RealmBagSlotCount + 1);
+	CHECK(object_fields::PlayerFieldCount == object_fields::LootToRealmBags + 1);
 }
 
 TEST_CASE("A change of the glider slot field counts as an equipment change", "[inventory_fields]")

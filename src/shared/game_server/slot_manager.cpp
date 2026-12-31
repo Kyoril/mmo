@@ -5,6 +5,9 @@
 #include "game_server/objects/game_bag_s.h"
 #include "shared/proto_data/items.pb.h"
 
+#include <algorithm>
+#include <limits>
+
 namespace mmo
 {
 	SlotManager::SlotManager(const ISlotManagerContext& context) noexcept
@@ -98,6 +101,41 @@ namespace mmo
 		}
 
 		return InventoryResult<void>::Success();
+	}
+
+	uint16 SlotManager::FindRealmBagSlots(
+		const proto::ItemEntry& entry,
+		const uint16 amount,
+		SlotAllocationResult& result) const noexcept
+	{
+		uint32 room = 0;
+		for (uint8 bag = player_realm_bag_slots::Start; bag < player_realm_bag_slots::End; ++bag)
+		{
+			uint8 slotStart = 0, slotEnd = 0;
+			if (!GetBagSlotRange(bag, slotStart, slotEnd))
+			{
+				continue;
+			}
+
+			for (uint8 slot = slotStart; slot < slotEnd; ++slot)
+			{
+				const uint16 absoluteSlot = InventorySlot::FromRelative(bag, slot).GetAbsolute();
+				const auto item = m_context.GetItemAtSlot(absoluteSlot);
+				if (!item)
+				{
+					result.emptySlots.add(absoluteSlot);
+					room += entry.maxstack();
+				}
+				else if (item->GetEntry().id() == entry.id() && item->GetStackCount() < entry.maxstack())
+				{
+					result.usedCapableSlots.add(absoluteSlot);
+					room += entry.maxstack() - item->GetStackCount();
+				}
+			}
+		}
+
+		result.availableStacks = static_cast<uint16>(std::min<uint32>(room, std::numeric_limits<uint16>::max()));
+		return std::min(amount, result.availableStacks);
 	}
 
 	void SlotManager::ForEachBag(const BagCallback& callback) const noexcept

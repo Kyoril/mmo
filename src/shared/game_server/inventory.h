@@ -118,6 +118,15 @@ namespace mmo
 		/// @returns game::inventory_change_failure::Okay if succeeded.
 		InventoryChangeFailure CreateItems(const proto::ItemEntry &entry, uint16 amount = 1, std::map<uint16, uint16> *out_addedBySlot = nullptr);
 
+		/// Adds looted items. If the player wants that, they go into the realm bags as far as these take them (stacks with room first,
+		/// then free slots), and the rest into the bags of the character. Otherwise the same as CreateItems.
+		/// Either the whole amount is added or nothing.
+		/// @param entry The item template to be used for creating new items.
+		/// @param amount The amount of items to add, has to be greater than 0.
+		/// @param out_addedBySlot If not nullptr, it is filled with the slots that were used and the amount added to each.
+		/// @returns game::inventory_change_failure::Okay if succeeded.
+		InventoryChangeFailure AddLoot(const proto::ItemEntry &entry, uint16 amount = 1, std::map<uint16, uint16> *out_addedBySlot = nullptr);
+
 		/// Tries to remove multiple items of the same entry, from the bags first, then from the bank and
 		/// from what is worn last. Either the whole amount is removed or nothing.
 		/// @param entry The item template to delete.
@@ -402,7 +411,13 @@ namespace mmo
 			uint16 availableStacks = 0;
 		};
 
-		/// Helper method to validate item count limits
+		/// Checks only whether the player may own that many more of an item, not whether there is room.
+		InventoryChangeFailure ValidateCarryLimit(const proto::ItemEntry &entry, uint16 amount) const;
+
+		/// Puts an amount into slots found before, on stacks first. There has to be room for all of it.
+		InventoryChangeFailure PlaceItems(const proto::ItemEntry &entry, uint16 amount, const ItemSlotInfo &slotInfo, std::map<uint16, uint16> *out_addedBySlot);
+
+		/// Helper method to validate item count limits and room in the bags of the character
 		InventoryChangeFailure ValidateItemLimits(const proto::ItemEntry &entry, uint16 amount) const;
 
 		/// Helper method to find available slots for item creation

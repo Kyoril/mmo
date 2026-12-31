@@ -174,6 +174,9 @@ namespace mmo
 		/// Number of unlocked realm bag slots of the account (player_realm_bag_slots).
 		uint8 realmBagSlotCount = 0;
 
+		/// Whether looted items go into the realm bags first. Belongs to the account, as the realm bags do.
+		bool lootToRealmBags = false;
+
 		/// Persisted non-passive, non-equipment auras to restore on the next world instance.
 		std::vector<PersistentAuraData> auras;
 		/// Persisted spell cooldowns (as remaining milliseconds at transfer time).
@@ -262,7 +265,8 @@ namespace mmo
 			>> io::read<uint32>(data.timePlayed)
 			>> io::read<uint8>(data.bankBagSlotCount)
 			>> io::read<uint8>(data.extraBagSlotCount)
-			>> io::read<uint8>(data.realmBagSlotCount)))
+			>> io::read<uint8>(data.realmBagSlotCount)
+			>> io::read<uint8>(data.lootToRealmBags)))
 		{
 			return reader;
 		}
@@ -431,7 +435,8 @@ namespace mmo
 			<< io::write<uint32>(data.timePlayed)
 			<< io::write<uint8>(data.bankBagSlotCount)
 			<< io::write<uint8>(data.extraBagSlotCount)
-			<< io::write<uint8>(data.realmBagSlotCount);
+			<< io::write<uint8>(data.realmBagSlotCount)
+			<< io::write<uint8>(data.lootToRealmBags ? 1 : 0);
 
 		writer << io::write<uint16>(data.questStatus.size());
 		for (auto const& [questId, questData] : data.questStatus)

@@ -156,6 +156,7 @@ namespace mmo
 		{ object_fields::RealmBagSlot_1, object_fields::ExtraBagSlotCount - object_fields::RealmBagSlot_1, field_audience::Owner },
 		{ object_fields::ExtraBagSlotCount, 1, field_audience::Owner },
 		{ object_fields::RealmBagSlotCount, 1, field_audience::Owner },
+		{ object_fields::LootToRealmBags, 1, field_audience::Owner },
 	};
 
 	/// Audience of each field of a player, by field index. The first UnitFieldCount ones apply to creatures too.

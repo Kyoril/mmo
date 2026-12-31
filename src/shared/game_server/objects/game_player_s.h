@@ -346,6 +346,16 @@ namespace mmo
 			return static_cast<uint8>(Get<uint32>(object_fields::RealmBagSlotCount));
 		}
 
+		/// Whether looted items go into the realm bags first (see Inventory::AddLoot).
+		bool IsLootToRealmBags() const noexcept
+		{
+			return Get<uint32>(object_fields::LootToRealmBags) != 0;
+		}
+
+		/// Chooses whether looted items go into the realm bags first.
+		/// @returns false if nothing was changed because the account has no realm bag slot yet.
+		bool SetLootToRealmBags(bool enabled);
+
 		/// Gets the number of bought bag slots of a kind.
 		uint8 GetBagSlotCount(bag_slot_kind::Type kind) const noexcept;
 

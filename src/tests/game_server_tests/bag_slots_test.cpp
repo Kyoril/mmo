@@ -725,3 +725,178 @@ TEST_CASE("There are four bag slots of each kind to buy", "[bag_slots]")
 	CHECK(f.player->Get<uint32>(object_fields::Money) == money);
 	CHECK(f.player->GetBagSlotCount(kind) == 4);
 }
+
+namespace
+{
+	struct LootFixture : BagSlotFixture
+	{
+		LootFixture()
+		{
+			PlaceBags();
+			REQUIRE(player->SetLootToRealmBags(true));
+		}
+
+		InventoryChangeFailure Loot(const uint32 id, const uint16 count, std::map<uint16, uint16>* addedBySlot = nullptr) const
+		{
+			return inventory->AddLoot(*project.items.getById(id), count, addedBySlot);
+		}
+
+		/// Puts items into a slot, whatever the rules for it are.
+		void Put(const uint32 id, const InventorySlot slot, const uint16 count) const
+		{
+			AddStored(id, slot, count);
+			std::vector<GameObjectS*> objects;
+			inventory->ConstructFromRealmData(objects);
+			REQUIRE(At(slot));
+		}
+
+		uint32 CountAt(const InventorySlot slot) const
+		{
+			const auto item = At(slot);
+			return item ? item->GetStackCount() : 0;
+		}
+
+		/// Fills slots of a bag with swords.
+		void Block(const uint8 bag, const uint8 first, const uint8 end) const
+		{
+			for (uint8 slot = first; slot < end; ++slot)
+			{
+				Put(SwordId, Slot(bag, slot), 1);
+			}
+		}
+
+		/// Leaves no room in the backpack and in the bag of the character.
+		void FillOwnBags() const
+		{
+			Block(Main, Pack, player_inventory_pack_slots::End);
+			Block(ExtraBag, 0, 6);
+		}
+	};
+}
+
+TEST_CASE("Loot goes into realm bags only if the player chose that", "[bag_slots][realm_loot]")
+{
+	BagSlotFixture f;
+	const auto& cloth = *f.project.items.getById(ClothId);
+
+	CHECK_FALSE(f.player->IsLootToRealmBags());
+	CHECK_FALSE(f.player->SetLootToRealmBags(true));
+	CHECK_FALSE(f.player->IsLootToRealmBags());
+
+	f.PlaceBags();
+	REQUIRE(f.inventory->AddLoot(cloth, 3) == inventory_change_failure::Okay);
+	CHECK(f.Holds(Slot(Main, Pack), ClothId));
+
+	REQUIRE(f.player->SetLootToRealmBags(true));
+	REQUIRE(f.inventory->AddLoot(cloth, 3) == inventory_change_failure::Okay);
+	CHECK(f.Holds(Slot(RealmBag, 0), ClothId));
+
+	REQUIRE(f.player->SetLootToRealmBags(false));
+	REQUIRE(f.inventory->AddLoot(cloth, 3) == inventory_change_failure::Okay);
+	CHECK(f.At(Slot(Main, Pack))->GetStackCount() == 6);
+	CHECK(f.CountAndVerify()[ClothId] == 9);
+}
+
+TEST_CASE("Only loot goes into realm bags by itself", "[bag_slots][realm_loot]")
+{
+	LootFixture f;
+	f.Put(ClothId, Slot(RealmBag, 0), 5);
+
+	f.Give(ClothId, 3);
+	CHECK(f.CountAt(Slot(RealmBag, 0)) == 5);
+	CHECK(f.CountAt(Slot(Main, Pack)) == 3);
+}
+
+TEST_CASE("Loot that must not be shared stays with the character", "[bag_slots][realm_loot]")
+{
+	LootFixture f;
+	constexpr uint32 Id = 950;
+	auto* entry = f.AddItem(Id, 20, inventory_type::NonEquip, 7);
+
+	SECTION("Bound when picked up")
+	{
+		entry->set_bonding(item_binding::BindWhenPickedUp);
+	}
+
+	SECTION("Quest item")
+	{
+		entry->set_itemclass(QuestItemClass);
+	}
+
+	SECTION("Conjured")
+	{
+		entry->set_flags(item_flags::Conjured);
+	}
+
+	REQUIRE(f.Loot(Id, 2) == inventory_change_failure::Okay);
+	CHECK(f.Holds(Slot(Main, Pack), Id));
+	CHECK_FALSE(f.At(Slot(RealmBag, 0)));
+}
+
+TEST_CASE("Every other item is looted into realm bags", "[bag_slots][realm_loot]")
+{
+	LootFixture f;
+	const uint32 id = GENERATE(ClothId, SwordId, BagId, PotionId, BindingSwordId);
+	CAPTURE(id);
+
+	REQUIRE(f.Loot(id, 1) == inventory_change_failure::Okay);
+	CHECK(f.Holds(Slot(RealmBag, 0), id));
+	CHECK_FALSE(f.IsBound(Slot(RealmBag, 0)));
+}
+
+TEST_CASE("Loot fills stacks and free slots of the realm bags before the own bags", "[bag_slots][realm_loot]")
+{
+	LootFixture f;
+	f.Put(ClothId, Slot(Main, Pack), 10);
+	f.Block(RealmBag, 0, 1);
+	f.Block(RealmBag, 3, 6);
+	f.Put(ClothId, Slot(RealmBag, 2), 15);
+
+	// 5 onto the stack, 20 into the free slot before it, 10 onto the own stack, 2 into a new one.
+	std::map<uint16, uint16> added;
+	REQUIRE(f.Loot(ClothId, 37, &added) == inventory_change_failure::Okay);
+	CHECK(added == std::map<uint16, uint16>{
+		{ Slot(RealmBag, 2).GetAbsolute(), 5 },
+		{ Slot(RealmBag, 1).GetAbsolute(), 20 },
+		{ Slot(Main, Pack).GetAbsolute(), 10 },
+		{ Slot(Main, Pack + 1).GetAbsolute(), 2 } });
+	CHECK(f.CountAndVerify()[ClothId] == 62);
+}
+
+TEST_CASE("Loot stays where it is if realm bags and own bags together have no room", "[bag_slots][realm_loot]")
+{
+	LootFixture f;
+	f.FillOwnBags();
+	f.Block(RealmBag, 1, 6);
+
+	CHECK(f.Loot(ClothId, 21) == inventory_change_failure::InventoryFull);
+	CHECK(f.CountAndVerify()[ClothId] == 0);
+
+	// The realm bags alone are enough, even if the own bags are full.
+	CHECK(f.Loot(ClothId, 20) == inventory_change_failure::Okay);
+	CHECK(f.CountAt(Slot(RealmBag, 0)) == 20);
+	CHECK(f.Loot(ClothId, 1) == inventory_change_failure::InventoryFull);
+	CHECK(f.CountAndVerify()[ClothId] == 20);
+}
+
+TEST_CASE("Loot goes into the own bags if there is no bag in the realm slot", "[bag_slots][realm_loot]")
+{
+	BagSlotFixture f;
+	f.Unlock(0, 1);
+	REQUIRE(f.player->SetLootToRealmBags(true));
+
+	REQUIRE(f.inventory->AddLoot(*f.project.items.getById(ClothId), 4) == inventory_change_failure::Okay);
+	CHECK(f.Holds(Slot(Main, Pack), ClothId));
+}
+
+TEST_CASE("The carry limit counts loot in realm bags", "[bag_slots][realm_loot]")
+{
+	LootFixture f;
+	constexpr uint32 Id = 951;
+	f.AddItem(Id, 20, inventory_type::NonEquip, 7)->set_maxcount(3);
+
+	REQUIRE(f.Loot(Id, 2) == inventory_change_failure::Okay);
+	CHECK(f.Loot(Id, 2) == inventory_change_failure::CantCarryMoreOfThis);
+	CHECK(f.Loot(Id, 1) == inventory_change_failure::Okay);
+	CHECK(f.CountAt(Slot(RealmBag, 0)) == 3);
+}

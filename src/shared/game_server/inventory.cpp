@@ -50,14 +50,25 @@ namespace mmo
 																{ MarkDirty(); });
 	}
 
-	// Helper method to validate item count limits
-	InventoryChangeFailure Inventory::ValidateItemLimits(const proto::ItemEntry &entry, uint16 amount) const
+	InventoryChangeFailure Inventory::ValidateCarryLimit(const proto::ItemEntry &entry, const uint16 amount) const
 	{
-		const uint16 itemCount = GetItemCount(entry.id());
-		if (entry.maxcount() > 0 && static_cast<uint32>(itemCount + amount) > entry.maxcount())
+		if (entry.maxcount() > 0 && static_cast<uint32>(GetItemCount(entry.id()) + amount) > entry.maxcount())
 		{
 			return inventory_change_failure::CantCarryMoreOfThis;
 		}
+
+		return inventory_change_failure::Okay;
+	}
+
+	// Helper method to validate item count limits
+	InventoryChangeFailure Inventory::ValidateItemLimits(const proto::ItemEntry &entry, uint16 amount) const
+	{
+		if (const auto result = ValidateCarryLimit(entry, amount); result != inventory_change_failure::Okay)
+		{
+			return result;
+		}
+
+		const uint16 itemCount = GetItemCount(entry.id());
 
 		// Quick check if there are enough free slots (only works if we don't have an item of this type yet)
 		const uint16 requiredSlots = (amount - 1) / entry.maxstack() + 1;
@@ -273,9 +284,72 @@ namespace mmo
 			return result;
 		}
 
+		if (auto result = PlaceItems(entry, amount, slotInfo, out_addedBySlot); result != inventory_change_failure::Okay)
+		{
+			return result;
+		}
+
+		// Quest check
+		m_owner.OnQuestItemAddedCredit(entry, amount);
+		return inventory_change_failure::Okay;
+	}
+
+	InventoryChangeFailure Inventory::AddLoot(const proto::ItemEntry &entry, const uint16 amount /* = 1*/, std::map<uint16, uint16> *out_addedBySlot /* = nullptr*/)
+	{
+		if (amount == 0 || !m_owner.IsLootToRealmBags() || !IsLootedIntoRealmBags(entry.flags(), entry.bonding(), entry.itemclass()))
+		{
+			return CreateItems(entry, amount, out_addedBySlot);
+		}
+
+		SlotAllocationResult realmSlots;
+		const uint16 realmAmount = m_slotManager->FindRealmBagSlots(entry, amount, realmSlots);
+		if (realmAmount == 0)
+		{
+			return CreateItems(entry, amount, out_addedBySlot);
+		}
+
+		if (const auto result = ValidateCarryLimit(entry, amount); result != inventory_change_failure::Okay)
+		{
+			return result;
+		}
+
+		// Look for room for the rest before anything is placed
+		const uint16 ownAmount = amount - realmAmount;
+		ItemSlotInfo ownSlots;
+		if (ownAmount > 0)
+		{
+			if (const auto result = FindAvailableSlots(entry, ownAmount, ownSlots); result != inventory_change_failure::Okay)
+			{
+				return result;
+			}
+		}
+
+		ItemSlotInfo realmSlotInfo;
+		realmSlotInfo.emptySlots = realmSlots.emptySlots;
+		realmSlotInfo.usedCapableSlots = realmSlots.usedCapableSlots;
+		realmSlotInfo.availableStacks = realmSlots.availableStacks;
+		if (const auto result = PlaceItems(entry, realmAmount, realmSlotInfo, out_addedBySlot); result != inventory_change_failure::Okay)
+		{
+			return result;
+		}
+
+		if (ownAmount > 0)
+		{
+			if (const auto result = PlaceItems(entry, ownAmount, ownSlots, out_addedBySlot); result != inventory_change_failure::Okay)
+			{
+				return result;
+			}
+		}
+
+		// Quest check
+		m_owner.OnQuestItemAddedCredit(entry, amount);
+		return inventory_change_failure::Okay;
+	}
+
+	InventoryChangeFailure Inventory::PlaceItems(const proto::ItemEntry &entry, const uint16 amount, const ItemSlotInfo &slotInfo, std::map<uint16, uint16> *out_addedBySlot)
+	{
 		// Add items to existing stacks first
-		uint16 amountLeft = amount;
-		amountLeft = AddToExistingStacks(entry, amountLeft, slotInfo.usedCapableSlots, out_addedBySlot);
+		uint16 amountLeft = AddToExistingStacks(entry, amount, slotInfo.usedCapableSlots, out_addedBySlot);
 
 		// Create new items for remaining amount
 		if (amountLeft > 0)
@@ -290,8 +364,6 @@ namespace mmo
 			return inventory_change_failure::InventoryFull;
 		}
 
-		// Quest check
-		m_owner.OnQuestItemAddedCredit(entry, amount);
 		return inventory_change_failure::Okay;
 	}
 
