@@ -182,10 +182,12 @@ namespace mmo
 			}
 		};
 
+		m_changingPose = false;
+
 		if (ctx.dead)
 		{
 			single(m_bindings.Get(proto_client::ANIM_SLOT_DEATH));
-			m_idleSeconds = 0.0f;
+			m_idlePoseTimer.Restart();
 		}
 		else if (ctx.looting)
 		{
@@ -210,13 +212,14 @@ namespace mmo
 				single(lootClip);
 			}
 
-			m_idleSeconds = 0.0f;
+			m_idlePoseTimer.Restart();
 		}
 		else if (m_pose.IsPoseLockActive())
 		{
 			// A spell loop is no pose: it plays on its own layer, in front of the clips chosen below.
 			single(m_pose.GetLock());
-			m_idleSeconds = 0.0f;
+			m_changingPose = true;
+			m_idlePoseTimer.Restart();
 		}
 		else if (ctx.swimming)
 		{
@@ -242,7 +245,7 @@ namespace mmo
 				// slot to the swim-idle clip.
 				single(m_bindings.Get(proto_client::ANIM_SLOT_IDLE));
 			}
-			m_idleSeconds = 0.0f;
+			m_idlePoseTimer.Restart();
 		}
 		else if (ctx.airborne)
 		{
@@ -259,7 +262,7 @@ namespace mmo
 				single(m_bindings.Get(proto_client::ANIM_SLOT_FALL));
 				break;
 			}
-			m_idleSeconds = 0.0f;
+			m_idlePoseTimer.Restart();
 		}
 		else if (ctx.moving || ctx.pathMoving)
 		{
@@ -270,24 +273,31 @@ namespace mmo
 				single(m_bindings.Get(proto_client::ANIM_SLOT_MOVE_FORWARD));
 			}
 			applyMovementRate();
-			m_idleSeconds = 0.0f;
+			m_idlePoseTimer.Restart();
 		}
 		else if (ctx.weaponDrawn)
 		{
 			single(m_bindings.Get(proto_client::ANIM_SLOT_COMBAT_IDLE));
-			m_idleSeconds = 0.0f;
+			m_idlePoseTimer.Restart();
 		}
 		else
 		{
-			// After standing still for a while, ease into the unit's selected special idle
-			// pose (if one is selected and its clip exists on the current mesh).
-			constexpr float specialIdleDelaySeconds = 10.0f;
-
-			m_idleSeconds = m_pose.GetLock() ? 0.0f : m_idleSeconds + ctx.deltaTime;
+			// Ease into the unit's selected idle pose (if one is selected and its clip exists on
+			// the current mesh): at once when it was just selected, otherwise after standing still
+			// for a while.
+			if (m_pose.GetLock())
+			{
+				m_idlePoseTimer.Restart();
+			}
+			else
+			{
+				m_idlePoseTimer.Advance(ctx.deltaTime);
+			}
 
 			AnimationState* idle = m_bindings.Get(proto_client::ANIM_SLOT_IDLE);
-			if (m_idleSeconds >= specialIdleDelaySeconds && !m_action.IsActive())
+			if (m_idlePoseTimer.IsReady() && !m_action.IsActive())
 			{
+				m_changingPose = true;
 				if (AnimationState* specialIdle = m_bindings.Get(proto_client::ANIM_SLOT_SPECIAL_IDLE))
 				{
 					idle = specialIdle;
@@ -360,7 +370,9 @@ namespace mmo
 		AnimationState* spellLoop = m_pose.IsPoseLockActive() || ctx.looting ? nullptr : m_pose.GetLock();
 		m_spellLoop.Update(spellLoop, m_bodyMask, m_lowerBodyWeight, ctx.deltaTime, fadeDuration);
 
-		m_locomotion.ApplyWeights(ctx.deltaTime, fadeDuration);
+		// Poses differ far more from each other than movement clips do, so they blend slower.
+		constexpr float poseFadeSeconds = 0.5f;
+		m_locomotion.ApplyWeights(ctx.deltaTime, m_changingPose ? std::max(fadeDuration, poseFadeSeconds) : fadeDuration);
 	}
 
 	void AnimationController::AdvanceClipTimes(const float deltaTime)

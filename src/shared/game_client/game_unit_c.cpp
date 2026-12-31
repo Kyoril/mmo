@@ -426,10 +426,9 @@ namespace mmo
 
 		if (m_fieldMap.IsFieldMarkedAsChanged(object_fields::IdlePoseEmote))
 		{
-			// Rebind the special idle clip and restart the idle timer so the new pose eases
-			// in after the regular delay.
+			// Whoever changes the pose wants to see it, so a standing unit takes it up at once.
 			UpdateSpecialIdleClip();
-			m_animationController->ResetIdleTimer();
+			m_animationController->SkipIdleTimer();
 		}
 	}
 
@@ -3106,6 +3105,9 @@ namespace mmo
 		// a unit that is already posing must snap straight into the loop.
 		RefreshPoseAnimation(false);
 		RefreshMoodAnimation();
+
+		// The same goes for the special idle pose of a unit that stands.
+		m_animationController->SkipIdleTimer();
 
 		OnScaleChanged();
 
