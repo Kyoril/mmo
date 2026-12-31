@@ -1392,8 +1392,9 @@ namespace mmo
 
 		/// The living creature of an entry closest to a position, for places with several of one
 		/// entry (a field of strayed sows): FindUnitByEntry yields whichever the client met first,
-		/// which may well stand out of reach.
-		std::string luaFindNearestUnitByEntry(const uint32 entry, const float x, const float y, const float z)
+		/// which may well stand out of reach. ignored is a table with the guids to look past as keys,
+		/// for creatures that already come along and may stand closer than the one that is wanted.
+		std::string luaFindNearestUnitByEntry(const uint32 entry, const float x, const float y, const float z, const luabind::object& ignored)
 		{
 			const Vector3 position(x, y, z);
 			std::string result;
@@ -1408,8 +1409,14 @@ namespace mmo
 					const float distSqr = (unit.GetPosition() - position).GetSquaredLength();
 					if (distSqr < nearestSqr)
 					{
+						const std::string guid = guidToString(unit.GetGuid());
+						if (isObjectTruthy(luabind::object(ignored[guid])))
+						{
+							return;
+						}
+
 						nearestSqr = distSqr;
-						result = guidToString(unit.GetGuid());
+						result = guid;
 					}
 				});
 			return result;
@@ -3296,8 +3303,8 @@ namespace mmo
 				return guid
 			end
 
-			function FindNearestUnitByEntry(entry, x, y, z)
-				local guid = FindNearestUnitByEntryImpl(entry, x, y, z)
+			function FindNearestUnitByEntry(entry, x, y, z, ignored)
+				local guid = FindNearestUnitByEntryImpl(entry, x, y, z, ignored or {})
 				if guid == "" then return nil end
 				return guid
 			end

@@ -214,8 +214,9 @@ for _, spot in ipairs(POS.sows) do
 	if luredCount >= 4 then break end
 
 	Assert(MoveTo(spot[1] - 4, spot[2], spot[3], 60000), "should be able to walk through the corn")
-	local sow = FindNearestUnitByEntry(SOW, spot[1], spot[2], spot[3])
-	if sow and not lured[sow] and GetDistance(me, sow) < 22 then
+	-- The sows wander, so one that already follows us can be closer to the spot than the one we came for.
+	local sow = FindNearestUnitByEntry(SOW, spot[1], spot[2], spot[3], lured)
+	if sow and GetDistance(me, sow) < 22 then
 		TargetUnit(sow)
 		Assert(UseItem(TURNIPS, sow), "the turnips should be in the backpack")
 		if WaitUntil(function() return GetDistance(me, sow) < 6 end, 15000, "sow follows") then
