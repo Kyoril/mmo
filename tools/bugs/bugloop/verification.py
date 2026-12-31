@@ -10,7 +10,7 @@ from .guard import TEST_PREFIXES
 from .procs import run_with_tree_kill
 
 E2E_TARGETS = ("e2e_client", "login_server", "realm_server", "world_server")
-E2E_UNAVAILABLE = "the E2E test cannot run on this machine: MySQL does not answer (is Docker Desktop running?)"
+E2E_UNAVAILABLE = "the E2E test cannot run on this machine: its MySQL database cannot be used (server not running, or mysql.exe missing; proof.json says which)"
 
 
 def regression_files(changes):
