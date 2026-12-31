@@ -96,6 +96,15 @@ class PropLintTests(unittest.TestCase):
 		self.assertIn(("prop_floating", "error"), self.rules([prop(50.0, 50.0, y=1.0)]))
 		self.assertIn(("prop_buried", "error"), self.rules([prop(50.0, 50.0, y=-1.0)]))
 
+	def test_a_root_belongs_below_the_ground(self):
+		rooted = TagRules([{"match": "models/test/cube*", "max_slope": 15, "sink": 0.05, "root": 1.0}])
+		context = PropContext(self.query, self.catalog, rooted, self.existing, [], None, [])
+		def found(y):
+			return {v.rule for v in lint_props([prop(50.0, 50.0, y=y)], context)}
+		self.assertEqual(found(-1.0), set())
+		self.assertEqual(found(-2.0), {"prop_buried"})
+		self.assertEqual(found(1.0), {"prop_floating"})
+
 	def test_slope_allows_aligned_rocks(self):
 		self.assertIn(("prop_slope", "error"), self.rules([prop(320.0, 50.0, y=self.query.height_at(320.0, 50.0))]))
 		rock = prop(320.0, 80.0, asset="Models/Test/Rock.hmsh", y=self.query.height_at(320.0, 80.0))

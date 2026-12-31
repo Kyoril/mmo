@@ -146,6 +146,22 @@ Do them in this order, each for all four bodies, each checked in a preview and t
 - Calves and wide boots come through the back of a skirt while running (worst with Spellwalker's Treads).
 - Bracers over the long sleeves of some robes, tabards of the mail girdles through robes.
 - Mystic Apprentice's Cowl and Rough Leather Cap show no hair below the rim.
+- The neckerchief of the training shirts and tunics (`Chest_Haven_Kerchief`, worn without a chest piece) comes through
+  the shoulder cape of the hoods. It lies 2-3 cm above every robe, a cape over it would float on all of them.
+  People do not have this: the hood comes after the shirt in their list of displays and hides the scarf.
+
+## Hoods (2026-12-31)
+
+`Garb_Cowl` (Mystic Apprentice's Cowl) and `Bandit_Hood` (Trailwarden, Mirestalker, Harmony and Gravewhisper Hood,
+bandits, Thornhand enforcers, Backwater poachers) are one shape in two versions, built for each of the four bodies.
+Rules, checked by `tools/tests/test_armor_looks.py`:
+
+- The rim lies just above the brows and reaches over the forehead. Hoods hide the hair, so a high rim shows a bald head.
+- The shoulder cape follows the outside of all robes, coats and collars, not the bare body.
+- `Bandit_Hood` has pictures of its own (`Items/Armory/T_Hood_*`). Its material in the mesh belongs to the other bandit
+  parts, so every display that shows it names an `Items/Armory/Hood_*.hmi` in `material_overrides`.
+
+The pointed `Abbey_Hood` of the Hollow Choir is another costume and keeps its approved look.
 
 ## Notes
 

@@ -27,7 +27,7 @@ VOCABULARY = frozenset({
 })
 NEVER_PICK = frozenset({"prototype", "dungeon", "character", "marker"})   # only when a query asks for them by tag or allow-list
 _FIELDS = {"match", "tags", "scale", "align_to_slope", "max_slope", "sink", "may_overlap", "collides_override",
-           "footprint_scale"}
+           "footprint_scale", "root"}
 
 
 @dataclass(frozen=True)
@@ -40,6 +40,7 @@ class AssetTags:
     may_overlap: frozenset = frozenset()
     collides_override: bool | None = None
     footprint_scale: float = 1.0   # trees: only the trunk blocks (e.g. 0.15)
+    root: float = 0.0              # model units at the lower end that belong below the ground, so a trunk reaches it on a slope too
 
 
 class TagRules:
@@ -55,6 +56,9 @@ class TagRules:
                 fs = rule["footprint_scale"]
                 if isinstance(fs, bool) or not isinstance(fs, (int, float)) or not 0 < fs <= 1:
                     raise ValueError(f"asset tag rule {index}: footprint_scale must be a number in (0, 1], got {fs!r}")
+            root = rule.get("root", 0.0)
+            if isinstance(root, bool) or not isinstance(root, (int, float)) or root < 0:
+                raise ValueError(f"asset tag rule {index}: root must be a number of at least 0, got {root!r}")
             if "scale" in rule:
                 sc = rule["scale"]
                 if (not isinstance(sc, (list, tuple)) or len(sc) != 2 or sc[0] > sc[1]

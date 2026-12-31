@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import world_fixtures  # noqa: F401,E402  (puts tools/world on sys.path)
 
 from worldkit.constants import CELL_SIZE  # noqa: E402
-from worldkit.surface import max_cell_slopes, sample  # noqa: E402
+from worldkit.surface import max_cell_slopes, sample, sample_many  # noqa: E402
 
 
 def tilted_page():
@@ -56,6 +56,13 @@ class SurfaceTests(unittest.TestCase):
 		left, slope = sample(outer, inner, 0.25 * CELL_SIZE, 0.5 * CELL_SIZE)
 		self.assertAlmostEqual(left, 2.0, places=5)
 		self.assertAlmostEqual(slope, math.degrees(math.atan(8.0 / CELL_SIZE)), places=4)
+
+	def test_many_points_lie_on_the_same_surface(self):
+		random = np.random.default_rng(5)
+		outer, inner = random.uniform(-9.0, 9.0, (129, 129)).astype(np.float32), random.uniform(-9.0, 9.0, (128, 128)).astype(np.float32)
+		lx, lz = random.uniform(-5.0, 540.0, (2, 300))
+		expected = [sample(outer, inner, x, z)[0] for x, z in zip(lx, lz)]
+		self.assertTrue(np.allclose(sample_many(outer, inner, lx, lz), expected, atol=1e-6))
 
 	def test_max_cell_slopes(self):
 		outer, inner = tilted_page()
