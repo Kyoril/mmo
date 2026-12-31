@@ -4,10 +4,12 @@
 -- go where have unit tests. Only real servers show that slots, bags, items and gold are in the database, and that the next
 -- character waits until the last one is written: without that wait this scenario loses gold or items.
 
-local BROWN_POUCH, LINEN_BAG, MEAT, CLOTH = 9, 157, 1, 68
-local MAIN, EXTRA_BAG, FIRST_REALM_BAG = 255, 87, 91
+-- No other scenario may count these items: whatever is left in the realm bags after a failure belongs to them as well.
+local OWN_BAG_ITEM, REALM_BAG_ITEM, FEATHER, FOX_TAIL = 9, 38, 188, 187
+local MAIN, FIRST_EXTRA_BAG, FIRST_REALM_BAG, BAG_SLOTS_END = 255, 87, 91, 95
+local MAX_BAG_SIZE = 36
 local PACK_START, PACK_SIZE = 23, 16
-local CHARACTER_PRICE, REALM_PRICES = 5000, { 100000, 500000, 1000000, 2000000 }
+local CHARACTER_PRICES, REALM_PRICES = { 5000, 20000, 100000, 250000 }, { 100000, 500000, 1000000, 2000000 }
 local OK, NOT_ENOUGH_MONEY, OUT_OF_DATE = 0, 2, 3
 
 local FIRST = MyCharacterName()
@@ -40,72 +42,117 @@ local function ExpectAnswer(result, what)
 	Eventually(function() return LastBuyBagSlotResult() == result end, what .. " is answered with " .. result)
 end
 
+local function ClearPack()
+	GM.ClearInventory()
+	Eventually(function()
+		for slot = PACK_START, PACK_START + PACK_SIZE - 1 do
+			if GetItemAt(MAIN, slot) ~= 0 then return false end
+		end
+		return true
+	end, "the backpack is empty")
+end
+
+-- Destroys an item in one of the bags or bag slots. The command for that only knows the backpack.
+local function Destroy(bag, slot)
+	local item = GetItemAt(bag, slot)
+	if item == 0 then return end
+	MoveItem(bag, slot, MAIN, PACK_START)
+	Eventually(function() return GetItemAt(MAIN, PACK_START) == item and GetItemAt(bag, slot) == 0 end, "left over item " .. item .. " is in the backpack")
+	ClearPack()
+end
+
+-- A run that stopped halfway leaves items behind: in the realm bags of the account, and with a character the runner uses again.
+local function RemoveLeftovers()
+	Eventually(function()
+		for bag = FIRST_EXTRA_BAG, BAG_SLOTS_END - 1 do
+			if GetItemAt(MAIN, bag) == -1 then return false end
+			for slot = 0, MAX_BAG_SIZE - 1 do
+				if GetItemAt(bag, slot) == -1 then return false end
+			end
+		end
+		return true
+	end, "all items are known")
+	ClearPack()
+	for bag = FIRST_EXTRA_BAG, BAG_SLOTS_END - 1 do
+		for slot = 0, MAX_BAG_SIZE - 1 do Destroy(bag, slot) end
+		Destroy(MAIN, bag)
+	end
+end
+
 -- The second character has some gold of its own. The first one is entered again afterwards, so that it is the one to be saved below.
-GM.ClearInventory()
+RemoveLeftovers()
 Play(SECOND)
-GM.ClearInventory()
+RemoveLeftovers()
+local secondExtra = GetBagSlotCount("character")
 local secondMoney = GetMoney() + 7
 GM.GiveMoney(7)
 Eventually(function() return GetMoney() == secondMoney end, "the gold of the second character")
 Play(FIRST)
 
--- The account of the stack keeps its realm bags, so a second run on the same stack buys the next slot.
+-- Slots stay bought: those of the account in every run on the same stack, those of the character if the runner repeats this.
+local extra = GetBagSlotCount("character")
+Assert(extra < #CHARACTER_PRICES, "the character has all bag slots already")
+local EXTRA_BAG, CHARACTER_PRICE = FIRST_EXTRA_BAG + extra, CHARACTER_PRICES[extra + 1]
 local bought = GetBagSlotCount("realm")
 Assert(bought < #REALM_PRICES, "the account has all realm slots already, bring the stack up again")
 local REALM_BAG, REALM_PRICE = FIRST_REALM_BAG + bought, REALM_PRICES[bought + 1]
 
 -- Nothing is sold on credit.
-Assert(GetMoney() < CHARACTER_PRICE, "a new character should not have the price of a slot")
-BuyBagSlot("realm", bought)
-ExpectAnswer(NOT_ENOUGH_MONEY, "a purchase without gold")
+if GetMoney() < REALM_PRICE then
+	BuyBagSlot("realm", bought)
+	ExpectAnswer(NOT_ENOUGH_MONEY, "a purchase without gold")
+else
+	Log("The character has gold from an earlier attempt, so the purchase without gold is left out")
+end
 
 -- A double click buys one slot.
 local money = GetMoney() + CHARACTER_PRICE + 2 * REALM_PRICE
 GM.GiveMoney(CHARACTER_PRICE + 2 * REALM_PRICE)
 Eventually(function() return GetMoney() == money end, "the gold for the slots")
-BuyBagSlot("character", 0)
+BuyBagSlot("character", extra)
 ExpectAnswer(OK, "the character slot")
 BuyBagSlot("realm", bought)
 BuyBagSlot("realm", bought)
 ExpectAnswer(OUT_OF_DATE, "the second click")
 money = money - CHARACTER_PRICE - REALM_PRICE
 Eventually(function() return GetMoney() == money end, "both slots are paid once")
-Assert(GetBagSlotCount("character") == 1 and GetBagSlotCount("realm") == bought + 1, "one slot of each kind should be unlocked")
+Assert(GetBagSlotCount("character") == extra + 1 and GetBagSlotCount("realm") == bought + 1, "one more slot of each kind should be unlocked")
 
-GM.AddItem(BROWN_POUCH, 1)
-GM.AddItem(LINEN_BAG, 1)
-GM.AddItem(MEAT, 2)
-GM.AddItem(CLOTH, 3)
-MoveFromPack(BROWN_POUCH, MAIN, EXTRA_BAG)
-MoveFromPack(LINEN_BAG, MAIN, REALM_BAG)
-MoveFromPack(MEAT, EXTRA_BAG, 1)
-MoveFromPack(CLOTH, REALM_BAG, 2)
+GM.AddItem(OWN_BAG_ITEM, 1)
+GM.AddItem(REALM_BAG_ITEM, 1)
+GM.AddItem(FEATHER, 2)
+GM.AddItem(FOX_TAIL, 3)
+MoveFromPack(OWN_BAG_ITEM, MAIN, EXTRA_BAG)
+MoveFromPack(REALM_BAG_ITEM, MAIN, REALM_BAG)
+MoveFromPack(FEATHER, EXTRA_BAG, 1)
+MoveFromPack(FOX_TAIL, REALM_BAG, 2)
 
 -- At once: the logout is what saves the items, and the next character asks for them while that is being written.
 Play(SECOND)
-Eventually(function() return GetItemAt(REALM_BAG, 2) == CLOTH end, "the second character has the item in the realm bag")
-Assert(GetItemAt(MAIN, REALM_BAG) == LINEN_BAG, "the second character should have the realm bag")
-Assert(GetItemCount(CLOTH) == 3, "the second character should have 3 cloth, has " .. GetItemCount(CLOTH))
+Eventually(function() return GetItemAt(REALM_BAG, 2) == FOX_TAIL end, "the second character has the item in the realm bag")
+Assert(GetItemAt(MAIN, REALM_BAG) == REALM_BAG_ITEM and GetItemCount(REALM_BAG_ITEM) == 1, "the second character should have the realm bag, once")
+Assert(GetItemCount(FOX_TAIL) == 3, "the second character should have 3 fox tails, has " .. GetItemCount(FOX_TAIL))
 Assert(GetBagSlotCount("realm") == bought + 1, "the realm slot should be unlocked for the second character")
-Assert(GetBagSlotCount("character") == 0, "the character slot belongs to the first character")
-Assert(GetItemAt(MAIN, EXTRA_BAG) == 0 and GetItemCount(MEAT) == 0, "the character bag belongs to the first character")
+Assert(GetBagSlotCount("character") == secondExtra, "the character slot belongs to the first character")
+Assert(GetItemAt(MAIN, EXTRA_BAG) == 0 and GetItemCount(FEATHER) == 0, "the character bag belongs to the first character")
 Assert(GetMoney() == secondMoney, "the second character should have its own gold, " .. secondMoney .. ", has " .. GetMoney())
 
 MoveItem(REALM_BAG, 2, MAIN, PACK_START)
-Eventually(function() return GetBackpackItem(0) == CLOTH and GetItemAt(REALM_BAG, 2) == 0 end, "the item is taken out")
+Eventually(function() return GetBackpackItem(0) == FOX_TAIL and GetItemAt(REALM_BAG, 2) == 0 end, "the item is taken out")
 
 Play(FIRST)
-Eventually(function() return GetItemAt(EXTRA_BAG, 1) == MEAT end, "the character bag and its content survive")
-Assert(GetItemAt(MAIN, EXTRA_BAG) == BROWN_POUCH and GetItemCount(MEAT) == 2, "the character bag should be as it was")
-Assert(GetBagSlotCount("character") == 1 and GetBagSlotCount("realm") == bought + 1, "both slots should stay unlocked")
+Eventually(function() return GetItemAt(EXTRA_BAG, 1) == FEATHER end, "the character bag and its content survive")
+Assert(GetItemAt(MAIN, EXTRA_BAG) == OWN_BAG_ITEM and GetItemCount(FEATHER) == 2, "the character bag should be as it was")
+Assert(GetBagSlotCount("character") == extra + 1 and GetBagSlotCount("realm") == bought + 1, "both slots should stay unlocked")
 Assert(GetMoney() == money, "the first character should have " .. money .. " copper, has " .. GetMoney())
-Assert(GetItemAt(MAIN, REALM_BAG) == LINEN_BAG and GetItemAt(REALM_BAG, 2) == 0, "the realm bag should be there and empty")
-Assert(GetItemCount(CLOTH) == 0, "the item was taken out, but the first character has " .. GetItemCount(CLOTH))
+Assert(GetItemAt(MAIN, REALM_BAG) == REALM_BAG_ITEM and GetItemAt(REALM_BAG, 2) == 0, "the realm bag should be there and empty")
+Assert(GetItemCount(REALM_BAG_ITEM) == 1, "the realm bag should exist once, the first character has " .. GetItemCount(REALM_BAG_ITEM))
+Assert(GetItemCount(FOX_TAIL) == 0, "the item was taken out, but the first character has " .. GetItemCount(FOX_TAIL))
 
 Play(SECOND)
-Eventually(function() return GetBackpackItem(0) == CLOTH end, "the item stays with the second character")
-Assert(GetItemCount(CLOTH) == 3, "the item should exist once, the second character has " .. GetItemCount(CLOTH))
+Eventually(function() return GetBackpackItem(0) == FOX_TAIL end, "the item stays with the second character")
+Assert(GetItemCount(FOX_TAIL) == 3, "the item should exist once, the second character has " .. GetItemCount(FOX_TAIL))
 
--- All scenarios of the stack share the account: the realm bags are left empty, or the others would count the bag among their items.
+-- All scenarios of the stack share the account, so the realm bags are left empty.
 MoveItem(MAIN, REALM_BAG, MAIN, PACK_START + 1)
-Eventually(function() return GetBackpackItem(1) == LINEN_BAG and GetItemAt(MAIN, REALM_BAG) == 0 end, "the realm bag is taken out")
+Eventually(function() return GetBackpackItem(1) == REALM_BAG_ITEM and GetItemAt(MAIN, REALM_BAG) == 0 end, "the realm bag is taken out")

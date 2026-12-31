@@ -222,7 +222,7 @@ has no effect),
 `BuyBagSlot(kind, expectedCount)` (buys a bag slot, kind `"character"` or `"realm"`; `expectedCount` is how many of them are bought
 already), `LastBuyBagSlotResult()` (`buy_bag_slot_result`: 0 = bought, 2 = not enough gold, 3 = another count; -1 until the answer comes)
 and `GetBagSlotCount(kind)`, see [docs/bag-slots.md](../docs/bag-slots.md),
-`GetItemAt(bag, slot)` (item id, 0 if empty) and `MoveItem(srcBag, srcSlot, dstBag, dstSlot)` (sent unchecked): bag 255 with the slot
+`GetItemAt(bag, slot)` (item id, 0 if empty, -1 if the item is not known yet, right after entering the world) and `MoveItem(srcBag, srcSlot, dstBag, dstSlot)` (sent unchecked): bag 255 with the slot
 in it, e.g. 23 for the first backpack slot, or the slot of a bag (19-22, 87-90, realm bags 91-94) with the slot in that bag,
 `UseItem(itemId [, g]) -> bool` (uses an item from the backpack, optionally on a unit, e.g. a quest
 item whose spell targets a creature; false if the backpack holds no such item),
@@ -351,7 +351,9 @@ character, like godmode)
 - `PlayCharacter(name [, timeoutMs]) -> bool` changes to another character of the account, over the same connection, and creates it if it
   does not exist. A known character enters in the moment of the logout, while the last one is still being saved. As long as the realm
   answers that a character is being saved, it tries again; default 60 s. `play_character` in the transcript has the number of refusals.
-  All scenarios of a stack share the account, so leave nothing in its realm bags.
+  Any other refusal fails the scenario and names the code. All scenarios of a stack share the account, so leave nothing in its realm bags.
+- Every run of `realm_bags` that gets as far as the purchase uses up one of the four realm slots of the account. On a stack that is kept (`-KeepStack`, `-NoStack`)
+  it therefore runs four times at most.
 - `GetShardChanges()`, `GetLoadingScreens()` and `LastShardChangeMs()` (from the word of the old node to the own
   character of the new one) tell how the player got to another shard. `IsWaitingNodeConnected()`,
   `CutWaitingNode()` and `SetWaitingNodeUnreachable(bool)` deal with the second connection, on which the client waits

@@ -499,7 +499,12 @@ namespace mmo
 				session.Update();
 				std::this_thread::yield();
 				if (session.IsStopRequested() && session.GetFailureStage() == bot_failure_stage::EnterWorld &&
-					session.GetEnterWorldFailure() == game::player_login_response::CharacterBeingSaved)
+					session.GetEnterWorldFailure() != game::player_login_response::CharacterBeingSaved)
+				{
+					abortScenario(bot_exit_code::ScenarioFailed, "PlayCharacter: the realm does not let " + name +
+						" into the world, player_login_response " + std::to_string(session.GetEnterWorldFailure()));
+				}
+				if (session.IsStopRequested() && session.GetFailureStage() == bot_failure_stage::EnterWorld)
 				{
 					++refusals;
 					session.SwitchCharacter(name);
@@ -2052,23 +2057,31 @@ namespace mmo
 			return item ? static_cast<int32>(std::max(item->stackCount, 1u)) : 0;
 		}
 
-		/// The item in a slot as the inventory packets name it: bag 255, or the slot of a bag in bag 255. Null if it is empty.
-		const BotItemState* itemAt(const uint32 bag, const uint32 slot)
-		{
-			const BotObjectManager& objects = g_runtime->session->GetRealm().GetObjectManager();
-			if (bag == player_inventory_slots::Bag_0)
-			{
-				return objects.GetItem(objects.GetSelfInventorySlot(static_cast<uint8>(slot)));
-			}
-
-			const BotItemState* container = objects.GetItem(objects.GetSelfInventorySlot(static_cast<uint8>(bag)));
-			return container && slot < container->slots.size() ? objects.GetItem(container->slots[slot]) : nullptr;
-		}
-
+		/// The item id in a slot, 0 if it is empty, -1 if the server has named an item there but not described it yet.
 		int32 luaGetItemAt(const uint32 bag, const uint32 slot)
 		{
-			const BotItemState* item = itemAt(bag, slot);
-			return item ? static_cast<int32>(item->entry) : 0;
+			const BotObjectManager& objects = g_runtime->session->GetRealm().GetObjectManager();
+			uint64 guid = 0;
+			if (bag == player_inventory_slots::Bag_0)
+			{
+				guid = objects.GetSelfInventorySlot(static_cast<uint8>(slot));
+			}
+			else if (const uint64 bagGuid = objects.GetSelfInventorySlot(static_cast<uint8>(bag)); bagGuid != 0)
+			{
+				const BotItemState* container = objects.GetItem(bagGuid);
+				if (!container)
+				{
+					return -1;
+				}
+				guid = slot < container->slots.size() ? container->slots[slot] : 0;
+			}
+
+			if (guid == 0)
+			{
+				return 0;
+			}
+			const BotItemState* item = objects.GetItem(guid);
+			return item ? static_cast<int32>(item->entry) : -1;
 		}
 
 		/// Moves an item between any two slots. Sent unchecked, so a scenario can also test what the server refuses.

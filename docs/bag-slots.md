@@ -24,12 +24,16 @@ Background and decisions: [the design](superpowers/specs/2026-12-30-bag-slots-de
   `CanItemEnterRealmBag` in `bag_slots.h`.
 - As a bag only an ordinary one that is not bound. The slot does not bind it, unlike a bag slot of the character.
 - A bag can be moved only while it is empty, as everywhere else.
+- Nothing that lies in the trade window. Such an item cannot be moved at all until the trade ends, neither into a realm bag nor out of one,
+  and sorting has to wait as well.
 
 ## How the game uses them
 
 - They can be opened everywhere. Items there can be used, equipped, sold, mailed and traded, and count for recipes and quests.
 - **Nothing gets there by itself.** Loot, rewards, purchases, mail and crafted items go into the character's own bags only. The list of
   bags that are filled is `CarriedBagSlots` in [item.h](../src/shared/game/item.h); realm bags are not in it.
+  The one exception is an attachment out of a realm bag whose mail is refused (`Inventory::RestoreItem`): it returns to its slot, or to the own
+  bags if that is taken, or to another free slot in the realm bags if those are full. Otherwise it would be lost.
 - What is consumed comes from the own bags first, then from the realm bags, then from the bank.
 - Equipping an item out of a realm bag puts the one worn before into the character's own bags. Without room there nothing happens.
 - Sorting treats own bags and realm bags as two groups. No item changes from one to the other.

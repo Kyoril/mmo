@@ -167,6 +167,30 @@ TEST_CASE("Loot goes into additional bags but never into realm bags", "[bag_slot
 	CHECK(f.CountAndVerify()[ClothId] == 30);
 }
 
+TEST_CASE("An item that is bought back at a vendor never goes into a realm bag", "[bag_slots]")
+{
+	BagSlotFixture f;
+	f.PlaceBags();
+	f.GiveAt(ClothId, 5, Slot(RealmBag, 0));
+	f.Give(ClothId, 5);
+	REQUIRE(f.inventory->RemoveItem(Slot(Main, Pack).GetAbsolute(), 0, true) == inventory_change_failure::Okay);
+	f.Give(SwordId, 22);
+	REQUIRE(f.inventory->GetFreeSlotCount() == 0);
+
+	CHECK(f.inventory->BuyBackItem(0) == inventory_change_failure::InventoryFull);
+	CHECK(f.inventory->GetBuyBackItem(0));
+	CHECK(f.At(Slot(RealmBag, 0))->GetStackCount() == 5);
+	CHECK(f.CountAndVerify()[ClothId] == 5);
+
+	const InventorySlot freeSlot = Slot(ExtraBag, 3);
+	REQUIRE(f.inventory->RemoveItem(freeSlot.GetAbsolute()) == inventory_change_failure::Okay);
+	CHECK(f.inventory->BuyBackItem(0) == inventory_change_failure::Okay);
+	CHECK_FALSE(f.inventory->GetBuyBackItem(0));
+	CHECK(f.Holds(freeSlot, ClothId));
+	CHECK(f.At(Slot(RealmBag, 0))->GetStackCount() == 5);
+	CHECK(f.CountAndVerify()[ClothId] == 10);
+}
+
 TEST_CASE("Items move in and out of the bags in the new slots", "[bag_slots]")
 {
 	BagSlotFixture f;
