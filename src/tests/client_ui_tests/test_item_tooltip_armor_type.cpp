@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <utility>
 
 #include "lua/lua.hpp"
 
@@ -59,7 +60,11 @@ namespace
 			spells = NewData({}),
 			proficiencies = NewData({
 				[2] = { name = "Cloth" }, [3] = { name = "Leather" }, [4] = { name = "Mail" },
-				[5] = { name = "Plate" }, [6] = { name = "One-Handed Sword" }, [14] = { name = "Shield" },
+				[5] = { name = "Plate" }, [6] = { name = "One-Handed Sword" }, [7] = { name = "Two-Handed Sword" },
+				[8] = { name = "One-Handed Mace" }, [9] = { name = "Two-Handed Mace" },
+				[10] = { name = "One-Handed Axe" }, [11] = { name = "Two-Handed Axe" }, [12] = { name = "Stave" },
+				[13] = { name = "Dagger" }, [14] = { name = "Shield" }, [15] = { name = "Spear" },
+				[99] = { name = "New Proficiency" },
 			}),
 			itemSubclasses = NewData({
 				[1] = { requiredproficiency = 6 }, [9] = { requiredproficiency = 14 },
@@ -228,7 +233,7 @@ TEST_CASE("ItemTooltip_Keeps_The_Requirement_Line_For_Another_Proficiency", "[it
 
 	// Leather armor which asks for the shield proficiency instead of the one of its armor type.
 	state.Eval("known = { [3] = true };");
-	CHECK(state.Eval("return ItemLines('CHEST', 11, 14);") == "CHEST<>ARMOR_TYPE_LEATHER|REQUIRES: Shield[FFFF2020]");
+	CHECK(state.Eval("return ItemLines('CHEST', 11, 14);") == "CHEST<>ARMOR_TYPE_LEATHER|REQUIRES: SHIELD[FFFF2020]");
 
 	state.Eval("known = { [3] = true, [14] = true };");
 	CHECK(state.Eval("return ItemLines('CHEST', 11, 14);") == "CHEST<>ARMOR_TYPE_LEATHER");
@@ -238,9 +243,37 @@ TEST_CASE("ItemTooltip_Without_Armor_Type_Is_Unchanged", "[item_tooltip]")
 {
 	TooltipState state;
 
-	CHECK(state.Eval("return ItemLines('WEAPON', 1, 6);") == "WEAPON|REQUIRES: One-Handed Sword[FFFF2020]");
-	CHECK(state.Eval("return ItemLines('SHIELD', 9, 14);") == "SHIELD|REQUIRES: Shield[FFFF2020]");
+	CHECK(state.Eval("return ItemLines('WEAPON', 1, 6);") == "WEAPON|REQUIRES: ONE_HANDED_SWORD[FFFF2020]");
+	CHECK(state.Eval("return ItemLines('SHIELD', 9, 14);") == "SHIELD|REQUIRES: SHIELD[FFFF2020]");
 	CHECK(state.Eval("return ItemLines('FINGER', 0, 0);") == "FINGER");
+}
+
+TEST_CASE("ItemTooltip_Requirement_Line_Names_The_Proficiency_In_The_Players_Language", "[item_tooltip]")
+{
+	// The proficiency data only holds English names, so the line has to use localized texts.
+	const std::pair<int, const char*> proficiencies[] = {
+		{ 2, "ARMOR_TYPE_CLOTH" }, { 3, "ARMOR_TYPE_LEATHER" }, { 4, "ARMOR_TYPE_MAIL" }, { 5, "ARMOR_TYPE_PLATE" },
+		{ 6, "ONE_HANDED_SWORD" }, { 7, "TWO_HANDED_SWORD" }, { 8, "ONE_HANDED_MACE" }, { 9, "TWO_HANDED_MACE" },
+		{ 10, "ONE_HANDED_AXE" }, { 11, "TWO_HANDED_AXE" }, { 12, "STAFF" }, { 13, "DAGGER" },
+		{ 14, "SHIELD" }, { 15, "SPEAR" },
+	};
+
+	TooltipState state;
+	for (const auto& [id, key] : proficiencies)
+	{
+		const std::string chunk = "return ItemLines('SLOT', 0, " + std::to_string(id) + ");";
+		CHECK(state.Eval(chunk.c_str()) == std::string("SLOT|REQUIRES: ") + key + "[FFFF2020]");
+
+		for (const char* locale : { "deDE", "enUS", "frFR", "ruRU" })
+		{
+			const std::string content = ReadFile(std::string(MMO_CLIENT_LOCALES_DIR) + "/Locale_" + locale + "/Localization.txt");
+			INFO(locale << " " << key);
+			CHECK(content.find(std::string("(key = \"") + key + "\", string = \"") != std::string::npos);
+		}
+	}
+
+	// A proficiency without a text of its own still shows its name from the data.
+	CHECK(state.Eval("return ItemLines('SLOT', 0, 99);") == "SLOT|REQUIRES: New Proficiency[FFFF2020]");
 }
 
 TEST_CASE("ItemTooltip_Comparison_Shows_Armor_Type", "[item_tooltip]")
