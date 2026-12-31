@@ -40,7 +40,7 @@ description: Dress confirmed world-atlas places with props and trees (quarries, 
 </template_guide>
 
 <tags>
-- `tools/world/asset_tags.json` maps asset globs to tags and placement defaults (`sink`, `max_slope`, `align_to_slope`, `may_overlap`, `footprint_scale`, `collides_override`).
+- `tools/world/asset_tags.json` maps asset globs to tags and placement defaults (`sink`, `max_slope`, `align_to_slope`, `may_overlap`, `footprint_scale`, `collides_override`, `root` for the part of a trunk that belongs below the ground).
 - Add rules only for assets that have none (`python -m worldkit assets --untagged`), and only after looking at them.
 - The user's edits win.
 </tags>

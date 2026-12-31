@@ -116,8 +116,9 @@ def footprint_corners(prop: PlacedProp, info, tags) -> np.ndarray:
     return local @ quat_to_matrix(prop.rotation).T + np.asarray(prop.position, float)
 
 
-def bottom_center(prop: PlacedProp, info) -> np.ndarray:
-    return quat_to_matrix(prop.rotation) @ np.array([0.0, info.bounds_min[1] * prop.scale, 0.0]) + np.asarray(prop.position, float)
+def bottom_center(prop: PlacedProp, info, tags) -> np.ndarray:
+    """World position of the point that stands on the ground: the lower end of the asset without its root."""
+    return quat_to_matrix(prop.rotation) @ np.array([0.0, (info.bounds_min[1] + tags.root) * prop.scale, 0.0]) + np.asarray(prop.position, float)
 
 
 def _quads_overlap(a: np.ndarray, b: np.ndarray) -> bool:
@@ -220,7 +221,7 @@ def lint_prop(prop: PlacedProp, context: PropContext, others: list[PlacedProp],
     gap = max(float(c[1]) - support_height(q, float(c[0]), float(c[2]), floats) for c in corners)
     if gap > FLOAT_TOLERANCE:
         add("prop_floating", "error", f"a footprint corner floats {gap:.2f} m above the ground")
-    bottom = bottom_center(prop, info)
+    bottom = bottom_center(prop, info, tags)
     buried = support_height(q, prop.x, prop.z, floats) - float(bottom[1])
     if buried > tags.sink + FLOAT_TOLERANCE:
         add("prop_buried", "error", f"base is {buried:.2f} m below the ground (allowed {tags.sink:.2f} m)")

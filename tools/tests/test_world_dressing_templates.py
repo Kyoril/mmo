@@ -22,6 +22,7 @@ from worldkit.geometry import quat_to_matrix  # noqa: E402
 from worldkit.prop_lint import PropContext, lint_props, props_from_entities  # noqa: E402
 from worldkit.query import WorldQuery  # noqa: E402
 from worldkit.snapshot import build_snapshot  # noqa: E402
+from worldkit.tags import TagRules  # noqa: E402
 from worldkit.templates import item_rotation, item_to_prop, load_template, place, settle  # noqa: E402
 from worldkit.terrain_kinds import TerrainKinds  # noqa: E402
 
@@ -221,6 +222,13 @@ class TemplateTests(unittest.TestCase):
 		bad([crate], entry="missing")
 		bad([self.role("r", "crate", {"type": "ring", "r1": 3.0})])
 		self.make([crate, self.role("n", "crate", {"type": "near_role", "role": "a"})], entry="n", name="good")
+
+	def test_a_root_settles_below_the_ground(self):
+		for aligned in (False, True):
+			plain, rooted = (TagRules([{"match": "*", "align_to_slope": aligned, "sink": 0.1, "root": root}]).for_asset("Models/Test/Cube.hmsh") for root in (0.0, 0.5))
+			info = self.catalog["Models/Test/Cube.hmsh"]
+			heights = [settle(info, tags, self.query, 50.0, 50.0, 0.0, 2.0)[0] for tags in (plain, rooted)]
+			self.assertAlmostEqual(heights[0] - heights[1], 1.0, places=2)
 
 	def test_role_sink_overrides_the_tag_sink(self):
 		info = self.catalog["Models/Test/Cube.hmsh"]

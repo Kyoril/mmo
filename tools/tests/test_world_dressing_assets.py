@@ -141,7 +141,7 @@ class TagRuleTests(unittest.TestCase):
 
 	def test_footprint_scale_and_scale_are_validated(self):
 		for bad in ({"footprint_scale": 0}, {"footprint_scale": 1.5}, {"footprint_scale": -0.1}, {"footprint_scale": "0.2"},
-					{"scale": [1.0]}, {"scale": [1.0, 2.0, 3.0]}, {"scale": [2.0, 1.0]}, {"scale": ["a", "b"]}, {"scale": 1.5}):
+					{"scale": [1.0]}, {"scale": [1.0, 2.0, 3.0]}, {"scale": [2.0, 1.0]}, {"scale": ["a", "b"]}, {"scale": 1.5}, {"root": -1.0}, {"root": "1"}):
 			with self.subTest(bad=bad), self.assertRaises(ValueError):
 				TagRules([{"match": "*", **bad}])
 		rules = TagRules([{"match": "*", "footprint_scale": 1, "scale": [0.8, 1.2]}, {"match": "T*", "footprint_scale": 0.15, "scale": [1, 1]}])

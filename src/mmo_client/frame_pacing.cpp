@@ -5,10 +5,12 @@
 #include "console/console_var.h"
 
 #include "base/signal.h"
+#include "log/default_log_levels.h"
 #include "graphics/display_settings.h"
 #include "graphics/render_window.h"
 
 #include <algorithm>
+#include <cmath>
 #include <thread>
 
 #ifdef _WIN32
@@ -127,14 +129,16 @@ namespace mmo
 		return s_dynamicResolution.GetTargetFps() > 0.0f;
 	}
 
-	void FramePacing::EndFrame(const RenderWindow& window, const float frameSeconds, const double gpuMilliseconds)
+	void FramePacing::EndFrame(const RenderWindow& window, const float frameSeconds, const double cpuMilliseconds, const double gpuMilliseconds)
 	{
 		const bool focused = window.HasFocus();
 
 		// Background frames are throttled on purpose, judging the GPU on them would only add noise.
-		if (focused)
+		if (focused && s_dynamicResolution.Update(frameSeconds, cpuMilliseconds, gpuMilliseconds))
 		{
-			s_dynamicResolution.Update(frameSeconds, gpuMilliseconds);
+			// Each change shows as a short hitch, so a player's log should tell about it.
+			ILOG("Dynamic resolution: 3D scene now at " << std::lround(s_dynamicResolution.GetScale() * 100.0f) << " % (CPU "
+				<< cpuMilliseconds << " ms, GPU " << gpuMilliseconds << " ms)");
 		}
 
 		float limit = ReadLimit(s_maxFpsEnabledVar, s_maxFpsVar);

@@ -26,8 +26,9 @@ namespace mmo
 		///        frame rate limit demands. Call right after the frame was presented.
 		/// @param window The game window, asked whether it is in the foreground.
 		/// @param frameSeconds Wall time of the frame that was just presented.
-		/// @param gpuMilliseconds GPU time of a recent frame, negative if unknown.
-		static void EndFrame(const RenderWindow& window, float frameSeconds, double gpuMilliseconds);
+		/// @param cpuMilliseconds Time the CPU worked on that frame, without waiting for the display.
+		/// @param gpuMilliseconds Time the GPU worked on a recent frame, negative if unknown.
+		static void EndFrame(const RenderWindow& window, float frameSeconds, double cpuMilliseconds, double gpuMilliseconds);
 
 		/// @brief Returns the factor the frame rate threshold applies on top of the player's render
 		///        scale, in [0.5, 1]. Always 1 while the threshold is off.

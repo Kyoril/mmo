@@ -1479,6 +1479,9 @@ namespace mmo
 				const double frequency = static_cast<double>(disjoint.Frequency);
 				m_lastFrameGpuTimeMs = static_cast<double>(end - begin) * 1000.0 / frequency;
 
+				double workMs = 0.0;
+				bool workComplete = true;
+
 				Profiler& profiler = Profiler::GetInstance();
 				for (uint32 i = 0; i < timer.scopeCount; ++i)
 				{
@@ -1489,8 +1492,22 @@ namespace mmo
 						m_immContext->GetData(scope.end.Get(), &scopeEnd, sizeof(scopeEnd), D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_OK &&
 						scopeEnd >= scopeBegin)
 					{
-						profiler.AddTime(scope.name, static_cast<double>(scopeEnd - scopeBegin) * 1000.0 / frequency);
+						const double scopeMs = static_cast<double>(scopeEnd - scopeBegin) * 1000.0 / frequency;
+						profiler.AddTime(scope.name, scopeMs);
+						if (scope.outermost)
+						{
+							workMs += scopeMs;
+						}
 					}
+					else if (scope.outermost)
+					{
+						workComplete = false;
+					}
+				}
+
+				if (workComplete)
+				{
+					m_lastFrameGpuWorkMs = workMs;
 				}
 			}
 
@@ -1578,6 +1595,7 @@ namespace mmo
 		scope.name = name;
 		scope.drawsAtBegin = m_totalDrawCount;
 		scope.primitivesAtBegin = m_totalPrimitiveCount;
+		scope.outermost = m_openGpuScopes.empty();
 		m_immContext->End(scope.begin.Get());
 		m_openGpuScopes.push_back(timer.scopeCount);
 		++timer.scopeCount;

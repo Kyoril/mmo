@@ -36,6 +36,7 @@
 #include "game_server/item_notify.h"
 #include "game_server/spells/aura_container.h"
 #include "game_server/shard_move_rules.h"
+#include "game_server/trainer_purchase.h"
 
 #include <algorithm>
 #include <zlib.h>
@@ -4731,23 +4732,6 @@ namespace mmo
 			});
 	}
 
-	bool Player::IsTrainerClassAllowed(const proto::TrainerEntry& trainer) const
-	{
-		if (trainer.type() != proto::TrainerEntry_TrainerType_CLASS_TRAINER)
-		{
-			return true;
-		}
-
-		// Note: class id 0 is a valid class (Mage), so "no class configured" must be checked via
-		// has_classid() instead of comparing the id against 0.
-		if (!trainer.has_classid())
-		{
-			return true;
-		}
-
-		return trainer.classid() == m_character->Get<uint32>(object_fields::Class);
-	}
-
 	void Player::HandleTrainerGossip(const proto::TrainerEntry& trainer, const GameCreatureS& trainerUnit)
 	{
 		constexpr float interactionDistance = 5.0f;
@@ -4773,7 +4757,7 @@ namespace mmo
 			return;
 		}
 		// A class trainer only serves players whose active class matches its class.
-		if (!IsTrainerClassAllowed(trainer))
+		if (!IsTrainerClassAllowed(trainer, *m_character))
 		{
 			return;
 		}

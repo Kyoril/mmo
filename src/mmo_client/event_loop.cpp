@@ -99,6 +99,9 @@ namespace mmo
 				gx.EndFrameGpuTimer();
 			}
 
+			// The CPU's share of the frame ends here: Present and the frame rate limit only wait.
+			const double cpuMilliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - currentPrecise).count();
+
 			if (profiling)
 			{
 				profiler.EndFrame();
@@ -114,7 +117,7 @@ namespace mmo
 			{
 				// Waits out the rest of the frame under a frame rate limit; also attributed to the next frame.
 				PROFILE_SCOPE("Frame limit");
-				FramePacing::EndFrame(*gxWindow, timePassed, gpuTiming ? gx.GetLastFrameGpuTimeMs() : -1.0);
+				FramePacing::EndFrame(*gxWindow, timePassed, cpuMilliseconds, gpuTiming ? gx.GetLastFrameGpuWorkMs() : -1.0);
 			}
 		}
 	}
