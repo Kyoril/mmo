@@ -123,7 +123,7 @@ namespace mmo
 		ResetWindow();
 	}
 
-	bool DynamicResolutionController::Update(const double frameSeconds, const double gpuMilliseconds)
+	bool DynamicResolutionController::Update(const double frameSeconds, const double cpuMilliseconds, const double gpuMilliseconds)
 	{
 		if (m_targetFps <= 0.0f)
 		{
@@ -136,8 +136,9 @@ namespace mmo
 			return false;
 		}
 
-		// Without GPU timing the frame time has to do, which also reacts to CPU-bound frames.
+		// Without GPU timing the frame time has to do.
 		m_windowGpuMs += gpuMilliseconds >= 0.0 ? gpuMilliseconds : frameSeconds * 1000.0;
+		m_windowCpuMs += cpuMilliseconds;
 		m_windowSeconds += frameSeconds;
 		++m_windowSamples;
 
@@ -148,10 +149,11 @@ namespace mmo
 		}
 
 		const double average = m_windowGpuMs / static_cast<double>(m_windowSamples);
+		const double cpuAverage = m_windowCpuMs / static_cast<double>(m_windowSamples);
 		ResetWindow();
 
 		const double budget = 1000.0 / static_cast<double>(m_targetFps);
-		if (average > budget * 0.95)
+		if (average > budget * 0.95 && average > cpuAverage * GpuBoundFactor)
 		{
 			++m_slowWindows;
 			m_fastWindows = 0;
@@ -199,6 +201,7 @@ namespace mmo
 	void DynamicResolutionController::ResetWindow()
 	{
 		m_windowSeconds = 0.0;
+		m_windowCpuMs = 0.0;
 		m_windowGpuMs = 0.0;
 		m_windowSamples = 0;
 	}
