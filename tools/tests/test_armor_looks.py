@@ -13,6 +13,8 @@ import unittest
 from collections import defaultdict
 from pathlib import Path
 
+import numpy as np
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / ".agents/skills/mmo-item-designer/scripts"))
 sys.path.insert(0, str(ROOT / "tools/world"))
@@ -41,6 +43,33 @@ SHIRT_PARTS = {"Chest_Haven_Skin", "Chest_Haven_Citizen", "Chest_Haven_Kerchief"
 BELTS_OF_TOPS = {"Bandit_Belt", "Bandit_Sash", "Haven_Citizen_Belt", "Garb_Cord", "Garb_Sash", "Garb_SashClasp",
                  "Garb_SashKnot", "Garb_MailBelt"}
 
+# Hoods with a shoulder cape and what they are worn over.
+HOODS = ("Garb_Cowl", "Bandit_Hood")
+UNDER_HOODS = ("Naked_Body", "Garb_Robe", "Garb_Habit", "Garb_Coat", "Garb_Gown", "Garb_Mantle", "Garb_Cape",
+               "Garb_Mail", "Garb_MailCollar", "Chest_Haven_Citizen", "Bandit_Jerkin")
+
+
+def cast(origins, directions, positions, triangles):
+    """Distances along each ray to the triangles it meets, as (nearest, farthest); (inf, -inf) without a hit."""
+    corner = positions[triangles[:, 0]]
+    edge_a, edge_b = positions[triangles[:, 1]] - corner, positions[triangles[:, 2]] - corner
+    nearest, farthest = np.full(len(origins), np.inf), np.full(len(origins), -np.inf)
+    for start in range(0, len(origins), 256):
+        rays = slice(start, start + 256)
+        direction = np.broadcast_to(directions[rays][:, None], (len(origins[rays]), len(corner), 3))
+        p = np.cross(direction, edge_b)
+        det = (edge_a * p).sum(-1)
+        inverse = 1.0 / np.where(np.abs(det) < 1e-12, np.inf, det)
+        offset = origins[rays][:, None] - corner
+        u = (offset * p).sum(-1) * inverse
+        q = np.cross(offset, edge_a)
+        v = (direction * q).sum(-1) * inverse
+        distance = (edge_b * q).sum(-1) * inverse
+        hit = (np.abs(det) >= 1e-12) & (u >= -1e-4) & (v >= -1e-4) & (u + v <= 1.0001) & (distance > 0)
+        nearest[rays] = np.where(hit, distance, np.inf).min(1)
+        farthest[rays] = np.where(hit, distance, -np.inf).max(1)
+    return nearest, farthest
+
 
 class ArmorLooksTest(unittest.TestCase):
     @classmethod
@@ -51,8 +80,9 @@ class ArmorLooksTest(unittest.TestCase):
             load_modules(ROOT)
             cls.items = {entry.id: entry for entry in cls.load("items", "Items")}
             cls.displays = {entry.id: entry for entry in cls.load("item_displays", "ItemDisplayData", "item_display")}
-            cls.parts = {model: {s.name for s in parse_hmsh(CLIENT_ROOT / path).submeshes}
-                         for model, path in PLAYER_MESHES.items()}
+            cls.meshes = {model: {s.name: s for s in parse_hmsh(CLIENT_ROOT / path).submeshes}
+                          for model, path in PLAYER_MESHES.items()}
+            cls.parts = {model: set(meshes) for model, meshes in cls.meshes.items()}
             cls.models = cls.load("model_data", "ModelDatas")
             obtainable = cls.obtainable()
         except (FileNotFoundError, OSError, SystemExit, ImportError, subprocess.CalledProcessError) as exc:
@@ -195,6 +225,63 @@ class ArmorLooksTest(unittest.TestCase):
                             if slot(other) != slot(item) and names <= hidden[other.id]]
                 with self.subTest(item=item.name, model=model):
                     self.assertEqual(culprits, [])
+
+    def test_a_hood_covers_the_forehead(self):
+        """Hoods hide the hair, so a rim that sits too high shows a bald head."""
+        heights = np.array([0.032, 0.045, 0.06, 0.08])
+        for model, meshes in self.meshes.items():
+            eyes = meshes["Eyes_01"].positions[:, 1].max()
+            points = np.array([(x, eyes + h, 1.0) for x in (-0.03, 0.0, 0.03) for h in heights])
+            forward = np.tile([0.0, 0.0, -1.0], (len(points), 1))
+            head = meshes["Face_01"] if "Face_01" in meshes else meshes["SK_Hu_F_Head12"]
+            skin = cast(points, forward, head.positions.astype(float), head.indices.reshape(-1, 3))[0]
+            for name in HOODS:
+                with self.subTest(model=model, hood=name):
+                    hood = meshes[name]
+                    cloth = cast(points, forward, hood.positions.astype(float), hood.indices.reshape(-1, 3))[0]
+                    self.assertTrue((cloth < skin).all(), f"skin above the brows at {points[cloth >= skin].tolist()}")
+
+    def test_a_hood_lies_over_every_robe(self):
+        """The shoulder cape goes over collars and shoulder capes of robes instead of cutting through them."""
+        for model, meshes in self.meshes.items():
+            mantle = meshes["Garb_Mantle"].positions
+            low, high = mantle.min(axis=0), mantle.max(axis=0)
+            chest = np.array([0.0, high[1] - 0.17, (low[2] + high[2]) / 2])
+            worn = [meshes[part].positions.astype(float) for part in UNDER_HOODS]
+            names = np.repeat(UNDER_HOODS, [len(p) for p in worn])
+            points = np.concatenate(worn)
+            above = points[:, 1] > chest[1] + 0.02
+            points, names = points[above], names[above]
+            single = np.unique((points / 0.012).round(), axis=0, return_index=True)[1]
+            points, names = points[single], names[single]
+            reach = np.linalg.norm(points - chest, axis=1)
+            for name in HOODS:
+                with self.subTest(model=model, hood=name):
+                    hood = meshes[name]
+                    cloth = cast(np.tile(chest, (len(points), 1)), (points - chest) / reach[:, None],
+                                 hood.positions.astype(float), hood.indices.reshape(-1, 3))[1]
+                    through = np.isfinite(cloth) & (reach > cloth + 0.002)
+                    self.assertEqual(sorted(set(names[through])), [], f"at {points[through].round(3).tolist()[:5]}")
+
+    def test_everyone_with_the_shared_hood_names_its_cloth(self):
+        """The hood of the bandits has pictures of its own; the material in the mesh belongs to the other parts."""
+        for display in self.displays.values():
+            for variant in display.variants:
+                if "Bandit_Hood" in variant.shown_by_name:
+                    with self.subTest(display=display.id, model=variant.model):
+                        self.assertIn("/Armory/Hood_", variant.material_overrides.get("Bandit_Hood", ""))
+
+    def test_nobody_wears_a_hood_through_a_neckerchief(self):
+        """People put their displays on in order, so a hood after the shirt can take the scarf of the shirt away."""
+        for person in self.models:
+            worn = [self.displays[i] for i in person.item_displays if i in self.displays]
+            for model in PLAYER_MESHES:
+                visible = set()
+                for variant in (v for d in worn for v in d.variants if v.model in (0, model)):
+                    visible = (visible - set(variant.hidden_by_name)) | set(variant.shown_by_name)
+                if visible & set(HOODS):
+                    with self.subTest(person=person.name, model=model):
+                        self.assertNotIn("Chest_Haven_Kerchief", visible)
 
     def test_nobody_wears_two_belts(self):
         """People get their looks from displays: a belt over a top that has a belt of its own must replace it."""
