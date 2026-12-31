@@ -47,7 +47,7 @@ five groups of large mushrooms once hung in the air this way; `test_the_mushroom
 | Silent Grove Elders | 780 / −1500 | stands among four trees as high as a tower |
 | The Sleeper | −1287 / 470 | walks 250 m towards the face of a giant |
 | Willow Mother, Lilies | −1221 / 2431 and the bays of both lakes | can cross the bays on the lily pads |
-| Torn Ground | 1350 / 1560 | looks up at the ground that hangs above the crater |
+| Torn Ground | 1350 / 1560 | looks up at the meadow that a spell tore out of the ground, see [The torn meadow](#the-torn-meadow) |
 | Dragon of the Heath | 1160 / 690 | passes between the ribs of a dragon |
 | Wind Gate | 1650 / 330 | passes through an arch on the way to the old fortress |
 
@@ -56,7 +56,7 @@ and it leaves the road open. The test measures the last point.
 
 ## Places where people work
 
-Six small places show that somebody lives in this land. They hold no creatures. Each is one world model
+Five small places show that somebody lives in this land. They hold no creatures. Each is one world model
 `Models/FalwynRing/Life/Site_*.hwmo` with a job `data/world/props/falwyn_ring_life_*.json`; its models lie beside it and
 are made for this one use, so do not build anything else from them.
 
@@ -65,7 +65,6 @@ are made for this one use, so do not build anything else from them.
 | Hand Scale | −1266 / 435, at the hand of the Sleeper | grain is weighed in the shade of the giant's fingers |
 | Bell Rack | −624 / −1209, before the Root Gate | you hang up your animal's bell before you enter the wood |
 | Jetty of Doors | −1224 / 2409, below the Willow Mother | the jetty is made of the doors of the drowned village |
-| Plumb Field | 1300 / 1575, rim of the Torn Ground | the academy measures how the torn land still moves |
 | Rib Forge | 1157 / 684, inside the dragon | a smith uses the ribs as a wind break |
 | Sail Meadow | −1226 / 1018, crest west of Haven | Haven dries its sails here; the wind comes from the west-north-west |
 
@@ -607,6 +606,64 @@ What a frame takes is the higher of the two. Every view stays below Haven's squa
 CPU time is 2 ms higher. The CPU looks at every group of plants there, each level of detail being a group of its own, and most of
 them draw nothing (`FindVisibleObjects`, 5.7 ms). In the client on Ultra the meadow took
 12.1 ms and Haven 14.1, best values of one visit on a busy machine: a hint, not a measurement.
+
+## The torn meadow
+
+The first piece of the Silvergrove (pages 34 and 35 / 34 and 35, x 1072…1768, z 1070…1838). It replaces the first Torn Ground and
+its Plumb Field: islands of a kit over a round pit.
+
+A spell of the academy tore a meadow with its spring out of the ground. The meadow hangs almost 40 m above the rim, the spring
+still runs, and its water falls 55 m into the crater and has filled a lake. The brook that the spring once fed is dry: its bed of
+pebbles runs on under a small stone bridge that nobody needs any more. The academy measures from the rim how the pieces still
+move (plumb lines, survey table, shelter).
+
+| What | Where |
+|---|---|
+| Lake in the crater | level 6 m, bottom −5.5 m; the Abstieg leads down to its shore |
+| Hanging meadow with spring, trees and one half of a field wall | 1350 / 1552, the other half of the wall stands on the rim |
+| Birch hall | 1250 / 1424, white trunks around a giant birch |
+| Silberwand | the range north of the wood: level steps of stone, up to 90 m above the meadow |
+| Plot "Brückenwiese" | 1552 / 1712, level and free of trees, for a later place |
+
+Ways: Silber Krater (joins the old crater path at both ends), Rundweg round the crater, Abstieg to the lake, Ostwiese to the plot,
+Wandpfad along the foot of the Silberwand.
+
+### How it is built
+
+- **The rim is a model that carries on the ground.** `Rim_*` follow the edge of the hole, take heights and shades from the terrain and
+  use its own material (`Ring_Silber_Rand`), `Rim_Grass_*` stand over the seam. Build them again after every change to the land.
+- **The three ranges of the ring differ on purpose**: Greycrown = spires, Greystones = tilted beds, Silberwand = level steps.
+- **The land and its shades run out before a page that belongs to a neighbour.** The range ends in a slope over the last 90 m
+  before z 1067, the shades of the ground over 46 m.
+- **A road from outside keeps its parts outside.** The control of the old crater path is split where the new way joins it. Two
+  controls on top of each other painted two trails, and one of them ran over the edge of the crater.
+
+Frame times at 2560 x 1440 on 2026-12-31, Ultra with grass and fog, in ms (median of 3 to 4 rounds, `--merged-terrain`, one run per
+view). The last three views show rebuilt cliffs.
+
+| View | Haven's square | survey place | birch hall | dry brook | Silberwand | stone bridge | gate in the west | gorge waterfall | Greystones from above | gorge floor |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GPU | 12.2 | 8.0 | 8.0 | 8.1 | 6.2 | 8.4 | 8.4 | 7.9 | 6.8 | 10.0 |
+| CPU | 8.9 | 7.5 | 4.8 | 6.7 | 6.1 | 5.7 | 6.9 | 7.3 | 3.7 | 8.2 |
+
+A player walked all five ways in the real client on 2026-12-31 without getting stuck, and after the cliffs were rebuilt also the gorge,
+the passage behind its waterfall, the Graukrone Steig and the round way of the Greystones.
+
+## Cliffs
+
+All rock walls of the ring (Greycrown, Misty Gorge, Greystones, Silberwand, crater) were built again on 2026-12-31, because they were
+open at the back and their textures looked cut up. How it should look is in the
+[art direction](world/art-direction.md); this is how it is made:
+
+- Every wall is closed: face, shoulder, flank, back. Shoulder and flank carry the green of the meadow as a second model
+  (`Green_*`). The back must stay below the ground, also where a ridge is thin: such a wall is turned, sunk or left out.
+- The face has a few large, upright texture islands. The painted stone `Ring_Fels` lies over it in world space
+  (`Dreamscape_Rock`, detail texture), at the same size as the cliff layer of the terrain (`Ring_Berg`, `Ring_Silber` and the others).
+- `bias_blend` of a terrain material says from which slope on its stone shows. Too high a value paints pale stripes on
+  slopes of 50 to 60 degrees; 6.0 to 6.4 keeps them green.
+- The lighter models (`_Light`, `_Far`) must keep the edges of the texture islands. The simplifier for plants welds them, and
+  green and smeared patches appear on the rock at a distance.
+- A rock mesh with new collision changes the navigation of every page it stands on.
 
 ## Frame times
 
