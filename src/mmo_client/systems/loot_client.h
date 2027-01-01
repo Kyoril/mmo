@@ -7,6 +7,7 @@
 #include "game/item.h"
 #include "game_protocol/game_incoming_packet.h"
 #include "net/realm_connector.h"
+#include "loot_window_item.h"
 
 namespace mmo
 {
@@ -22,15 +23,7 @@ namespace mmo
 		}
 		~LootClient() = default;
 
-		struct LootItem
-		{
-			uint8 slot;
-			uint32 itemId;
-			uint32 displayId;
-			uint32 count;
-			uint8 lootType;
-			const ItemInfo* itemInfo = nullptr;
-		};
+		using LootItem = LootWindowItem;
 
 	public:
 		void Initialize();
@@ -57,7 +50,15 @@ namespace mmo
 
 		const String& GetLootMoneyString() const { return m_lootMoneyString; }
 
+		/// Gets an item by its position in the received list, which is not its server slot.
 		LootItem* GetLootItem(uint32 index);
+
+		/// Gets an item by the server's loot slot, nullptr if the slot is not part of the open loot.
+		LootItem* GetLootItemByServerSlot(uint32 serverSlot);
+
+		/// Gets the server's loot slot of the item at a 1-based position among the items which are still
+		/// there (money not counted), -1 if there is none.
+		int32 GetServerSlot(int32 position) const;
 
 		/// Sends a loot-roll vote to the server using a roll ID.
 		/// @param rollId The roll ID (maps to the stored lootGuid + slot internally).

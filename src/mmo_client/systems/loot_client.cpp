@@ -92,6 +92,16 @@ namespace mmo
 		return nullptr;
 	}
 
+	LootClient::LootItem* LootClient::GetLootItemByServerSlot(const uint32 serverSlot)
+	{
+		return FindLootItemByServerSlot(m_lootItems, serverSlot);
+	}
+
+	int32 LootClient::GetServerSlot(const int32 position) const
+	{
+		return GetServerLootSlot(m_lootItems, position);
+	}
+
 	PacketParseResult LootClient::OnLootResponse(game::IncomingPacket& packet)
 	{
 		uint64 objectGuid;
@@ -253,10 +263,10 @@ namespace mmo
 		DLOG("Received SMSG_LOOT_REMOVED for slot " << static_cast<uint32>(slot));
 
 		// Mark the item as looted in our local cache (keep it in the vector to maintain server sync)
-		if (slot < m_lootItems.size())
+		if (LootItem* item = GetLootItemByServerSlot(slot))
 		{
-			m_lootItems[slot].count = 0; // Mark as empty/looted
-			m_lootItems[slot].itemInfo = nullptr; // Clear item info to indicate it's looted
+			item->count = 0; // Mark as empty/looted
+			item->itemInfo = nullptr; // Clear item info to indicate it's looted
 		}
 
 		// Calculate absolute slot (1-based for Lua, accounting for money slot)
