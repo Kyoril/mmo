@@ -888,6 +888,28 @@ trees of Oakenshire, and the smaller one of them (`Tree_01`) shows the sky throu
   at the yard from the height of a player after every change to its way.
 - **Corners of earth over a rock** are cut off one by one (`NOSES` in `wald_rest`). Beside the gate a spike of grass looked over the wall.
 
+## The ground of the old core
+
+Briarwatch and Oakenshire were built before the ring and had flat, evenly textured ground. Their ground gets the ring's: cushions
+of light and dark grass with slight rises, moss under the trees, trodden earth in the yards. The first piece (2027-01-01) is the
+land between the river bridge and Briarwatch, about 108 tiles on the pages 31_32, 31_33, 32_32 and 32_33. The rest follows once the
+look is approved.
+
+The area is full of gameplay, so the generator asks first what stands where: models, every part of a world model, spawns, the way
+points between them, quest objects and trigger volumes. Below each of them, and around it, the height stays exactly as it was.
+Between them the ground moves by up to 4 m at the rocks and mostly less than 1 m elsewhere, and the plants there move with it. No model, spawn or quest was touched.
+
+- `Falwyn_Kernland.hmi` is the ground: meadow, churned earth, moss, worn trail. Slopes up to about 38 degrees stay green, where the old
+  ground turned into grey haze. `Falwyn_Kernland_Teich.hmi` is the bed of the pond in the same manner.
+- Real rocks keep their stone: the tiles below them have the same ground as `…_Fels.hmi`, which shows rock from the same slope on as the
+  old core and with the same stone (`Cliff_02`), and no grass grows out of it. Every tile a rock touches gets it, or the rock ends in a
+  straight line at the border of a tile.
+- Three steep backs got a steeper flank, a flatter crest and foot. Small steep spots in the meadow were smoothed until they are green.
+- The importer lays paint entries one over the other. A lower layer stays whole below the later ones, or grass shows through: the
+  road became thin and green that way.
+- Check after every build: the height below everything that stands there, every plant against the ground, doubles, and the way from
+  the square of Briarwatch to every spawn and quest object on the old and on the new navigation (`nav_query`).
+
 ## Cliffs
 
 All rock walls of the ring (Greycrown, Misty Gorge, Greystones, Silberwand, crater) were built again on 2026-12-31, because they were
