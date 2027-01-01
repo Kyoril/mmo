@@ -824,8 +824,14 @@ namespace mmo
 			}
 		}
 
-		// Parry, dodge & block update
-		for (const auto &effect : spell->effects())
+		RefreshAbilityEffects(*spell);
+
+		OnSpellUnlearned(*spell);
+	}
+
+	void GameUnitS::RefreshAbilityEffects(const proto::SpellEntry &spell)
+	{
+		for (const auto &effect : spell.effects())
 		{
 			switch (effect.type())
 			{
@@ -846,8 +852,6 @@ namespace mmo
 				break;
 			}
 		}
-
-		OnSpellUnlearned(*spell);
 	}
 
 	void GameUnitS::ActivatePassiveSpells()
@@ -3314,7 +3318,7 @@ namespace mmo
 	{
 		for (const auto &spell : m_spells)
 		{
-			if (SpellHasEffect(*spell, type))
+			if (SpellHasEffect(*spell, type) && MeetsWeaponRequirement(*spell))
 			{
 				return true;
 			}

@@ -656,6 +656,15 @@ namespace mmo
 			}
 		}
 
+		// Abilities such as Block are no auras, but follow the weapon requirement of their passive all the same.
+		for (const auto* spell : m_spells)
+		{
+			if ((spell->attributes(0) & spell_attributes::Passive) != 0 && HasWeaponRequirement(*spell))
+			{
+				RefreshAbilityEffects(*spell);
+			}
+		}
+
 		// This player's weapon-bound auras on other units. Other casters' copies stay untouched.
 		const std::vector<std::weak_ptr<GameUnitS>> targets = m_weaponBoundAuraTargets;
 		std::vector<std::weak_ptr<GameUnitS>> stillTracked;

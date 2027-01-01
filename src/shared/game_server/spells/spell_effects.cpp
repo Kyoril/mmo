@@ -1600,7 +1600,7 @@ namespace mmo
 
 				ctx.markAffectedTarget(*targetObject);
 				auto& unitTarget = targetObject->AsUnit();
-				unitTarget.NotifyCanParry(true);
+				unitTarget.NotifyCanParry(unitTarget.MeetsWeaponRequirement(ctx.castContext.GetSpell()));
 			}
 		}
 
@@ -1621,7 +1621,7 @@ namespace mmo
 
 				ctx.markAffectedTarget(*targetObject);
 				auto& unitTarget = targetObject->AsUnit();
-				unitTarget.NotifyCanBlock(true);
+				unitTarget.NotifyCanBlock(unitTarget.MeetsWeaponRequirement(ctx.castContext.GetSpell()));
 			}
 		}
 
@@ -1642,7 +1642,7 @@ namespace mmo
 
 				ctx.markAffectedTarget(*targetObject);
 				auto& unitTarget = targetObject->AsUnit();
-				unitTarget.NotifyCanCriticalBlock(true);
+				unitTarget.NotifyCanCriticalBlock(unitTarget.MeetsWeaponRequirement(ctx.castContext.GetSpell()));
 			}
 		}
 
@@ -1663,7 +1663,7 @@ namespace mmo
 
 				ctx.markAffectedTarget(*targetObject);
 				auto& unitTarget = targetObject->AsUnit();
-				unitTarget.NotifyCanDodge(true);
+				unitTarget.NotifyCanDodge(unitTarget.MeetsWeaponRequirement(ctx.castContext.GetSpell()));
 			}
 		}
 
@@ -1684,7 +1684,7 @@ namespace mmo
 
 				ctx.markAffectedTarget(*targetObject);
 				auto& unitTarget = targetObject->AsUnit();
-				unitTarget.NotifyCanDualWield(true);
+				unitTarget.NotifyCanDualWield(unitTarget.MeetsWeaponRequirement(ctx.castContext.GetSpell()));
 			}
 		}
 
