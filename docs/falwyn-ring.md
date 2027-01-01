@@ -48,7 +48,7 @@ five groups of large mushrooms once hung in the air this way; `test_the_mushroom
 | The Sleeper | −1287 / 470 | walks 250 m towards the face of a giant |
 | Willow Mother, Lilies | −1221 / 2431 and the bays of both lakes | can cross the bays on the lily pads |
 | Torn Ground | 1350 / 1560 | looks up at the meadow that a spell tore out of the ground, see [The torn meadow](#the-torn-meadow) |
-| Dragon of the Heath | 1160 / 690 | passes between the ribs of a dragon |
+| Dragon of the Heath | 1160 / 690 | passes between the ribs of a dragon, see [The Dragon's Rest](#the-dragons-rest) |
 | Wind Gate | 1650 / 330 | passes through an arch on the way to the old fortress |
 
 Rules for another one: a road leads towards it, one sentence says why it stands there, it uses one family of materials,
@@ -65,7 +65,7 @@ are made for this one use, so do not build anything else from them.
 | Hand Scale | −1266 / 435, at the hand of the Sleeper | grain is weighed in the shade of the giant's fingers |
 | Bell Rack | −624 / −1209, before the Root Gate | you hang up your animal's bell before you enter the wood |
 | Jetty of Doors | −1224 / 2409, below the Willow Mother | the jetty is made of the doors of the drowned village |
-| Rib Forge | 1157 / 684, inside the dragon | a smith uses the ribs as a wind break |
+| Rib Forge | 1154 / 682, inside the dragon | a smith uses the ribs as a wind break, see [The Dragon's Rest](#the-dragons-rest) |
 | Sail Meadow | −1226 / 1018, crest west of Haven | Haven dries its sails here; the wind comes from the west-north-west |
 
 - `Ring road / Platz …` controls are the trodden ground of such a place. They are painted like a path and lead nowhere.
@@ -727,6 +727,55 @@ the Silberwand to a lookout (1445 / 1253, 84 m) over the crater, the floating me
   turned black at the edge of a tile. `wald/strasse.py` gives these tiles the ground of the piece as well.
 - **The zone ends behind the piece, not in it.** The border to Silvermere (zone 21) ran right behind the castle, so the spring lay in
   the dull light of the neighbour. The Silvergrove (34) now reaches to the end of the composed land (`wald/zone_sued.py`).
+
+## The Dragon's Rest
+
+The sample piece of the Leeward Heath (pages 33 and 34 / 32 and 33, x 982…1468, z 494…918). It replaces the first Dragon of the
+Heath and its Rib Forge: a few bones on flat ground.
+
+A dragon fell out of the sky here. It came from the east, tore a furrow of 450 m into the heath, and the earth piled up before its
+skull. The Oststraße takes the furrow because no wind blows in it. That explains the rest: it is green only where the wind does not
+come (the floor, the shore of the lake); on the heights grow gold grass, heather and pines that all bend to the east.
+
+| What | Where |
+|---|---|
+| Dragon, about 230 m from the skull to the tip of the tail, the road runs between its ribs | 1095…1322 / 690 |
+| Rib Forge, closed by a cloth between two ribs | 1154 / 682 |
+| Dragon lake, torn by the claw | 1184 / 748, level 26.1 m, 7.5 m deep |
+| Finger bones of the broken wing on the northern crest, seen from far away | 1190 / 604 |
+| The other wing in the heather of the southern heath | 1150 / 864 |
+| Mushroom stones, worn by the wind | 1306 / 572 |
+| Grove of old pines in the lee of the southern bank | 1306 / 786 |
+
+Ways: Heide Fluegelsteig over the northern crest to the wing, Heide Seeweg round the lake, Heide Hainweg from there to the grove. All
+start and end at the road.
+
+### How it is built
+
+- **Wind is a rule, not a decoration.** Gold or green, heather or meadow follow from the distance to the edge of the furrow. No plant
+  stands upright on the heights.
+- **Walls come out of the land.** 100 pieces of rock, their tops end at the height of the land behind them and take its gold
+  ground. Narrow pieces close what the large ones leave open. A piece whose front the slope would cover moves
+  forward until it stands free (`covered()`), one that comes within 2.7 m of a way moves along the wall or shrinks.
+- **The high grass takes its colour from the ground below it.** `Gold_*` uses the grass shader of the engine, so the blades need their
+  height in the alpha of the vertex colour. Without it whole clumps turn grey or black. They cast no shadow.
+- **The ground belongs to the whole region.** `Ring_Windschatten` got gold grass, ochre earth and rock. Ways outside the piece had
+  tiles with the brown ground of the trails, which now stood out as squares; 180 of them took the ground of the heath.
+- **New kinds of trees go to the end of the order in `RingLand`**, so nothing that stands already moves.
+
+Frame times at 2560 x 1440 on 2027-01-01, Ultra with fog, in ms (median of 3 rounds, all views in turns). Another game client ran on the
+same graphics card and took 30 to 45 % of it, so compare only within the table. The garden of nets in the Silvergrove is the measure: it
+took 9.9 ms on a free machine when Haven took 13.0.
+
+| View | garden of nets | northern heath | claw lake | crest | road before the skull |
+|---|---|---|---|---|---|
+| GPU | 17.0 | 16.5 | 13.7 | 14.0 | 11.3 |
+| CPU | 18.3 | 20.1 | 16.9 | 17.3 | 13.0 |
+
+The northern heath draws 9.6 million triangles, more than any other view measured so far. Most of its plants are high
+grass: thin out `Gold_*` first if something has to be saved there.
+
+A player walked the three ways and the Oststraße from z 1194 to x 1414 in the real client on 2027-01-01 without getting stuck.
 
 ## Cliffs
 
