@@ -10,10 +10,10 @@ from pathlib import Path
 from unittest import mock
 
 from mmo_deployer.patchdir import PatchDir
-from mmo_deployer.stage import COMPILER_TIMEOUT_S, GIT_TIMEOUT_S, StageError, Stager, select_release
+from mmo_deployer.stage import COMPILER_TIMEOUT_S, GIT_TIMEOUT_S, MACOS_LAUNCHER_ENTRY, StageError, Stager, add_macos_launcher, select_release
 from mmo_deployer.state import State
 
-from .fakes import CAN_SYMLINK, MACOS_CLIENT, FakeGitHub, make_config, make_git_repo, make_launcher_assets, make_overlay, make_release_assets
+from .fakes import CAN_SYMLINK, MACOS_CLIENT, MACOS_LAUNCHER, FakeGitHub, make_config, make_git_repo, make_launcher_assets, make_overlay, make_release_assets
 
 FAKE_COMPILER = [sys.executable, os.path.join(os.path.dirname(__file__), "fake_update_compiler.py")]
 COMMIT = "c" * 40
@@ -121,6 +121,58 @@ class StagerTests(unittest.TestCase):
 			self.stager.stage(self._release())
 		self.assertIn("Launcher.exe", str(ctx.exception))
 		self._assert_nothing_left()
+
+	def _launcher_release(self, **kwargs):
+		self.github.add_release("launcher-v1.1.1", "f" * 40, make_launcher_assets("1.1.1", **kwargs), "2026-10-01T00:00:00Z")
+
+	def test_macos_launcher_is_shipped_to_macs_only(self):
+		self._launcher_release(macos=MACOS_LAUNCHER)
+		self.stager.stage(self._release(macos=MACOS_CLIENT))
+		binary = self.stager.patch_source / "Launcher.app" / "Contents" / "MacOS" / "Launcher"
+		self.assertEqual(binary.read_bytes(), b"mac launcher")
+		source = (self.stager.patch_source / "source.txt").read_text(encoding="utf-8")
+		self.assertEqual(source.count(MACOS_LAUNCHER_ENTRY), 1)
+		self.assertIn('condition = "OSX"', MACOS_LAUNCHER_ENTRY)
+		self.assertTrue(self.patchdir.has_release(COMMIT))
+
+	def test_launcher_release_without_macos_bundle_leaves_the_manifest_alone(self):
+		self._launcher_release()
+		self.stager.stage(self._release())
+		self.assertFalse((self.stager.patch_source / "Launcher.app").exists())
+		self.assertNotIn("Launcher.app", (self.stager.patch_source / "source.txt").read_text(encoding="utf-8"))
+
+	def test_macos_launcher_checksum_mismatch_fails_staging(self):
+		self._launcher_release(macos=MACOS_LAUNCHER, macos_sha_override="0" * 64)
+		with self.assertRaises(StageError) as ctx:
+			self.stager.stage(self._release())
+		self.assertIn("launcher-macos.zip", str(ctx.exception))
+		self._assert_nothing_left()
+
+	def test_macos_launcher_zip_with_other_entries_is_refused(self):
+		self._launcher_release(macos=dict(MACOS_LAUNCHER, **{"mmo_client.exe": b"overwrite"}))
+		with self.assertRaises(StageError) as ctx:
+			self.stager.stage(self._release())
+		self.assertIn("only Launcher.app", str(ctx.exception))
+		self._assert_nothing_left()
+
+	def test_list_missing_the_macos_launcher(self):
+		self._launcher_release(macos=MACOS_LAUNCHER)
+		with mock.patch.dict(os.environ, {"FAKE_COMPILER_OMIT": "Launcher.app"}):
+			with self.assertRaises(StageError) as ctx:
+				self.stager.stage(self._release())
+		self.assertIn("Launcher.app", str(ctx.exception))
+		self._assert_nothing_left()
+
+	def test_macos_launcher_entry_fits_the_real_manifest(self):
+		real = (Path(__file__).resolve().parents[2] / "patch" / "source.txt").read_text(encoding="utf-8")
+		self.assertNotIn(MACOS_LAUNCHER_ENTRY, real)
+		changed = add_macos_launcher(real)
+		self.assertEqual(changed.replace(MACOS_LAUNCHER_ENTRY, "", 1), real)
+		self.assertLess(changed.index(MACOS_LAUNCHER_ENTRY), changed.index('from = "Launcher.exe"'))
+
+	def test_manifest_without_a_root_is_refused(self):
+		with self.assertRaises(StageError):
+			add_macos_launcher("version = 0\n")
 
 	def test_restage_replaces_existing_release(self):
 		self.stager.stage(self._release())

@@ -18,6 +18,11 @@ namespace mmo::updating
 	};
 
 
+	/// Returns how to replace and restart the running application, or an empty `perform` if its
+	/// executable is up to date.
+	///
+	/// In a macOS app bundle the other outdated files of the bundle are replaced first: the new
+	/// executable starts right away and needs the resources it was built with.
 	ApplicationUpdate updateApplication(
 	    const std::filesystem::path &applicationPath,
 	    const PreparedUpdate &preparedUpdate

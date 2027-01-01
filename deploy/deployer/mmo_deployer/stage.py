@@ -5,6 +5,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import shutil
 import subprocess
 import zipfile
@@ -22,8 +23,13 @@ GIT_OPTIONS = ["-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=300"]
 
 LAUNCHER_BINARY = "Launcher.exe"
 LAUNCHER_MANIFEST = "launcher-release.json"
+# The macOS launcher bundle; launcher releases before 1.1.1 do not carry it.
+MACOS_LAUNCHER_ASSET = "launcher-macos.zip"
+MACOS_LAUNCHER_APP = "Launcher.app"
+MACOS_LAUNCHER_ENTRY = '\n\t(type = "if", condition = "OSX", value =\n\t\t(type = "fs", from = "Launcher.app")\n\t)'
 # The macOS app bundle; releases published before it existed do not carry it.
 MACOS_CLIENT_ASSET = "client-macos.zip"
+MACOS_CLIENT_APP = "mmo_client.app"
 # Cooked client content (material shaders for every platform) laid over the data checkout.
 OVERLAY_ASSET = "client-overlay.zip"
 OVERLAY_MANIFEST = "overlay.json"
@@ -53,6 +59,18 @@ def sha256_file(path):
 		for chunk in iter(lambda: handle.read(1024 * 1024), b""):
 			digest.update(chunk)
 	return digest.hexdigest()
+
+
+def add_macos_launcher(source_text):
+	"""Returns source.txt with Launcher.app added for macOS. Raises StageError.
+
+	The entry is not in the repository's source.txt: the bundle comes from the launcher release,
+	and the compiler fails on an entry whose files are missing.
+	"""
+	root = re.search(r"^root\s*=.*?\bentries\s*=\s*\{", source_text, re.MULTILINE | re.DOTALL)
+	if root is None:
+		raise StageError("source.txt has no root entries to add {} to".format(MACOS_LAUNCHER_APP))
+	return source_text[:root.end()] + MACOS_LAUNCHER_ENTRY + source_text[root.end():]
 
 
 class Stager:
@@ -113,8 +131,9 @@ class Stager:
 		if not (self.patch_source / "source.txt").is_file():
 			raise StageError("client-bin.zip contains no source.txt")
 		if macos_zip is not None:
-			binaries += self._extract_macos_client(macos_zip)
-		launcher_version = self._pin_launcher()
+			binaries += self._extract_app(macos_zip, MACOS_CLIENT_APP)
+		launcher_version, launcher_apps = self._pin_launcher()
+		binaries += launcher_apps
 
 		if tmp.exists():
 			shutil.rmtree(tmp)
@@ -139,17 +158,17 @@ class Stager:
 			raise StageError("{} checksum mismatch".format(name))
 		return path
 
-	def _extract_macos_client(self, zip_path):
-		"""Unpacks client-macos.zip next to the Windows binaries; returns its top-level names.
+	def _extract_app(self, zip_path, app):
+		"""Unpacks a macOS bundle next to the Windows binaries; returns its top-level names.
 
-		It holds only mmo_client.app. File modes are not kept: the patch format has none, the
+		The zip may hold only `app`. File modes are not kept: the patch format has none, the
 		updater marks the bundle's executables itself. Raises StageError.
 		"""
 		with zipfile.ZipFile(zip_path) as archive:
 			names = archive.namelist()
 			top_level = sorted({name.split("/", 1)[0] for name in names})
-			if top_level != ["mmo_client.app"]:
-				raise StageError("{} must hold only mmo_client.app, not {}".format(MACOS_CLIENT_ASSET, ", ".join(top_level)))
+			if top_level != [app]:
+				raise StageError("{} must hold only {}, not {}".format(Path(zip_path).name, app, ", ".join(top_level)))
 			archive.extractall(self.patch_source)
 		return top_level
 
@@ -194,7 +213,8 @@ class Stager:
 		return warnings
 
 	def _pin_launcher(self):
-		"""Replaces the nightly's Launcher.exe with the newest launcher release; returns its version.
+		"""Replaces the nightly's Launcher.exe with the newest launcher release and adds its
+		macOS bundle; returns the release's version and the top-level names it added.
 
 		The launcher has its own release cycle: a rebuilt launcher differs in bytes every night,
 		and every changed Launcher.exe makes every player's launcher update itself. Until the
@@ -203,14 +223,23 @@ class Stager:
 		release = self.github.newest_versioned_release(self.cfg.launcher_prefix)
 		if release is None:
 			log.warning("no %s* release; shipping the nightly's launcher build", self.cfg.launcher_prefix)
-			return None
+			return None, []
 		info = self.github.fetch_manifest(release, str(self.downloads), LAUNCHER_MANIFEST)
 		binary = self.downloads / LAUNCHER_BINARY
 		self.github.download_asset(release, LAUNCHER_BINARY, str(binary))
 		if sha256_file(binary) != info["sha256"]:
 			raise StageError("{} of {} checksum mismatch".format(LAUNCHER_BINARY, release["tag_name"]))
 		shutil.copyfile(binary, self.patch_source / LAUNCHER_BINARY)
-		return str(info["version"])
+		apps = []
+		if "macos" in info:
+			bundle = self.downloads / MACOS_LAUNCHER_ASSET
+			self.github.download_asset(release, MACOS_LAUNCHER_ASSET, str(bundle))
+			if sha256_file(bundle) != info["macos"]["sha256"]:
+				raise StageError("{} of {} checksum mismatch".format(MACOS_LAUNCHER_ASSET, release["tag_name"]))
+			apps = self._extract_app(bundle, MACOS_LAUNCHER_APP)
+			source = self.patch_source / "source.txt"
+			source.write_text(add_macos_launcher(source.read_text(encoding="utf-8")), encoding="utf-8")
+		return str(info["version"]), apps
 
 	def _checkout_data(self, data_commit):
 		if not (self.data_checkout / ".git").exists():

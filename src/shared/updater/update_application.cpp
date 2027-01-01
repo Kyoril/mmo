@@ -16,6 +16,27 @@ namespace mmo::updating
 		{
 			return std::to_string(GetAsyncTimeMs());
 		}
+
+		/// Returns the app bundle that holds `executable` (<name>.app/Contents/MacOS/<file>),
+		/// or an empty path if it is not inside one.
+		std::filesystem::path getAppBundle(const std::filesystem::path& executable)
+		{
+			const std::filesystem::path macos = executable.parent_path();
+			const std::filesystem::path bundle = macos.parent_path().parent_path();
+			if (macos.filename() != "MacOS" || macos.parent_path().filename() != "Contents" || bundle.extension() != ".app")
+			{
+				return {};
+			}
+
+			return std::filesystem::weakly_canonical(bundle);
+		}
+
+		/// Whether `path` lies below the directory `bundle`. Neither has to exist.
+		bool isInside(const std::filesystem::path& bundle, const std::filesystem::path& path)
+		{
+			const std::filesystem::path relative = std::filesystem::weakly_canonical(path).lexically_relative(bundle);
+			return !relative.empty() && *relative.begin() != "..";
+		}
 	}
 
 	ApplicationUpdate updateApplication(
@@ -40,11 +61,31 @@ namespace mmo::updating
 				continue;
 			}
 
-			update.perform = [applicationPath, step](
+			std::vector<PreparedUpdateStep> bundleSteps;
+			if (const std::filesystem::path bundle = getAppBundle(applicationPath); !bundle.empty())
+			{
+				for (const PreparedUpdateStep& other : preparedUpdate.steps)
+				{
+					if (&other != &step && isInside(bundle, other.destinationPath))
+					{
+						bundleSteps.push_back(other);
+					}
+				}
+			}
+
+			update.perform = [applicationPath, step, bundleSteps](
 			                     const UpdateParameters & updateParameters,
 			                     const char * const * argv,
 			                     size_t argc) -> void
 			{
+				for (const PreparedUpdateStep& bundleStep : bundleSteps)
+				{
+					while (bundleStep.step(updateParameters))
+					{
+						;
+					}
+				}
+
 				const std::filesystem::path executableCopy =
 				applicationPath.string() +
 				"." +
