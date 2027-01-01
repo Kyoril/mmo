@@ -10,10 +10,10 @@
 #include "base/typedefs.h"
 #include "math/vector4.h"
 #include "graphics/material.h"
+#include "graphics/shader_compiler.h"
 
 namespace mmo
 {
-	class ShaderCompiler;
 	class Material;
 	
 	enum { IndexNone = -1 };
@@ -93,6 +93,18 @@ namespace mmo
 		/// @param material 
 		/// @param shaderCompiler 
 		void Compile(Material& material, ShaderCompiler& shaderCompiler);
+
+		/// @brief First half of @ref Compile: sets up the material and generates the code of every shader variant.
+		/// @details For callers that compile the variants themselves, e.g. on other threads, and then hand the results to
+		///	         @ref FinishCompile. The material has to stay alive until then.
+		/// @param material The material to set up.
+		/// @return The variants to compile, vertex shaders first.
+		std::vector<ShaderCompileInput> BeginCompile(Material& material);
+
+		/// @brief Second half of @ref Compile: stores the compiled variants in the material.
+		/// @param platform The platform the variants were compiled for.
+		/// @param outputs One result per variant, in the order of @ref BeginCompile.
+		void FinishCompile(std::string_view platform, std::vector<ShaderCompileResult>& outputs);
 
 	public:
 		/// @brief Gets the generated high level vertex shader code of the last generated vertex shader type.

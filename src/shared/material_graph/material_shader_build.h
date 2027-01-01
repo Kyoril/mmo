@@ -2,18 +2,20 @@
 
 #pragma once
 
+#include <memory>
 #include <span>
 #include <string_view>
 #include <vector>
 
 #include "base/typedefs.h"
 #include "graphics/shader_build_info.h"
+#include "graphics/shader_compiler.h"
 
 namespace mmo
 {
 	class Material;
+	class MaterialCompiler;
 	class MaterialGraph;
-	class ShaderCompiler;
 
 	/// @brief Outcome of building one platform's shaders for a material.
 	struct MaterialShaderBuildResult
@@ -35,6 +37,43 @@ namespace mmo
 	/// @param compiler The shader compiler of the platform to build for.
 	/// @return The result. cookable is false and the material untouched if the build was not possible.
 	MaterialShaderBuildResult BuildMaterialShaders(Material& material, const MaterialGraph& graph, ShaderCompiler& compiler);
+
+	/// @brief BuildMaterialShaders in three steps, so that the variants can be compiled on other threads.
+	class MaterialShaderBuild final
+	{
+	public:
+		/// @param compiler The shader compiler of the platform to build for. Has to stay alive.
+		explicit MaterialShaderBuild(ShaderCompiler& compiler);
+
+		~MaterialShaderBuild();
+
+	public:
+		/// @brief Generates the code of every variant.
+		/// @param name Name of the material.
+		/// @param graph The graph to build from.
+		/// @return false if the build is not possible.
+		bool Begin(std::string_view name, const MaterialGraph& graph);
+
+		/// @brief Number of variants to compile after Begin.
+		[[nodiscard]] size_t GetVariantCount() const { return m_inputs.size(); }
+
+		/// @brief Compiles one variant. Different variants may be compiled on different threads at once if the
+		///        shader compiler is thread safe.
+		void CompileVariant(size_t index);
+
+		/// @brief Takes the compiled variants over into the material, see BuildMaterialShaders.
+		/// @param material The material to update.
+		/// @param graph The graph passed to Begin.
+		MaterialShaderBuildResult Finish(Material& material, const MaterialGraph& graph);
+
+	private:
+		ShaderCompiler& m_compiler;
+		std::vector<FunctionHash> m_functions;
+		std::unique_ptr<MaterialCompiler> m_generator;
+		std::unique_ptr<Material> m_scratch;
+		std::vector<ShaderCompileInput> m_inputs;
+		std::vector<ShaderCompileResult> m_outputs;
+	};
 
 	/// @brief Records that a platform's shaders of a material were just compiled from a graph: stores the
 	///        platform's shader build info and the material's graph hash. For callers that compiled the

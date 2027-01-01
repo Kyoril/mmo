@@ -4,6 +4,7 @@
 
 #include "base/chunk_reader.h"
 #include "base/chunk_writer.h"
+#include "base/task_system.h"
 #include "binary_io/memory_source.h"
 #include "binary_io/reader.h"
 #include "graphics/material.h"
@@ -23,29 +24,70 @@ namespace mmo
 		constexpr uint32 PixelShaderTypeCount = 4;
 	}
 
-	MaterialShaderBuildResult BuildMaterialShaders(Material& material, const MaterialGraph& graph, ShaderCompiler& compiler)
+	MaterialShaderBuild::MaterialShaderBuild(ShaderCompiler& compiler)
+		: m_compiler(compiler)
 	{
-		MaterialShaderBuildResult result;
+	}
 
+	MaterialShaderBuild::~MaterialShaderBuild() = default;
+
+	bool MaterialShaderBuild::Begin(const std::string_view name, const MaterialGraph& graph)
+	{
 		if (!graph.HasRootNode())
 		{
-			WLOG("Material " << material.GetName() << ": graph has no root node, can't build shaders");
-			return result;
+			WLOG("Material " << name << ": graph has no root node, can't build shaders");
+			return false;
 		}
 
-		std::vector<FunctionHash> functions;
-		if (!CollectFunctionHashes(graph, functions))
+		m_functions.clear();
+		if (!CollectFunctionHashes(graph, m_functions))
 		{
-			WLOG("Material " << material.GetName() << ": a material function is missing, can't build shaders");
-			return result;
+			WLOG("Material " << name << ": a material function is missing, can't build shaders");
+			return false;
 		}
 
 		// Compile into a scratch material: only the platform's shaders are taken over.
-		MaterialCompilerHlsl materialCompiler;
-		graph.Compile(materialCompiler);
+		m_generator = std::make_unique<MaterialCompilerHlsl>();
+		graph.Compile(*m_generator);
 
-		Material scratch(material.GetName());
-		materialCompiler.Compile(scratch, compiler);
+		m_scratch = std::make_unique<Material>(name);
+		m_inputs = m_generator->BeginCompile(*m_scratch);
+		m_outputs.assign(m_inputs.size(), ShaderCompileResult());
+		return true;
+	}
+
+	void MaterialShaderBuild::CompileVariant(const size_t index)
+	{
+		m_compiler.Compile(m_inputs[index], m_outputs[index]);
+	}
+
+	MaterialShaderBuildResult BuildMaterialShaders(Material& material, const MaterialGraph& graph, ShaderCompiler& compiler)
+	{
+		MaterialShaderBuild build(compiler);
+		if (!build.Begin(material.GetName(), graph))
+		{
+			return {};
+		}
+
+		// Together where possible: compiling takes nearly all of the time.
+		const size_t variants = build.GetVariantCount();
+		TaskSystem::Get().ParallelFor(variants, compiler.IsThreadSafe() ? 1 : variants, [&build](const size_t begin, const size_t end)
+		{
+			for (size_t i = begin; i < end; ++i)
+			{
+				build.CompileVariant(i);
+			}
+		});
+
+		return build.Finish(material, graph);
+	}
+
+	MaterialShaderBuildResult MaterialShaderBuild::Finish(Material& material, const MaterialGraph& graph)
+	{
+		MaterialShaderBuildResult result;
+
+		const Material& scratch = *m_scratch;
+		m_generator->FinishCompile(m_compiler.GetPlatform(), m_outputs);
 
 		// Texture slots are assigned by the compiler, so the shaders only fit the stored
 		// texture list if the graph still produces the same one.
@@ -55,7 +97,7 @@ namespace mmo
 			return result;
 		}
 
-		const std::string_view platform = compiler.GetPlatform();
+		const std::string_view platform = m_compiler.GetPlatform();
 
 		for (uint32 i = 0; i < VertexShaderTypeCount; ++i)
 		{
@@ -81,7 +123,7 @@ namespace mmo
 			material.SetPixelShaderCode(platform, type, copy);
 		}
 
-		RecordShaderBuildInfo(material, graph, platform, std::move(functions));
+		RecordShaderBuildInfo(material, graph, platform, std::move(m_functions));
 
 		result.cookable = true;
 		return result;

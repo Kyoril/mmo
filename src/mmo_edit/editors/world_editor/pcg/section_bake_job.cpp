@@ -659,6 +659,7 @@ namespace mmo
 		}
 
 		std::vector<pcg::Placement> placements;
+		world.FinishPendingPages();
 		world.CollectWorldPlacements(placements);
 
 		const MaterialPtr material = terrain->GetDefaultMaterial();

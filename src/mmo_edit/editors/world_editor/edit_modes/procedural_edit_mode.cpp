@@ -3,9 +3,10 @@
 #include "procedural_edit_mode.h"
 
 #include "assets/asset_registry.h"
+#include "base/task_system.h"
+#include "binary_io/memory_source.h"
 #include "binary_io/reader.h"
 #include "binary_io/stream_sink.h"
-#include "binary_io/stream_source.h"
 #include "binary_io/writer.h"
 #include "log/default_log_levels.h"
 #include "math/matrix4.h"
@@ -33,6 +34,7 @@
 #include <limits>
 #include <random>
 #include <sstream>
+#include <unordered_set>
 
 namespace mmo
 {
@@ -71,6 +73,28 @@ namespace mmo
 
 		/// Side of the square area of a new graph instance, in metres.
 		constexpr float NewGraphInstanceSize = 128.0f;
+
+		/// Reads a whole asset file into memory. Safe on worker threads.
+		/// @return False if the file cannot be read.
+		bool ReadWholeFile(const String& fileName, String& content)
+		{
+			const std::unique_ptr<std::istream> file = AssetRegistry::OpenFile(fileName);
+			if (!file)
+			{
+				return false;
+			}
+
+			file->seekg(0, std::ios::end);
+			const std::streamoff size = file->tellg();
+			file->seekg(0, std::ios::beg);
+			if (size < 0)
+			{
+				return false;
+			}
+			content.resize(static_cast<size_t>(size));
+			file->read(content.data(), size);
+			return file->gcount() == size;
+		}
 
 		/// Screen radius of the handle of a placed volume or point, in pixels.
 		constexpr float TransformHandleRadius = 9.0f;
@@ -415,8 +439,10 @@ namespace mmo
 	void ProceduralEditMode::MarkChanged(Control& control)
 	{
 		control.dirty = true;
+		++m_inputsRevision;
 		if (control.kind == ControlKind::Placed)
 		{
+			control.placedStateValid = false;
 			++m_placedRevision;
 		}
 	}
@@ -425,6 +451,7 @@ namespace mmo
 	{
 		// Any add, removal or reorder may move the placed controls that resolved controls point at.
 		++m_placedRevision;
+		++m_inputsRevision;
 	}
 
 	void ProceduralEditMode::ApplyPendingTags()
@@ -871,6 +898,74 @@ namespace mmo
 		return std::any_of(m_controls.begin(), m_controls.end(), [](const Control& control) { return control.dirty; });
 	}
 
+	std::optional<ProceduralEditMode::Control> ProceduralEditMode::ReadRecord(const String& fileName)
+	{
+		String content;
+		if (!ReadWholeFile(fileName, content))
+		{
+			WLOG("Cannot open procedural record " << fileName);
+			return std::nullopt;
+		}
+
+		io::MemorySource source{ content.data(), content.data() + content.size() };
+		io::Reader reader{ source };
+		std::optional<Control> control(std::in_place);
+		switch (pcg::PeekRecordKind(reader))
+		{
+		case pcg::RecordKind::Oasis:
+			control->kind = ControlKind::Oasis;
+			if (!pcg::ReadOasisRecord(reader, control->oasis))
+			{
+				ELOG("Oasis record " << fileName << " is corrupt or from an unsupported version, skipping it");
+				return std::nullopt;
+			}
+			break;
+
+		case pcg::RecordKind::SectionPath:
+			control->kind = ControlKind::SectionPath;
+			if (!pcg::ReadSectionPathRecord(reader, control->path))
+			{
+				ELOG("Section path record " << fileName << " is corrupt or from an unsupported version, skipping it");
+				return std::nullopt;
+			}
+			break;
+
+		case pcg::RecordKind::GraphInstance:
+			control->kind = ControlKind::GraphInstance;
+			if (!pcg::ReadGraphInstanceRecord(reader, control->instance))
+			{
+				ELOG("Graph instance record " << fileName << " is corrupt or from an unsupported version, skipping it");
+				return std::nullopt;
+			}
+			break;
+
+		default:
+			ELOG("Procedural record " << fileName << " is of an unknown kind, skipping it");
+			return std::nullopt;
+		}
+		return control;
+	}
+
+	std::optional<ProceduralEditMode::Control> ProceduralEditMode::ReadPlacedRecord(const String& fileName)
+	{
+		String content;
+		if (!ReadWholeFile(fileName, content))
+		{
+			WLOG("Cannot open placed control " << fileName);
+			return std::nullopt;
+		}
+
+		std::optional<Control> control(std::in_place);
+		control->kind = ControlKind::Placed;
+		String error;
+		if (!pcg::graph::ParseControlInstance(content, control->placed, error))
+		{
+			ELOG("Placed control " << fileName << " is invalid, skipping it: " << error);
+			return std::nullopt;
+		}
+		return control;
+	}
+
 	void ProceduralEditMode::Load(const std::filesystem::path& pcgFolder)
 	{
 		CancelBackgroundRebuilds();
@@ -911,83 +1006,52 @@ namespace mmo
 		const String folder = ToAssetPath(pcgFolder) + "/";
 		std::vector<String> files = AssetRegistry::ListFiles(folder, RecordExtension);
 		std::sort(files.begin(), files.end());
-		for (const String& fileName : files)
+
+		// The records of a world are thousands of files and hundreds of megabytes, so they are read on all cores. Each
+		// one is read whole first: field by field from the file costs a system call per field.
+		std::vector<std::optional<Control>> records(files.size());
+		TaskSystem::Get().ParallelFor(files.size(), 1, [&files, &records](const size_t begin, const size_t end)
 		{
-			const std::unique_ptr<std::istream> file = AssetRegistry::OpenFile(fileName);
-			if (!file)
+			for (size_t i = begin; i < end; ++i)
 			{
-				WLOG("Cannot open procedural record " << fileName);
-				continue;
+				records[i] = ReadRecord(files[i]);
 			}
-
-			io::StreamSource source{ *file };
-			io::Reader reader{ source };
-			Control control;
-			switch (pcg::PeekRecordKind(reader))
-			{
-			case pcg::RecordKind::Oasis:
-				control.kind = ControlKind::Oasis;
-				if (!pcg::ReadOasisRecord(reader, control.oasis))
-				{
-					ELOG("Oasis record " << fileName << " is corrupt or from an unsupported version, skipping it");
-					continue;
-				}
-				break;
-
-			case pcg::RecordKind::SectionPath:
-				control.kind = ControlKind::SectionPath;
-				if (!pcg::ReadSectionPathRecord(reader, control.path))
-				{
-					ELOG("Section path record " << fileName << " is corrupt or from an unsupported version, skipping it");
-					continue;
-				}
-				break;
-
-			case pcg::RecordKind::GraphInstance:
-				control.kind = ControlKind::GraphInstance;
-				if (!pcg::ReadGraphInstanceRecord(reader, control.instance))
-				{
-					ELOG("Graph instance record " << fileName << " is corrupt or from an unsupported version, skipping it");
-					continue;
-				}
-				break;
-
-			default:
-				ELOG("Procedural record " << fileName << " is of an unknown kind, skipping it");
-				continue;
-			}
-
-			m_controls.push_back(std::move(control));
-		}
+		});
 
 		// Placed controls are kept whatever state their control type is in (resolution skips them then).
 		std::vector<String> placedFiles = AssetRegistry::ListFiles(folder, PlacedRecordExtension);
 		std::sort(placedFiles.begin(), placedFiles.end());
-		for (const String& fileName : placedFiles)
+		std::vector<std::optional<Control>> placedRecords(placedFiles.size());
+		TaskSystem::Get().ParallelFor(placedFiles.size(), 32, [&placedFiles, &placedRecords](const size_t begin, const size_t end)
 		{
-			const std::unique_ptr<std::istream> file = AssetRegistry::OpenFile(fileName);
-			if (!file)
+			for (size_t i = begin; i < end; ++i)
 			{
-				WLOG("Cannot open placed control " << fileName);
-				continue;
+				placedRecords[i] = ReadPlacedRecord(placedFiles[i]);
 			}
+		});
 
-			const String text((std::istreambuf_iterator<char>(*file)), std::istreambuf_iterator<char>());
-			Control control;
-			control.kind = ControlKind::Placed;
-			String error;
-			if (!pcg::graph::ParseControlInstance(text, control.placed, error))
+		m_controls.reserve(files.size() + placedFiles.size());
+		std::unordered_set<uint64> ids;
+		for (std::optional<Control>& record : records)
+		{
+			if (record)
 			{
-				ELOG("Placed control " << fileName << " is invalid, skipping it: " << error);
+				ids.insert(record->Id());
+				m_controls.push_back(std::move(*record));
+			}
+		}
+		for (size_t i = 0; i < placedRecords.size(); ++i)
+		{
+			if (!placedRecords[i])
+			{
 				continue;
 			}
-			if (control.placed.id == 0 || FindControl(control.placed.id) >= 0)
+			if (placedRecords[i]->placed.id == 0 || !ids.insert(placedRecords[i]->placed.id).second)
 			{
-				ELOG("Placed control " << fileName << " has a missing or duplicate id, skipping it");
+				ELOG("Placed control " << placedFiles[i] << " has a missing or duplicate id, skipping it");
 				continue;
 			}
-
-			m_controls.push_back(std::move(control));
+			m_controls.push_back(std::move(*placedRecords[i]));
 		}
 
 		std::stable_sort(m_controls.begin(), m_controls.end(), [](const Control& a, const Control& b) { return a.Id() < b.Id(); });
@@ -2052,6 +2116,7 @@ namespace mmo
 
 		const String normalized = normalize(graphPath);
 		++m_graphRevisions[normalized];
+		++m_inputsRevision;
 		std::erase_if(m_graphs, [&normalize, &normalized](const auto& entry)
 		{
 			return normalize(entry.first) == normalized;
@@ -2125,8 +2190,15 @@ namespace mmo
 		return true;
 	}
 
-	uint64 ProceduralEditMode::GetGraphInstanceInputs(const Control& control)
+	uint64 ProceduralEditMode::GetGraphInstanceInputs(Control& control)
 	{
+		// Live rebuild asks for every instance in every frame: nothing is computed while nothing changed.
+		const uint64 library = m_controlLibrary.Revision();
+		if (control.inputsRevision == m_inputsRevision && control.inputsLibrary == library)
+		{
+			return control.inputs;
+		}
+
 		// Everything a rebuild reads that the editor changes: the record (without what the last build wrote), the graph
 		// as the details panel last read it, the control types and every placed control that may reach the area. A
 		// placed control moved out of the area changes the set as well.
@@ -2142,23 +2214,35 @@ namespace mmo
 		std::replace(graphKey.begin(), graphKey.end(), '\\', '/');
 		const auto graphRevision = m_graphRevisions.find(graphKey);
 		hasher.U64(graphRevision != m_graphRevisions.end() ? graphRevision->second : 0);
-		hasher.U64(m_controlLibrary.Revision());
+		hasher.U64(library);
 
 		const pcg::graph::Bounds2D area = pcg::graph::SplineBounds(record.area);
-		for (const Control& other : m_controls)
+		for (Control& other : m_controls)
 		{
 			if (other.kind != ControlKind::Placed)
 			{
 				continue;
 			}
-			const pcg::graph::Bounds2D bounds = GetPlacedControlBounds(other.placed, m_controlLibrary.Find(other.placed.typePath));
-			if (bounds.valid && pcg::graph::SaneBounds(bounds) && !bounds.Intersects(area))
+			if (!other.placedStateValid || other.placedStateLibrary != library)
+			{
+				pcg::graph::Hasher placedHasher;
+				placedHasher.Str(pcg::graph::WriteControlInstance(other.placed));
+				other.placedHash = placedHasher.Result();
+				other.placedBounds = GetPlacedControlBounds(other.placed, m_controlLibrary.Find(other.placed.typePath));
+				other.placedStateLibrary = library;
+				other.placedStateValid = true;
+			}
+			if (other.placedBounds.valid && pcg::graph::SaneBounds(other.placedBounds) && !other.placedBounds.Intersects(area))
 			{
 				continue;
 			}
-			hasher.Str(pcg::graph::WriteControlInstance(other.placed));
+			hasher.U64(other.placedHash);
 		}
-		return hasher.Result();
+
+		control.inputs = hasher.Result();
+		control.inputsRevision = m_inputsRevision;
+		control.inputsLibrary = library;
+		return control.inputs;
 	}
 
 	bool ProceduralEditMode::IsEditIdle() const
@@ -2936,6 +3020,24 @@ namespace mmo
 			ImGui::TextDisabled("Procedural records changed. Save the world to keep them.");
 		}
 
+		ImGui::SetNextItemWidth(160.0f);
+		ImGui::SliderFloat("View Distance", &m_maxControlDistance, 0.0f, 5000.0f, m_maxControlDistance > 0.0f ? "%.0f m" : "unlimited");
+		if (ImGui::IsItemHovered())
+		{
+			ImGui::SetTooltip("Controls farther away than this are neither drawn nor picked in the viewport. The selected control\n"
+				"is always drawn. 0 draws them at any distance.");
+		}
+
+		ImGui::SetNextItemWidth(160.0f);
+		ImGui::SliderFloat("Min Size on Screen", &m_minControlScreenSize, 0.0f, 200.0f, "%.0f px");
+		if (ImGui::IsItemHovered())
+		{
+			ImGui::SetTooltip("Controls smaller than this in the viewport are neither drawn nor picked there, which keeps the\n"
+				"view fast and readable. The selected control is always drawn. 0 draws every control in view.");
+		}
+		ImGui::SameLine();
+		ImGui::TextDisabled("%zu of %zu drawn", m_drawnControls, m_controls.size());
+
 		const ImGuiTableFlags tableFlags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollY;
 		if (ImGui::BeginTable("##controls", 3, tableFlags, ImVec2(-FLT_MIN, 7 * ImGui::GetTextLineHeightWithSpacing())))
 		{
@@ -2944,46 +3046,52 @@ namespace mmo
 			ImGui::TableSetupColumn("Kind", ImGuiTableColumnFlags_WidthFixed);
 			ImGui::TableSetupColumn("Id", ImGuiTableColumnFlags_WidthFixed);
 			ImGui::TableHeadersRow();
-			for (size_t i = 0; i < m_controls.size(); ++i)
+			// Only the visible rows: a world has thousands of controls.
+			ImGuiListClipper clipper;
+			clipper.Begin(static_cast<int>(m_controls.size()));
+			while (clipper.Step())
 			{
-				const Control& control = m_controls[i];
-				ImGui::PushID(static_cast<int>(i));
-				ImGui::TableNextRow();
-				ImGui::TableNextColumn();
+				for (size_t i = static_cast<size_t>(clipper.DisplayStart); i < static_cast<size_t>(clipper.DisplayEnd); ++i)
+				{
+					const Control& control = m_controls[i];
+					ImGui::PushID(static_cast<int>(i));
+					ImGui::TableNextRow();
+					ImGui::TableNextColumn();
 
-				// A placed control whose type is missing or invalid is listed in red (kept, skipped by resolution).
-				const pcg::graph::ControlType* placedType = control.kind == ControlKind::Placed ? m_controlLibrary.Find(control.placed.typePath) : nullptr;
-				const bool typeMissing = control.kind == ControlKind::Placed && !placedType;
-				if (typeMissing)
-				{
-					ImGui::PushStyleColor(ImGuiCol_Text, StatusErrorColor);
+					// A placed control whose type is missing or invalid is listed in red (kept, skipped by resolution).
+					const pcg::graph::ControlType* placedType = control.kind == ControlKind::Placed ? m_controlLibrary.Find(control.placed.typePath) : nullptr;
+					const bool typeMissing = control.kind == ControlKind::Placed && !placedType;
+					if (typeMissing)
+					{
+						ImGui::PushStyleColor(ImGuiCol_Text, StatusErrorColor);
+					}
+					const String label = control.Name() + (control.dirty ? " *" : "");
+					if (ImGui::Selectable(label.c_str(), static_cast<int32>(i) == m_selected, ImGuiSelectableFlags_SpanAllColumns))
+					{
+						SelectControl(static_cast<int32>(i));
+					}
+					ImGui::TableNextColumn();
+					if (control.kind == ControlKind::Placed)
+					{
+						ImGui::TextUnformatted(placedType ? (placedType->name.empty() ? FileStem(control.placed.typePath).c_str() : placedType->name.c_str())
+							: (FileStem(control.placed.typePath) + " (missing)").c_str());
+					}
+					else if (control.kind == ControlKind::GraphInstance)
+					{
+						ImGui::TextUnformatted("Graph Instance");
+					}
+					else
+					{
+						ImGui::TextUnformatted(control.kind == ControlKind::Oasis ? "Oasis" : "Section Path");
+					}
+					if (typeMissing)
+					{
+						ImGui::PopStyleColor();
+					}
+					ImGui::TableNextColumn();
+					ImGui::TextDisabled("%s", FormatId(control.Id()).c_str());
+					ImGui::PopID();
 				}
-				const String label = control.Name() + (control.dirty ? " *" : "");
-				if (ImGui::Selectable(label.c_str(), static_cast<int32>(i) == m_selected, ImGuiSelectableFlags_SpanAllColumns))
-				{
-					SelectControl(static_cast<int32>(i));
-				}
-				ImGui::TableNextColumn();
-				if (control.kind == ControlKind::Placed)
-				{
-					ImGui::TextUnformatted(placedType ? (placedType->name.empty() ? FileStem(control.placed.typePath).c_str() : placedType->name.c_str())
-						: (FileStem(control.placed.typePath) + " (missing)").c_str());
-				}
-				else if (control.kind == ControlKind::GraphInstance)
-				{
-					ImGui::TextUnformatted("Graph Instance");
-				}
-				else
-				{
-					ImGui::TextUnformatted(control.kind == ControlKind::Oasis ? "Oasis" : "Section Path");
-				}
-				if (typeMissing)
-				{
-					ImGui::PopStyleColor();
-				}
-				ImGui::TableNextColumn();
-				ImGui::TextDisabled("%s", FormatId(control.Id()).c_str());
-				ImGui::PopID();
 			}
 			ImGui::EndTable();
 		}
@@ -4203,7 +4311,7 @@ namespace mmo
 		{
 			const Control& control = m_controls[i];
 			ImVec2 screen;
-			if (!control.HasTransform() || !ProjectToScreen(control.placed.position, screen))
+			if (!control.HasTransform() || !IsTransformControlShown(i) || !ProjectToScreen(control.placed.position, screen))
 			{
 				continue;
 			}
@@ -4218,6 +4326,27 @@ namespace mmo
 			}
 		}
 		return best;
+	}
+
+	bool ProceduralEditMode::IsTransformControlShown(const size_t controlIndex) const
+	{
+		if (static_cast<int32>(controlIndex) == m_selected)
+		{
+			return true;
+		}
+
+		// The box reaches in every direction whatever the yaw is, and includes the yaw arrow of a point.
+		const pcg::graph::ControlInstance& instance = m_controls[controlIndex].placed;
+		constexpr float minReach = 4.0f;
+		const float reach = std::max(std::hypot(instance.halfExtents.x, instance.halfExtents.z), minReach);
+		// A rectangle's outline lies on the ground, which can be away from its position.
+		float minY = instance.position.y - std::max(instance.halfExtents.y, minReach);
+		float maxY = instance.position.y + std::max(instance.halfExtents.y, minReach);
+		const float ground = GetHandleHeight(instance.position.x, instance.position.z);
+		minY = std::min(minY, ground - minReach);
+		maxY = std::max(maxY, ground + minReach);
+		return m_splineEditor.IsWorthDrawing(AABB(Vector3(instance.position.x - reach, minY, instance.position.z - reach),
+			Vector3(instance.position.x + reach, maxY, instance.position.z + reach)));
 	}
 
 	int32 ProceduralEditMode::GetSelectedShape() const
@@ -4326,10 +4455,11 @@ namespace mmo
 		for (size_t i = 0; i < m_controls.size(); ++i)
 		{
 			const Control& control = m_controls[i];
-			if (!control.HasTransform())
+			if (!control.HasTransform() || !IsTransformControlShown(i))
 			{
 				continue;
 			}
+			++m_drawnControls;
 
 			const pcg::graph::ControlInstance& instance = control.placed;
 			const bool selected = static_cast<int32>(i) == m_selected;
@@ -4520,6 +4650,8 @@ namespace mmo
 
 		std::vector<const PathSpline*> splines;
 		std::vector<SplineEditController::Style> styles;
+		splines.reserve(m_controls.size());
+		styles.reserve(m_controls.size());
 		for (const Control& control : m_controls)
 		{
 			splines.push_back(&control.Spline());
@@ -4551,7 +4683,10 @@ namespace mmo
 			style.label = control.Name();
 			styles.push_back(std::move(style));
 		}
+		m_splineEditor.SetMinScreenSize(m_minControlScreenSize);
+		m_splineEditor.SetMaxDistance(m_maxControlDistance);
 		m_splineEditor.Draw(*drawList, viewportMin, viewportSize, splines, styles);
+		m_drawnControls = m_splineEditor.GetDrawnCount();
 		DrawPlacedTransforms(*drawList);
 		DrawShapePivot(*drawList);
 

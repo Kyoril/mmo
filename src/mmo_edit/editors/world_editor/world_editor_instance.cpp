@@ -220,6 +220,8 @@ namespace mmo
 		auto &dispatcher = m_dispatcher;
 		m_backgroundLoader = std::thread([&workQueue]()
 										 { workQueue.run(); });
+		m_dispatcherWork = std::make_unique<asio::io_service::work>(m_dispatcher);
+		StartPageReaders();
 
 		const auto addWork = [&workQueue](const WorldPageLoader::Work &work)
 		{
@@ -554,11 +556,15 @@ namespace mmo
 		if (mmo::IsSectionWorld(GetAssetPath().generic_string()))
 		{
 			m_sectionPanel = std::make_unique<SectionPanel>(*this);
-			m_viewportPanel->SetExtraOverlay([this](ImDrawList* drawList, const ImVec2& viewportMin, const ImVec2& viewportSize)
+		}
+		m_viewportPanel->SetExtraOverlay([this](ImDrawList* drawList, const ImVec2& viewportMin, const ImVec2& viewportSize)
+		{
+			if (m_sectionPanel)
 			{
 				m_sectionPanel->DrawViewportOverlay(drawList, viewportMin, viewportSize);
-			});
-		}
+			}
+			DrawStreamingStatus(*drawList, viewportMin, viewportSize);
+		});
 
 		CreateFarTerrain();
 
@@ -585,8 +591,10 @@ namespace mmo
 		// Stop background loading thread
 		m_work.reset();
 		m_workQueue.stop();
+		m_dispatcherWork.reset();
 		m_dispatcher.stop();
 		m_backgroundLoader.join();
+		StopPageReaders();
 
 		// PCG debug layers own scene objects; destroy them while the scene is intact.
 		m_pcgDebugLayers.clear();
@@ -617,8 +625,8 @@ namespace mmo
 
 	void WorldEditorInstance::Render()
 	{
-		m_dispatcher.poll();
-
+		PumpStreamingForFrame(m_leftButtonPressed || m_rightButtonPressed || ImGui::IsMouseDown(ImGuiMouseButton_Left)
+			|| ImGui::IsMouseDown(ImGuiMouseButton_Right) || ImGui::GetIO().WantTextInput);
 
 		// Keep water visibility in sync with the active edit mode (water is forced visible while editing water).
 		UpdateWaterVisibility();
@@ -1271,6 +1279,9 @@ namespace mmo
 		{
 			m_proceduralEditMode->WaitForBackgroundRebuild();
 		}
+
+		// A page whose plants are still on their way would be saved without them.
+		FinishPendingPages();
 
 		// River flow first: a pending flow apply changes terrain pages, which are saved below.
 		if (m_waterEditMode)
@@ -2310,6 +2321,39 @@ namespace mmo
 		}
 	}
 
+	bool WorldEditorInstance::IsStreamingFinished() const
+	{
+		if (!m_pendingPages.empty())
+		{
+			return false;
+		}
+
+		const PagePosition center = GetPagePositionFromCamera();
+		if (m_hasTerrain && m_terrain)
+		{
+			for (int32 z = static_cast<int32>(center.y()) - 1; z <= static_cast<int32>(center.y()) + 1; ++z)
+			{
+				for (int32 x = static_cast<int32>(center.x()) - 1; x <= static_cast<int32>(center.x()) + 1; ++x)
+				{
+					if (x < 0 || z < 0 || x >= 64 || z >= 64)
+					{
+						continue;
+					}
+
+					// Every page with a tile file must finish loading; pages that have not even
+					// started streaming yet count as not loaded.
+					terrain::Page* page = m_terrain->GetPage(x, z);
+					if (page && !page->IsLoaded() && AssetRegistry::HasFile(m_terrain->GetPageFilename(x, z)))
+					{
+						return false;
+					}
+				}
+			}
+		}
+
+		return !m_farTerrain || m_farTerrain->GetRadius() == 0 || m_farTerrain->GetLoadingPageCount() == 0;
+	}
+
 	bool WorldEditorInstance::WaitForStreaming(const float timeoutSeconds)
 	{
 		const GameTime deadline = GetAsyncTimeMs() + static_cast<GameTime>(timeoutSeconds * 1000.0f);
@@ -2321,37 +2365,11 @@ namespace mmo
 			m_visibleSection->UpdateCenter(center);
 			UpdateFarTerrain();
 
-			while (m_dispatcher.poll_one() > 0)
+			while (PumpStreaming())
 			{
 			}
 
-			bool pagesLoaded = true;
-			if (m_hasTerrain && m_terrain)
-			{
-				for (int32 z = static_cast<int32>(center.y()) - 1; z <= static_cast<int32>(center.y()) + 1 && pagesLoaded; ++z)
-				{
-					for (int32 x = static_cast<int32>(center.x()) - 1; x <= static_cast<int32>(center.x()) + 1; ++x)
-					{
-						if (x < 0 || z < 0 || x >= 64 || z >= 64)
-						{
-							continue;
-						}
-
-						// Every page with a tile file must finish loading; pages that have not even
-						// started streaming yet count as not loaded.
-						terrain::Page* page = m_terrain->GetPage(x, z);
-						if (page && !page->IsLoaded() && AssetRegistry::HasFile(m_terrain->GetPageFilename(x, z)))
-						{
-							pagesLoaded = false;
-							break;
-						}
-					}
-				}
-			}
-
-			const bool farLoaded = !m_farTerrain || m_farTerrain->GetRadius() == 0 || m_farTerrain->GetLoadingPageCount() == 0;
-
-			if (pagesLoaded && farLoaded)
+			if (IsStreamingFinished())
 			{
 				ILOG("Streaming ready around page " << center.x() << "," << center.y() << " ("
 					<< (m_farTerrain ? m_farTerrain->GetReadyPageCount() : 0) << " distant pages)");
@@ -2481,7 +2499,7 @@ namespace mmo
 		Profiler::GetInstance().SetEnabled(true);
 		const auto drawFrame = [&]()
 		{
-			while (m_dispatcher.poll_one() > 0)
+			while (PumpStreaming())
 			{
 			}
 
@@ -3095,7 +3113,7 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 
 		TerrainLodBaker::Stats stats;
 		{
-			TerrainLodBaker baker(m_scene, *m_terrain, [this]() { return m_dispatcher.poll_one() > 0; });
+			TerrainLodBaker baker(m_scene, *m_terrain, [this]() { return PumpStreaming(); });
 			stats = baker.BakeAll(onlyStale);
 		}
 
@@ -3133,7 +3151,7 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 			MinimapBaker baker(m_scene, *m_terrain, m_assetPath.filename().replace_extension().string(),
 				[this](const uint32 x, const uint32 z) { return PrepareMinimapBakeEntities(x, z); },
 				[this](const uint32 x, const uint32 z) { return CollectMinimapBakePlacements(x, z); },
-				[this]() { return m_dispatcher.poll_one() > 0; });
+				[this]() { return PumpStreaming(); });
 			stats = baker.BakeAll(onlyStale, region);
 		}
 
@@ -3192,7 +3210,7 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 		m_minimapBake = std::make_unique<MinimapBaker>(m_scene, *m_terrain, m_assetPath.filename().replace_extension().string(),
 			[this](const uint32 x, const uint32 z) { return PrepareMinimapBakeEntities(x, z); },
 			[this](const uint32 x, const uint32 z) { return CollectMinimapBakePlacements(x, z); },
-			[this]() { return m_dispatcher.poll_one() > 0; });
+			[this]() { return PumpStreaming(); });
 		m_minimapBakeQueue = m_minimapBake->CollectPages(onlyStale, MinimapBaker::Region{}, m_minimapBakeStats);
 		m_minimapBakeNext = 0;
 		ILOG("Minimap bake started: " << m_minimapBakeQueue.size() << " page(s), " << m_minimapBakeStats.upToDate << " up to date");
@@ -3356,10 +3374,12 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 					continue;
 				}
 
-				LoadPageEntities(static_cast<uint8>(px), static_cast<uint8>(pz));
+				RequestPageContent(PagePosition(static_cast<uint32>(px), static_cast<uint32>(pz)),
+					TakePageEntityFiles(static_cast<uint8>(px), static_cast<uint8>(pz)), false);
 				m_bakeEntityPages.insert(pageIndex);
 			}
 		}
+		FinishPendingPages();
 
 		std::vector<const SceneNode*> modelNodes;
 		for (const auto& mapEntity : m_mapEntities)
@@ -3460,15 +3480,17 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 				continue;
 			}
 
-			LoadPageEntities(px, pz);
+			RequestPageContent(page, TakePageEntityFiles(px, pz), m_foliage != nullptr);
 			m_bakeEntityPages.insert(pageIndex);
 
 			if (m_foliage)
 			{
-				LoadPageFoliage(px, pz);
 				m_bakeFoliagePages.insert(pageIndex);
 			}
 		}
+
+		// Also what streaming has requested before: the caller needs the pages complete.
+		FinishPendingPages();
 	}
 
 	void WorldEditorInstance::ReleaseForcedPages()
@@ -3661,14 +3683,15 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 		return true;
 	}
 
-	void WorldEditorInstance::LoadPageEntities(const uint8 x, const uint8 y)
+	std::vector<String> WorldEditorInstance::TakePageEntityFiles(const uint8 x, const uint8 y)
 	{
+		std::vector<String> result;
 		const uint16 pageIndex = BuildPageIndex(x, y);
 		if (!m_entityPages.insert(pageIndex).second)
 		{
 			// Already loaded (the minimap bake got here first): streaming owns the page from now on.
 			m_bakeEntityPages.erase(pageIndex);
-			return;
+			return result;
 		}
 
 		String baseFileName = (m_assetPath.parent_path() / m_assetPath.filename().replace_extension() / "Entities" / std::to_string(BuildPageIndex(x, y))).string();
@@ -3681,20 +3704,19 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 			// A building that stands on other pages too comes with the first of them, see below
 			if (!m_reachingPlacements.IsReaching(GetPlacementIdFromFile(file), pageIndex))
 			{
-				LoadEntityFile(file);
+				result.push_back(file);
 			}
 		}
 
 		for (const ReachingPlacement &placement : m_reachingPlacements.OnPageLoaded(x, y))
 		{
 			// One with unsaved changes stayed when its pages went
-			const bool isLoaded = std::any_of(m_mapEntities.begin(), m_mapEntities.end(),
-				[&placement](const auto &mapEntity) { return mapEntity->GetUniqueId() == placement.uniqueId; });
-			if (!isLoaded)
+			if (!FindMapEntity(placement.uniqueId))
 			{
-				LoadEntityFile(GetWorldDirectory() + "/Entities/" + std::to_string(placement.originPage) + "/" + std::to_string(placement.uniqueId) + ".wobj");
+				result.push_back(GetWorldDirectory() + "/Entities/" + std::to_string(placement.originPage) + "/" + std::to_string(placement.uniqueId) + ".wobj");
 			}
 		}
+		return result;
 	}
 
 	String WorldEditorInstance::GetWorldDirectory() const
@@ -3766,26 +3788,8 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 		}
 	}
 
-	void WorldEditorInstance::LoadEntityFile(const String& file)
+	void WorldEditorInstance::CreateLoadedEntity(const WorldEntityLoader::MapEntity& entity, const String& file)
 	{
-		std::unique_ptr<std::istream> filePtr = AssetRegistry::OpenFile(file);
-		if (!filePtr)
-		{
-			ELOG("Failed to open file " << file << "!");
-			return;
-		}
-
-		io::StreamSource source{*filePtr};
-		io::Reader reader{source};
-		WorldEntityLoader loader;
-		if (!loader.Read(reader))
-		{
-			ELOG("Failed to read file " << file << "!");
-			return;
-		}
-
-		const auto &entity = loader.GetEntity();
-
 		MapEntity *mapEntity = nullptr;
 
 		if (entity.entityType == WorldEntityType::WorldModel)
@@ -3860,6 +3864,7 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 	{
 		m_entityPages.erase(BuildPageIndex(x, y));
 		m_bakeEntityPages.erase(BuildPageIndex(x, y));
+		CancelPendingPage(PagePosition(x, y));
 
 		const PagePosition targetPos(x, y);
 		const std::vector<uint64> outOfReach = m_reachingPlacements.OnPageUnloaded(x, y);
@@ -4133,14 +4138,21 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 		}
 	}
 
-	std::vector<InstancedFoliageInstance> WorldEditorInstance::ReadPageFoliage(const uint8 x, const uint8 y) const
+	String WorldEditorInstance::GetPageFoliageFileName(const uint8 x, const uint8 y) const
 	{
-		std::vector<InstancedFoliageInstance> instances;
 		const uint16 pageIndex = BuildPageIndex(x, y);
 
 		String fileName = (m_assetPath.parent_path() / m_assetPath.filename().replace_extension() / "Foliage" / (std::to_string(pageIndex) + ".hfol")).string();
 		std::transform(fileName.begin(), fileName.end(), fileName.begin(), [](char c)
 					   { return c == '\\' ? '/' : c; });
+		return fileName;
+	}
+
+	std::vector<InstancedFoliageInstance> WorldEditorInstance::ReadPageFoliage(const uint8 x, const uint8 y) const
+	{
+		std::vector<InstancedFoliageInstance> instances;
+		const uint16 pageIndex = BuildPageIndex(x, y);
+		const String fileName = GetPageFoliageFileName(x, y);
 
 		// A page without authored foliage simply has no file - that is not an error.
 		std::unique_ptr<std::istream> filePtr = AssetRegistry::OpenFile(fileName);
@@ -4172,21 +4184,6 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 		}
 
 		return instances;
-	}
-
-	void WorldEditorInstance::LoadPageFoliage(const uint8 x, const uint8 y)
-	{
-		if (!m_foliage)
-		{
-			return;
-		}
-
-		for (const InstancedFoliageInstance& instance : ReadPageFoliage(x, y))
-		{
-			m_foliage->AddInstance(instance);
-		}
-
-		m_foliage->RebuildDirtyCells();
 	}
 
 	void WorldEditorInstance::UpdateWaterVisibility()
@@ -4306,16 +4303,11 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 
 		if (isAvailable)
 		{
-			terrainPage->Prepare();
-			EnsurePageIsLoaded(pos);
-
-			LoadPageEntities(pos.x(), pos.y());
+			RequestPageTerrain(pos, *terrainPage);
 
 			// ForceLoadPages may have loaded the foliage already: streaming owns it from now on.
-			if (m_bakeFoliagePages.erase(BuildPageIndex(pos.x(), pos.y())) == 0)
-			{
-				LoadPageFoliage(pos.x(), pos.y());
-			}
+			const bool foliage = m_bakeFoliagePages.erase(BuildPageIndex(pos.x(), pos.y())) == 0 && m_foliage != nullptr;
+			RequestPageContent(pos, TakePageEntityFiles(pos.x(), pos.y()), foliage);
 			RegisterPageFoliage(pos.x(), pos.y());
 		}
 		else
@@ -6145,6 +6137,9 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 			error = "The world has no terrain";
 			return false;
 		}
+
+		// A page that is being read in the background cannot be prepared here.
+		FinishPendingPages();
 
 		// Page index convention of OnMapEntityRemoved / FoliageEditMode::PageIndexFromPosition:
 		// floor(world / PageSize) + half the page count (32 on a 64 page map).

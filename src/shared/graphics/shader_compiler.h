@@ -57,5 +57,8 @@ namespace mmo
 		/// @param input The input parameter.
 		/// @param output The output parameter.
 		virtual void Compile(const ShaderCompileInput& input, ShaderCompileResult& output) = 0;
+
+		/// @brief Whether Compile may run on several threads at once, each with its own input and output.
+		[[nodiscard]] virtual bool IsThreadSafe() const { return false; }
 	};
 }

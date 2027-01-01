@@ -19,5 +19,8 @@ namespace mmo
 		
 		/// @copydoc ShaderCompiler::Compile
 		void Compile(const ShaderCompileInput& input, ShaderCompileResult& output) override;
+
+		/// @copydoc ShaderCompiler::IsThreadSafe
+		[[nodiscard]] bool IsThreadSafe() const override { return true; }
 	};
 }

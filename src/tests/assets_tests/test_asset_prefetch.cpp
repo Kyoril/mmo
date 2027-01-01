@@ -152,3 +152,27 @@ TEST_CASE("A shared memory stream reads and seeks like a file", "[asset_prefetch
 	stream.read(buffer, 4);
 	CHECK(stream.eof());
 }
+
+TEST_CASE_METHOD(PrefetchFixture, "A file written by the registry is not served from its prefetched copy", "[asset_prefetch]")
+{
+	AssetRegistry::Prefetch("Textures/Rock.htex");
+	{
+		const auto file = AssetRegistry::CreateNewFile("Textures/Rock.htex");
+		REQUIRE(file != nullptr);
+		*file << "changed";
+	}
+
+	CHECK(Read("Textures/Rock.htex") == "changed");
+}
+
+TEST_CASE_METHOD(PrefetchFixture, "Prefetching reports the files it read", "[asset_prefetch]")
+{
+	std::vector<std::string> prefetched;
+	AssetRegistry::PrefetchReferences("Entities/1.wobj", &prefetched);
+	CHECK(prefetched == std::vector<std::string>{ "Models/Rock.hmsh", "Models/Rock.hmat", "Textures/Rock.htex" });
+
+	// Nothing is left to read.
+	prefetched.clear();
+	AssetRegistry::PrefetchReferences("Entities/1.wobj", &prefetched);
+	CHECK(prefetched.empty());
+}
