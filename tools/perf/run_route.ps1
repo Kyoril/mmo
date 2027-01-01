@@ -90,6 +90,8 @@ $execLines = @() + $overrideLines + "enterworld" + "then 1 godmode 1" + "then se
 foreach ($stop in $stops) {
 	$reportPath = (Join-Path $runDir "$($stop.name).json") -replace '\\', '/'
 	$execLines += "then worldport $($stop.map) $($stop.x) $($stop.y) $($stop.z) $($stop.facing)"
+	# A dead character neither runs nor looks like a player, and it stays dead from one session to the next.
+	$execLines += "then 1 revive"
 	# The answer of the server takes a moment; a benchmark that starts before it would be cut off.
 	if ($stop.run) {
 		# Runs straight ahead instead of turning on the spot, which shows the stutter of loading the world.
@@ -141,7 +143,9 @@ try {
 		$process.Refresh()
 		# Without a login there is never a measurement; do not wait for the whole time limit then.
 		if (-not $started) {
-			$started = [bool](Select-String -Path $clientLog -Pattern "Benchmark: " -Quiet -ErrorAction SilentlyContinue)
+			# The client writes its log in blocks, so the first report can be there before the log says anything.
+			$started = [bool](Select-String -Path $clientLog -Pattern "Benchmark: " -Quiet -ErrorAction SilentlyContinue) -or
+				[bool](Get-ChildItem $runDir -Filter *.json)
 			if (-not $started -and (Get-Date) -gt $deadline.AddSeconds(90 - $TimeoutSeconds)) {
 				Write-Warning "No measurement after 90 s, see $clientLog (login, character, game master rights)."
 				break
@@ -206,16 +210,30 @@ $rows = foreach ($stop in $stops) {
 		[pscustomobject]@{ Stop = $stop.name; Fps = "failed: $($report.error)" }
 		continue
 	}
+	# The report notes where the character is at the end. A run that got stuck measured standing still.
+	$metres = $null
+	if ($stop.run) {
+		$end = $report.environment.position
+		$metres = [math]::Round([math]::Sqrt([math]::Pow($end[0] - $stop.x, 2) + [math]::Pow($end[2] - $stop.z, 2)))
+		if ($metres -lt 0.5 * $stop.run * $Duration) {
+			[pscustomobject]@{ Stop = $stop.name; Fps = "failed: only $metres m in $Duration s" }
+			continue
+		}
+	}
 	$entries = if ($report.type -eq "comparison") { $report.variants } else { @($report) }
 	foreach ($entry in $entries) {
 		$gpu = @{}
 		$entry.metrics | Where-Object { $_.name -like "GPU:*" } | ForEach-Object { $gpu[$_.name.Substring(5)] = $_.avgMs }
+		# How many percent of the display's refreshes had no new picture. Only says something with VSync.
+		$refreshes = $entry.counters."Display refreshes"
+		$repeated = if ($refreshes) { [math]::Round(100 * $entry.counters."Display refreshes without a new frame" / $refreshes, 2) } else { $null }
 		$worst = if ($report.segments) { ($report.segments | Measure-Object frameMs -Maximum).Maximum } else { $null }
 		[pscustomobject][ordered]@{
 			Stop     = if ($entry.name) { "$($stop.name):$($entry.name)" } else { $stop.name }
 			Fps      = [math]::Round($entry.summary.avgFps, 1)
 			Low1     = [math]::Round($entry.summary.onePercentLowFps, 1)
 			P95      = [math]::Round($entry.summary.frameMs.p95, 1)
+			Repeated = $repeated
 			WorstDir = if ($worst) { [math]::Round($worst, 1) } else { $null }
 			Cpu      = [math]::Round($entry.summary.cpuMs.mean, 1)
 			Gpu      = [math]::Round($entry.summary.gpuFrameMs.mean, 1)
@@ -228,6 +246,7 @@ $rows = foreach ($stop in $stops) {
 			Forward  = [math]::Round($gpu["Forward"], 2)
 			Bloom    = [math]::Round($gpu["Bloom"], 2)
 			Batches  = [math]::Round($entry.summary.batches.mean)
+			Metres   = $metres
 		}
 	}
 }

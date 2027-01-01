@@ -1,7 +1,10 @@
 {
 	"stops": [
-		{"name": "run_oak_to_briar", "map": 0, "x": 101.5, "y": 4.6, "z": 500.5, "facing": 187, "run": 14},
-		{"name": "run_briar_to_haven", "map": 0, "x": -110, "y": 1.7, "z": 529, "facing": 214, "run": 14},
-		{"name": "run_haven_bridge", "map": 0, "x": -650, "y": 0.7, "z": 893, "facing": 257, "run": 14}
+		{"name": "run_oak_west_gate", "map": 0, "x": 101.5, "y": 4.4, "z": 500.5, "facing": 187, "run": 7},
+		{"name": "run_briar_south", "map": 0, "x": -99.1, "y": 5.1, "z": 440.6, "facing": 72, "run": 7},
+		{"name": "run_kings_road", "map": 0, "x": -130, "y": 0.7, "z": 252.9, "facing": 180, "run": 7},
+		{"name": "run_valley_road", "map": 0, "x": -593.2, "y": 13.5, "z": 491.9, "facing": 242, "run": 7},
+		{"name": "run_haven_arrival", "map": 0, "x": -705, "y": 10.6, "z": 700, "facing": 278, "run": 7},
+		{"name": "run_haven_gate", "map": 0, "x": -684.8, "y": 2.1, "z": 830, "facing": 270, "run": 7}
 	]
 }
