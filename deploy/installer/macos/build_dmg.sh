@@ -7,6 +7,9 @@
 #
 #   deploy/installer/macos/build_dmg.sh --version 1.0.1 --launcher bin/Launcher.app [--out-dir dist]
 #
+# Next to the DMG it writes launcher-macos.zip, the same signed Launcher.app for the patch
+# server, from which installed launchers update themselves.
+#
 # Prints build output to stderr and only the DMG path to stdout.
 #
 # Signing switches on when the environment provides it (see README.md); without it the
@@ -60,6 +63,11 @@ else
 fi
 codesign --verify --strict --verbose=2 "$folder/Launcher.app" >&2
 
+mkdir -p "$outDir"
+outDir="$(cd "$outDir" && pwd)"
+rm -f "$outDir/launcher-macos.zip"
+(cd "$folder" && zip -q -r -X -y "$outDir/launcher-macos.zip" Launcher.app) >&2
+
 # Background from the launcher's own art, 1x and 2x in one HiDPI tiff.
 swift "$here/make_background.swift" "$repo/src/launcher/res" "$work/background.png" 1 >&2
 swift "$here/make_background.swift" "$repo/src/launcher/res" "$work/background@2x.png" 2 >&2
@@ -70,8 +78,7 @@ tiffutil -cathidpicheck "$work/background.png" "$work/background@2x.png" -out "$
 python3 -m venv "$work/venv" >&2
 "$work/venv/bin/pip" install --quiet --disable-pip-version-check "dmgbuild==1.6.7" >&2
 
-mkdir -p "$outDir"
-dmg="$(cd "$outDir" && pwd)/AlestiaOnline.dmg"
+dmg="$outDir/AlestiaOnline.dmg"
 rm -f "$dmg"
 "$work/venv/bin/dmgbuild" -s "$here/dmg_settings.py" -D "folder=$folder" -D "background=$work/background.tiff" \
 	"Alestia Online" "$dmg" >&2

@@ -192,14 +192,22 @@ jobs:
       - name: Build DMG
         run: deploy/installer/macos/build_dmg.sh --version "${{ steps.version.outputs.version }}" --launcher bin/Launcher.app --out-dir dist
 
+      # 1.0.3 is the oldest launcher Macs can still run and update from.
       - name: Smoke-test DMG
-        run: deploy/installer/macos/smoke_test_dmg.sh --dmg dist/AlestiaOnline.dmg --version "${{ steps.version.outputs.version }}" --launcher bin/Launcher.app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download launcher-v1.0.3 --pattern AlestiaOnline.dmg --dir old-release
+          deploy/installer/macos/smoke_test_dmg.sh --dmg dist/AlestiaOnline.dmg --version "${{ steps.version.outputs.version }}" \
+            --launcher bin/Launcher.app --zip dist/launcher-macos.zip --upgrade-from old-release/AlestiaOnline.dmg
 
       - name: Upload macOS release files
         uses: actions/upload-artifact@v4
         with:
           name: launcher-macos
-          path: dist/AlestiaOnline.dmg
+          path: |
+            dist/AlestiaOnline.dmg
+            dist/launcher-macos.zip
           if-no-files-found: error
 
   publish:
@@ -231,6 +239,10 @@ jobs:
             echo
             git log --no-merges --format='- %s' "$range" -- src/launcher | sed -E 's/^- [a-z]+(\([^)]*\))?!?: /- /' | head -50
           } > notes.md
+          # The deployer ships the macOS launcher only when launcher-release.json names it.
+          jq --arg sha256 "$(sha256sum dist/launcher-macos.zip | cut -d' ' -f1)" --argjson size "$(stat -c %s dist/launcher-macos.zip)" \
+            '.macos = {sha256: $sha256, size: $size}' dist/launcher-release.json > launcher-release.json
+          mv launcher-release.json dist/launcher-release.json
           gh release create "$tag" --target "${{ github.sha }}" --title "Launcher $version" \
             --notes-file notes.md dist/Launcher.exe dist/launcher-release.json dist/launcher-symbols.zip \
-            dist/AlestiaOnline-Setup.exe dist/AlestiaOnline.dmg
+            dist/AlestiaOnline-Setup.exe dist/AlestiaOnline.dmg dist/launcher-macos.zip

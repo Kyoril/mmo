@@ -108,6 +108,13 @@ MACOS_CLIENT = {
 }
 
 
+MACOS_LAUNCHER = {
+	"Launcher.app/": b"",
+	"Launcher.app/Contents/Info.plist": b"launcher plist",
+	"Launcher.app/Contents/MacOS/Launcher": b"mac launcher",
+}
+
+
 def make_overlay(files, delete=(), warnings=(), schema=1):
 	"""Returns the entries of a client-overlay.zip: the cooked files plus overlay.json."""
 	manifest = {"schema": schema, "delete": list(delete), "warnings": list(warnings)}
@@ -199,11 +206,20 @@ class FakeGitHub:
 		return json.loads(self.assets[(release["tag_name"], name)].decode("utf-8"))
 
 
-def make_launcher_assets(version, binary=b"pinned launcher", sha_override=None):
-	"""Returns {asset name: bytes} for a launcher-v* release."""
+def make_launcher_assets(version, binary=b"pinned launcher", sha_override=None, macos=None, macos_sha_override=None):
+	"""Returns {asset name: bytes} for a launcher-v* release.
+
+	macos: {zip entry: bytes} of a launcher-macos.zip to add (MACOS_LAUNCHER is a valid one).
+	"""
 	info = {"version": version, "commit": "f" * 40, "size": len(binary),
 		"sha256": sha_override or hashlib.sha256(binary).hexdigest()}
-	return {"Launcher.exe": binary, "launcher-release.json": json.dumps(info).encode("utf-8")}
+	assets = {"Launcher.exe": binary}
+	if macos is not None:
+		macos_bytes = _zip(macos)
+		info["macos"] = {"sha256": macos_sha_override or hashlib.sha256(macos_bytes).hexdigest(), "size": len(macos_bytes)}
+		assets["launcher-macos.zip"] = macos_bytes
+	assets["launcher-release.json"] = json.dumps(info).encode("utf-8")
+	return assets
 
 
 class FakeApi:

@@ -6,19 +6,25 @@
 #   - it holds "Alestia Online/Launcher.app", an Applications link and the Finder layout,
 #   - the launcher reports the expected version, matches the given build and is validly signed,
 #   - the launcher starts from the read-only image and from a copied install folder and
-#     renders every page from its bundled art (--render-preview).
+#     renders every page from its bundled art (--render-preview),
+#   - with --zip and --upgrade-from: an older release's launcher can update itself to this one.
 #
 #   deploy/installer/macos/smoke_test_dmg.sh --dmg dist/AlestiaOnline.dmg --version 1.0.1 [--launcher bin/Launcher.app]
+#     [--zip dist/launcher-macos.zip --upgrade-from <older AlestiaOnline.dmg>]
 set -euo pipefail
 
 dmg=""
 version=""
 launcher=""
+zip=""
+upgradeFrom=""
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--dmg) dmg="$2"; shift 2 ;;
 		--version) version="$2"; shift 2 ;;
 		--launcher) launcher="$2"; shift 2 ;;
+		--zip) zip="$2"; shift 2 ;;
+		--upgrade-from) upgradeFrom="$2"; shift 2 ;;
 		*) echo "unknown argument $1" >&2; exit 2 ;;
 	esac
 done
@@ -29,6 +35,7 @@ mount="$work/mount"
 cleanup()
 {
 	hdiutil detach "$mount" -quiet -force 2>/dev/null || true
+	hdiutil detach "$work/mount-old" -quiet -force 2>/dev/null || true
 	rm -rf "$work"
 }
 trap cleanup EXIT
@@ -81,5 +88,33 @@ ditto "$mount/Alestia Online" "$work/Applications/Alestia Online"
 [ "$(ls "$work/preview-install" | wc -l)" -ge 30 ] || fail "too few preview pages from the install"
 
 codesign --verify --strict "$work/Applications/Alestia Online/Launcher.app" || fail "the installed launcher's signature is broken"
+
+# The patch server hands out the zip's files one by one, without file modes. Launchers before
+# 1.1.1 replace only their executable, start it, and the new launcher fetches the rest. So the new
+# executable has to work with the old bundle's resources, and the complete bundle has to be valid.
+if [ -n "$zip" ] && [ -n "$upgradeFrom" ]; then
+	echo "update an older launcher" >&2
+	mkdir -p "$work/mount-old" "$work/patch"
+	hdiutil attach "$upgradeFrom" -nobrowse -readonly -noautoopen -mountpoint "$work/mount-old" -quiet || fail "attach $upgradeFrom"
+	ditto "$work/mount-old/Alestia Online/Launcher.app" "$work/update/Launcher.app"
+	python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$zip" "$work/patch"
+	updated="$work/update/Launcher.app"
+
+	mv "$updated/Contents/MacOS/Launcher" "$updated/Contents/MacOS/Launcher.1"
+	cat "$work/patch/Launcher.app/Contents/MacOS/Launcher" > "$updated/Contents/MacOS/Launcher"
+	chmod +x "$updated/Contents/MacOS/Launcher"
+	"$updated/Contents/MacOS/Launcher" --render-preview "$work/preview-update" > "$work/preview-update.log" 2>&1 || \
+		{ cat "$work/preview-update.log" >&2; fail "the new launcher does not start with the old bundle's resources"; }
+	cmp -s "$work/preview-update/home-100.bmp" "$work/preview-install/home-100.bmp" || \
+		fail "the new launcher looks different with the old bundle's resources"
+
+	rm "$updated/Contents/MacOS/Launcher.1"
+	(cd "$work/patch" && find Launcher.app -type f ! -path "*/MacOS/Launcher") | while IFS= read -r file; do
+		mkdir -p "$work/update/$(dirname "$file")"
+		cat "$work/patch/$file" > "$work/update/$file"
+	done
+	diff -r "$updated" "$app" >&2 || fail "the updated launcher differs from the DMG's"
+	codesign --verify --strict "$updated" || fail "the updated launcher's signature is broken"
+fi
 
 echo "AlestiaOnline.dmg OK ($version)" >&2
