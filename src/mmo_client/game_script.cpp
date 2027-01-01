@@ -186,6 +186,11 @@ namespace mmo
 				}
 			}
 
+			if (unitName == "targettarget")
+			{
+				return ObjectMgr::GetTargetOfTarget();
+			}
+
 			if (unitName == "pet")
 			{
 				return ObjectMgr::Get<GameUnitC>(ObjectMgr::GetActivePetGuid());

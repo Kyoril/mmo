@@ -43,6 +43,7 @@ The existing GameUI files already show the main patterns you should follow:
 - `GameTemplates` defines reusable fonts, buttons, text styles, fields, scrollbars, borders, and panel templates.
 - `ActionBar` shows the indexed-button pattern: static XML children with numeric `id` values and Lua loops over `_G["ActionButton"..i]`.
 - `PlayerFrame` and `TargetFrame` show the unit-frame pattern: XML for structure, Lua event handlers for refresh, custom `UnitModel` children for portraits.
+- `TargetOfTargetFrame` shows a unit frame that polls its unit (`"targettarget"`) every frame, because no event reports its changes.
 - `GameMenu` and `ContextMenu` show the runtime clone pattern: clone a template, add it as a child, then anchor and configure it from Lua.
 - `StaticDialog` shows modal behavior, dynamic sizing, and input capture for edit boxes.
 - `Minimap` shows use of custom client-only frame types and lifecycle hooks like `OnShow`, `OnHide`, and `OnUpdate`.

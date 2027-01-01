@@ -1093,7 +1093,7 @@ namespace mmo
 		}
 		else if (const std::string hoverUnit = hoverFrame ? hoverFrame->GetHoverUnit() : std::string(); !hoverUnit.empty())
 		{
-			// Unit frames (player frame, target frame) count as hovering the unit they show, just
+			// Unit frames (player frame, target frame, target of target) count as hovering the unit they show, just
 			// like nameplates: the unit's tooltip, cursor and hover ring follow the frame.
 			const ObjectGuid previousHoveredObjectGuid = m_hoveredObjectGuid;
 			std::shared_ptr<GameUnitC> hoveredUnit;
@@ -1104,6 +1104,10 @@ namespace mmo
 			else if (hoverUnit == "target")
 			{
 				hoveredUnit = ObjectMgr::GetSelectedObject();
+			}
+			else if (hoverUnit == "targettarget")
+			{
+				hoveredUnit = ObjectMgr::GetTargetOfTarget();
 			}
 
 			m_hoveredObjectGuid = hoveredUnit ? hoveredUnit->GetGuid() : 0;
