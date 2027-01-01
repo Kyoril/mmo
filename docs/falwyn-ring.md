@@ -669,6 +669,65 @@ view). The last three views show rebuilt cliffs.
 A player walked all five ways in the real client on 2026-12-31 without getting stuck, and after the cliffs were rebuilt also the gorge,
 the passage behind its waterfall, the Graukrone Steig and the round way of the Greystones.
 
+## The rest of the Silvergrove
+
+Two composed pieces, built with the scripts of the Northwood, between the king's road, the crater and the fields in the south. The
+Silver Road leads through both.
+
+| Piece | Area (x, z) | What is there |
+|---|---|---|
+| Star academy | 342…1072, 1250…2020 | gate, court, hall, two houses and the bent tower on a terrace, lane of birches from the Oststraße, round pond |
+| Silver Road (Silberweg) | 376…1964, 1780…2626 | Vale's farm with three orchards and a lake, the garden of nets, the toll castle, the warm spring with its white basins, the brook between them |
+
+The Silberwand goes on to the east and west of the torn meadow; the king's road passes it through a gate of rock.
+
+### Who lives here
+
+The masters who study the fallen star built where the lane from the king's road meets the Silver Road. Everything they hung or
+built plumb leans to the east since then: the tower, the armillary in the court, the bob at the turning. Orren Vale grows apples
+for them. On the slope closest to the crater the apples fall upwards, so his people stretch nets over the trees and pick the
+harvest from below. He pays his toll at the castle in cider. Behind the castle a warm spring leaves stone wherever its water runs
+and has built a stair of 89 basins; from the castle pond the Silver Brook runs 800 m through its valley into the farm's lake.
+Nobody is there yet: doors are closed, lamps are lit, crates are half full.
+
+| Place | Where | For later |
+|---|---|---|
+| Academy | 951 / 1700, terrace at 30 m | teachers, quests about the star |
+| Vale's farm | 526 / 2320, yard at 9.9 m | first inn of the south, supplies |
+| Garden of nets | 1130 / 1962 | |
+| Toll castle | 1562 / 2354, yard at 40.5 m | garrison; the Silver Road passes its west and south gate |
+| Warm spring | 1758 / 2402, 56 m | lookout over castle and wood |
+
+Ways: Gutsweg, Bachpfad along the brook, Gartenweg to the young orchard, Netzpfad, Burgpfad from the torn meadow, Quellpfad to the
+spring; at the academy the Akademieweg from the king's road, Hof, Nordpfad to the crater and Perlpfad to the pond. The Kammweg climbs
+the Silberwand to a lookout (1445 / 1253, 84 m) over the crater, the floating meadow and the academy.
+
+### How it is built
+
+- **Orchards are a control** (`OrchardRow`, an open spline): a tree every 6.4 m, now and then a young one, windfall and daisies below.
+- **The basins are one model in place** (`Zoll_Sinter_*`, origin at the spring, heights as in the world). The ground goes down below
+  every pool, a sheet of stone covers it and dips into the grass along its rim. Build the model again after every change to the land.
+- **Water templates carry their trees.** `SilverBrook` and `SilverPond` are Saw Brook and Raft Pond with birches on the bank.
+- **The road tool puts its own ground (`Oakenshire_Trail`) under a road.** Our moss is brown earth there, which draws a straight edge at
+  the next tile. The tiles get the ground of the piece back as the last step of a build; what is painted stays.
+- **After a build of the Silver Road piece** these steps follow, in this order: `wald/strasse.py` for the pieces `akad`, `silber` and
+  `weg`, then `wald/nachzug.py`. The last one closes what the pieces leave open at their borders: gaps in painted ways, plants that
+  stand on a way, the grade of the Kammweg, the way of the road through the castle, and the bridge heads.
+- **Old and young apple trees came from two different noises**, so 55 young ones stood in the trunk of an old one. The kit's `apart.py`
+  knows apple trees now; the young ones were taken out (`wald/doppelt.py`). The hill at the Akademieweg had buried 15 old trees up to
+  their crowns; they are gone, because the birches of the hill are composed without them (`wald/tief.py`). Run
+  `test_tree_spacing_data.py` and `test_tree_depth_data.py` after every piece, not only the tests of the ring.
+- **Bridge heads.** A river template lays its banks lower than the land it was drawn on, so a bridge set on the old land ends in the
+  air, up to 1.7 m above the way. The ground rises to both ends of the deck over 16 m. Look at both ends of every bridge from the
+  way; no test sees this.
+- **Roofs need an underside.** Seen from the court, a cone of shingles without one shows the sky through the roof.
+- **Building a model again drops its baked collision.** The gate of the academy could be walked through until `--rebake-collision` ran
+  again; `tools/tests/test_mesh_collision_baked.py` finds such models.
+- **A pond template brings its own bed** (`Greenvale_RiverBed`), whose trodden layer is dark mud. The Bachpfad along the farm's lake
+  turned black at the edge of a tile. `wald/strasse.py` gives these tiles the ground of the piece as well.
+- **The zone ends behind the piece, not in it.** The border to Silvermere (zone 21) ran right behind the castle, so the spring lay in
+  the dull light of the neighbour. The Silvergrove (34) now reaches to the end of the composed land (`wald/zone_sued.py`).
+
 ## Cliffs
 
 All rock walls of the ring (Greycrown, Misty Gorge, Greystones, Silberwand, crater) were built again on 2026-12-31, because they were
@@ -790,6 +849,25 @@ come from pages and plants being loaded at 11 m/s, one and a half times the spee
 The most expensive part is the wood in the distance: the G-buffer and the last shadow cascade draw 7 to 17 million triangles
 there. Before you make a wood denser, give its trees a far level (`_LOD3`) or a simpler one.
 
+The rest of the Silvergrove on 2026-12-31, Ultra with grass and fog (median of 2 rounds, milliseconds):
+
+| View | GPU | CPU |
+|---|---|---|
+| Haven, from the north | 13.0 | 10.4 |
+| Orchard, looking along the rows | 9.9 | 10.2 |
+| Castle court | 9.8 | 8.5 |
+| Birch lane to the academy | 9.7 | 9.3 |
+| Basins, from above | 9.2 | 6.1 |
+| Academy court | 9.0 | 9.6 |
+| Academy gate | 8.9 | 9.6 |
+| Valley of the brook | 8.7 | 6.7 |
+| Academy across the meadow | 8.6 | 8.9 |
+| Garden of nets | 8.3 | 8.1 |
+| Vale's farm | 8.1 | 8.5 |
+| Castle and wood, from above | 7.4 | 5.1 |
+| Castle, from the rest | 6.9 | 5.3 |
+| Basins, from the pond | 6.6 | 3.5 |
+
 ## Test rides
 
 On 2026-12-26 a scripted client rode along the ways with collision and real servers: the six main roads (14.6 km), the 14
@@ -797,6 +875,11 @@ smaller ways and all bridges in both directions. Every ride arrived, none got st
 bridges, which had no collision yet; no other check had noticed. On the 14.6 km of main roads 41 frames took longer than
 33 ms, the longest 106 ms on the old land of the Greystoneweg. They come from pages and plants being loaded and from the
 sounds of water, which the client loads whole on the main thread everywhere in the world, not only here.
+
+On 2026-12-31 the scripted client walked the 14 ways of the rest of the Silvergrove at 5.5 m/s, a little over 6 km: the Silver Road
+east of the king's road through the castle, the ways of the farm, the castle and the spring, those of the academy, the Kammweg and
+the Bachpfad. All arrived, none got stuck, both new bridges carry. About 40 frames took longer than 33 ms, all of them below 80 ms and
+all from pages and plants being loaded. The walk showed what no picture had: the dull light at the spring and the black way at the lake.
 
 ## Cost for the world server
 
