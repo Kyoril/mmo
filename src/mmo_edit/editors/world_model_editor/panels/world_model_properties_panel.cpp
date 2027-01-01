@@ -95,6 +95,24 @@ namespace mmo
 			ImGui::SetTooltip("Every opening of this interior room has a portal: from inside, the world is drawn only where a portal shows it");
 		}
 
+		bool alwaysDraw = (flags & static_cast<uint32>(WorldModelGroupFlags::AlwaysDraw)) != 0;
+		if (ImGui::Checkbox("Always Draw", &alwaysDraw))
+		{
+			if (alwaysDraw)
+			{
+				flags |= static_cast<uint32>(WorldModelGroupFlags::AlwaysDraw);
+			}
+			else
+			{
+				flags &= ~static_cast<uint32>(WorldModelGroupFlags::AlwaysDraw);
+			}
+			group->SetFlags(flags);
+		}
+		if (ImGui::IsItemHovered())
+		{
+			ImGui::SetTooltip("Drawn from the rooms of this model as well, whatever their portals show: for walls that are one mesh inside and outside");
+		}
+
 		bool showSkybox = (flags & static_cast<uint32>(WorldModelGroupFlags::ShowSkybox)) != 0;
 		if (ImGui::Checkbox("Show Skybox", &showSkybox))
 		{

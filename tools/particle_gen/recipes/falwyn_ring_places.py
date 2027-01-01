@@ -6,7 +6,7 @@ Run from the repo root::
 
     python tools/particle_gen/recipes/falwyn_ring_places.py
 
-Writes eight looping effects to ``data/client/Particles/FalwynRing/``. The world models of the landmarks place them at scale 1,
+Writes nine looping effects to ``data/client/Particles/FalwynRing/``. The world models of the landmarks place them at scale 1,
 so all numbers are world units. Every place keeps to one hue, the one its fog and light have as well:
 
 * ``Grove_Motes``      -- teal lights that sink and rise between the four elders around the spring.
@@ -17,6 +17,7 @@ so all numbers are world units. Every place keeps to one hue, the one its fog an
 * ``Torn_Rising``      -- crumbs of earth and violet threads that rise from the crater towards the ground above it.
 * ``Forge_Fire``       -- sparks, heat and smoke of the forge between the dragon's ribs.
 * ``WindGate_Streaks`` -- the wind that runs through the arch along +Z, and what it carries.
+* ``Spring_Steam``     -- white steam over a warm spring and its basins, drifts down the slope along +Z.
 """
 
 import os
@@ -38,6 +39,7 @@ BREATH = (0.92, 0.80, 0.56)
 VIOLET, LILAC = (0.46, 0.38, 1.00), (0.74, 0.70, 1.00)
 EARTH = (0.42, 0.36, 0.30)
 EMBER, EMBER_DEEP = (1.00, 0.62, 0.26), (0.92, 0.26, 0.10)
+STEAM = (0.94, 0.98, 1.00)
 SILVER, SILVER_DEEP = (0.78, 0.90, 1.00), (0.48, 0.64, 0.92)
 
 
@@ -161,6 +163,14 @@ def wind_gate_streaks():
     ])
 
 
+def spring_steam():
+    """Thin steam over warm water, a circle 26 m across. About 14 clouds live."""
+    return ParticleSystem(emitters=[
+        fx.mist("Steam", 6.5, 1.5, STEAM, 0.075, 9.0, warmup_time=9.0, shape_extents=(11.0, 0.2, 11.0), offset=(0.0, 0.9, 0.0),
+                min_velocity=(-0.10, 0.10, 0.05), max_velocity=(0.10, 0.34, 0.35)),
+    ])
+
+
 if __name__ == "__main__":
     fx.write(grove_motes(), FOLDER, "Grove_Motes.hpar")
     fx.write(root_gate_motes(), FOLDER, "RootGate_Motes.hpar")
@@ -170,3 +180,4 @@ if __name__ == "__main__":
     fx.write(torn_rising(), FOLDER, "Torn_Rising.hpar")
     fx.write(forge_fire(), FOLDER, "Forge_Fire.hpar")
     fx.write(wind_gate_streaks(), FOLDER, "WindGate_Streaks.hpar")
+    fx.write(spring_steam(), FOLDER, "Spring_Steam.hpar")

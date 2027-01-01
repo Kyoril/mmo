@@ -232,6 +232,35 @@ TEST_CASE("Portal culling reports what a room shows of the outside", "[world_mod
 	CHECK_FALSE(view.eyeInInterior);
 }
 
+TEST_CASE("A group that is always drawn stays in view from a room that does not show it", "[world_model_portal_culling]")
+{
+	// An inn whose walls are one mesh in an exterior group, with a room inside and a door to the outside
+	WorldModel model;
+	const size_t room = AddRoom(model, 0.0f, 10.0f);
+	model.GetGroup(room)->SetFlags(WorldModelGroupFlags::Interior | WorldModelGroupFlags::Enclosed);
+	const size_t house = model.GetGroupCount();
+	model.AddGroup().SetFlags(WorldModelGroupFlags::Exterior | WorldModelGroupFlags::AlwaysDraw);
+	const size_t yard = model.GetGroupCount();
+	model.AddGroup().SetFlags(WorldModelGroupFlags::Exterior);
+	AddPortal(model, 10.0f, 0.0f, 2.0f, room, house);
+
+	// Looking away from the door: the walls are there, the yard and the world are not
+	PortalInteriorView view;
+	std::vector<int32> visible;
+	CollectVisiblePortalGroups(model, Matrix4::Identity, LookAlongX(Vector3(5.0f, 2.0f, 0.0f), -1.0f), visible, &view);
+	CHECK(Contains(visible, room));
+	CHECK(Contains(visible, house));
+	CHECK_FALSE(Contains(visible, yard));
+	CHECK(view.enclosed);
+	CHECK_FALSE(view.CanSeeOutside());
+
+	// Towards the door the group is a way out like any other exterior group, and listed once
+	CollectVisiblePortalGroups(model, Matrix4::Identity, LookAlongX(Vector3(5.0f, 2.0f, 0.0f), 1.0f), visible, &view);
+	CHECK(std::count(visible.begin(), visible.end(), static_cast<int32>(house)) == 1);
+	CHECK(view.enclosed);
+	CHECK(view.exteriorFrustums.size() == 1);
+}
+
 TEST_CASE("An enclosed view shows the rooms in view and what the way out frames", "[world_model_portal_culling]")
 {
 	// Two rooms in a row, the second with a two units wide door to the outside

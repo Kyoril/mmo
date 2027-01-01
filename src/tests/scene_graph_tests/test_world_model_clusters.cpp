@@ -156,6 +156,11 @@ TEST_CASE("Only groups that are not rooms are clustered", "[world_model_merge][c
 	WorldModelGroup volumeRoom;
 	volumeRoom.AddContainmentVolume(ContainmentVolume{});
 	CHECK_FALSE(WorldModelInstance::IsClusteredGroup(volumeRoom));
+
+	// Clusters vanish with the outdoors, so what must stay in view from inside keeps a mesh of its own
+	WorldModelGroup alwaysDrawn;
+	alwaysDrawn.SetFlags(WorldModelGroupFlags::Exterior | WorldModelGroupFlags::AlwaysDraw);
+	CHECK_FALSE(WorldModelInstance::IsClusteredGroup(alwaysDrawn));
 }
 
 TEST_CASE("Cluster cells are WorldModelClusterSize squares centred on their origin", "[world_model_merge][clusters]")

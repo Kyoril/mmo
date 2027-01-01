@@ -223,6 +223,10 @@ the sky showed). In mmo_edit's world model editor, **World Model Settings > Room
 the apse's doorway into the cloister; 13 joins the nave and passage G, 14 passage G and the
 cloister, 15 the south-west stair's landing and the crypt.
 
+Portal 16 is the entrance, the only way out: it leads to the exterior group `Forecourt`, which has no geometry. Through it the
+entrance view in front of the door is drawn, and all eight rooms are flagged `Enclosed`, so the terrain under the dungeon is
+drawn only where the door shows it. `author_interior.py` adds both (`open_entrance`).
+
 **Navigation mesh.** The whole dungeon is one connected navmesh (2026-10-10). Two causes had cut
 it into islands: nav_builder rasterized with a span merge threshold of -1, so wherever a vertical
 face (a riser, a platform's side) met a floor flush, the later triangle won and the floor edge
