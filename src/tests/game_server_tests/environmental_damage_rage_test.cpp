@@ -49,6 +49,9 @@ namespace
 			victim->Set<int32>(object_fields::Rage, RageBefore);
 			victim->Set<uint32>(object_fields::MaxHealth, MaxHealth);
 			victim->Set<uint32>(object_fields::Health, MaxHealth);
+
+			// A periodic tick rolls for a critical hit, which would change the damage and with it the rage.
+			victim->ModifyCritChanceTakenBonus(100.0f, false);
 		}
 
 		~EnvironmentalRageFixture()
