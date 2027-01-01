@@ -3,6 +3,8 @@
 #include "material_compiler.h"
 #include "material.h"
 #include "graphics/shader_compiler.h"
+#include "base/macros.h"
+#include "base/task_system.h"
 #include "log/default_log_levels.h"
 
 namespace mmo
@@ -20,7 +22,34 @@ namespace mmo
 		}
 	}
 
+	namespace
+	{
+		constexpr uint32 VertexVariantCount = 6;
+		constexpr uint32 PixelVariantCount = 4;
+		constexpr const char* PixelVariantNames[PixelVariantCount] = { "forward", "GBuffer", "ShadowMap", "UI" };
+		static_assert(static_cast<uint32>(PixelShaderType::Forward) == 0 && static_cast<uint32>(PixelShaderType::GBuffer) == 1
+			&& static_cast<uint32>(PixelShaderType::ShadowMap) == 2 && static_cast<uint32>(PixelShaderType::UI) == 3);
+	}
+
 	void MaterialCompiler::Compile(Material& material, ShaderCompiler& shaderCompiler)
+	{
+		const std::vector<ShaderCompileInput> inputs = BeginCompile(material);
+		std::vector<ShaderCompileResult> outputs(inputs.size());
+
+		// Together where possible: compiling takes nearly all of the time.
+		TaskSystem::Get().ParallelFor(inputs.size(), shaderCompiler.IsThreadSafe() ? 1 : inputs.size(),
+			[&shaderCompiler, &inputs, &outputs](const size_t begin, const size_t end)
+			{
+				for (size_t i = begin; i < end; ++i)
+				{
+					shaderCompiler.Compile(inputs[i], outputs[i]);
+				}
+			});
+
+		FinishCompile(shaderCompiler.GetPlatform(), outputs);
+	}
+
+	std::vector<ShaderCompileInput> MaterialCompiler::BeginCompile(Material& material)
 	{
 		m_material = &material;
 		m_material->ClearParameters();
@@ -65,9 +94,8 @@ namespace mmo
 		material.SetDepthTestEnabled(m_depthTest);
 		material.SetTwoSided(m_twoSided);
 
-		const std::string_view platform = shaderCompiler.GetPlatform();
-
-		for (uint32 i = 0; i < 6; ++i)
+		std::vector<ShaderCompileInput> inputs(VertexVariantCount + PixelVariantCount);
+		for (uint32 i = 0; i < VertexVariantCount; ++i)
 		{
 			m_vertexShaderCode.clear();
 			GenerateVertexShaderCode(static_cast<VertexShaderType>(i));
@@ -76,123 +104,51 @@ namespace mmo
 			// (e.g. by the material editor's shader code viewer) after compilation has finished.
 			m_vertexShaderCodeByType[i] = m_vertexShaderCode;
 
-			ShaderCompileInput vertexInput;
-			vertexInput.shaderCode = m_vertexShaderCode;
-			vertexInput.shaderType = ShaderType::VertexShader;
-			ShaderCompileResult vertexOutput;
-			shaderCompiler.Compile(vertexInput, vertexOutput);
+			inputs[i].shaderCode = m_vertexShaderCode;
+			inputs[i].shaderType = ShaderType::VertexShader;
+		}
+		for (uint32 i = 0; i < PixelVariantCount; ++i)
+		{
+			GeneratePixelShaderCode(static_cast<PixelShaderType>(i));
+			inputs[VertexVariantCount + i].shaderCode = m_pixelShaderCode[i];
+			inputs[VertexVariantCount + i].shaderType = ShaderType::PixelShader;
+		}
 
-			if (!vertexOutput.succeeded)
+		return inputs;
+	}
+
+	void MaterialCompiler::FinishCompile(const std::string_view platform, std::vector<ShaderCompileResult>& outputs)
+	{
+		ASSERT(m_material);
+		ASSERT(outputs.size() == VertexVariantCount + PixelVariantCount);
+		Material& material = *m_material;
+
+		for (uint32 i = 0; i < outputs.size(); ++i)
+		{
+			const bool isVertexShader = i < VertexVariantCount;
+			const String name = isVertexShader ? String("vertex") : String(PixelVariantNames[i - VertexVariantCount]) + " pixel";
+			ShaderCompileResult& output = outputs[i];
+			if (!output.succeeded)
 			{
-				ELOG("Error compiling vertex shader: " << vertexOutput.errorMessage);
+				ELOG("Error compiling " << name << " shader: " << output.errorMessage);
+
+				// A failed variant is stored as empty, so a stale one from an earlier compile cannot survive.
+				output.code.data.clear();
 			}
 			else
 			{
-				DLOG("Successfully compiled vertex shader. Size: " << vertexOutput.code.data.size());
+				DLOG("Successfully compiled " << name << " shader. Size: " << output.code.data.size());
 			}
 
-			// A failed variant is stored as empty, so a stale one from an earlier compile cannot survive.
-			if (!vertexOutput.succeeded)
+			if (isVertexShader)
 			{
-				vertexOutput.code.data.clear();
+				material.SetVertexShaderCode(platform, static_cast<VertexShaderType>(i), { output.code.data });
 			}
-
-			material.SetVertexShaderCode(platform, static_cast<VertexShaderType>(i), { vertexOutput.code.data });
+			else
+			{
+				material.SetPixelShaderCode(platform, static_cast<PixelShaderType>(i - VertexVariantCount), { output.code.data });
+			}
 		}
-		
-		// Generate forward rendering pixel shader
-		GeneratePixelShaderCode(PixelShaderType::Forward);
-
-		ShaderCompileInput pixelInput;
-		pixelInput.shaderCode = m_pixelShaderCode[(int)PixelShaderType::Forward];
-		pixelInput.shaderType = ShaderType::PixelShader;
-		ShaderCompileResult pixelOutput;
-		shaderCompiler.Compile(pixelInput, pixelOutput);
-
-		if (!pixelOutput.succeeded)
-		{
-			ELOG("Error compiling forward pixel shader: " << pixelOutput.errorMessage);
-		}
-		else
-		{
-			DLOG("Successfully compiled forward pixel shader. Size: " << pixelOutput.code.data.size());
-		}
-
-		// A failed variant is stored as empty.
-		if (!pixelOutput.succeeded)
-		{
-			pixelOutput.code.data.clear();
-		}
-		material.SetPixelShaderCode(platform, PixelShaderType::Forward, { pixelOutput.code.data });
-
-		// Generate GBuffer pixel shader
-		GeneratePixelShaderCode(PixelShaderType::GBuffer);
-
-		pixelInput.shaderCode = m_pixelShaderCode[(int)PixelShaderType::GBuffer];
-		pixelInput.shaderType = ShaderType::PixelShader;
-		shaderCompiler.Compile(pixelInput, pixelOutput);
-
-		if (!pixelOutput.succeeded)
-		{
-			ELOG("Error compiling GBuffer pixel shader: " << pixelOutput.errorMessage);
-		}
-		else
-		{
-			DLOG("Successfully compiled GBuffer pixel shader. Size: " << pixelOutput.code.data.size());
-		}
-
-		// A failed variant is stored as empty.
-		if (!pixelOutput.succeeded)
-		{
-			pixelOutput.code.data.clear();
-		}
-		material.SetPixelShaderCode(platform, PixelShaderType::GBuffer, { pixelOutput.code.data });
-
-		// Generate Shadowmap pixel shader
-		GeneratePixelShaderCode(PixelShaderType::ShadowMap);
-
-		pixelInput.shaderCode = m_pixelShaderCode[(int)PixelShaderType::ShadowMap];
-		pixelInput.shaderType = ShaderType::PixelShader;
-		shaderCompiler.Compile(pixelInput, pixelOutput);
-
-		if (!pixelOutput.succeeded)
-		{
-			ELOG("Error compiling ShadowMap pixel shader: " << pixelOutput.errorMessage);
-		}
-		else
-		{
-			DLOG("Successfully compiled ShadowMap pixel shader. Size: " << pixelOutput.code.data.size());
-		}
-
-		// A failed variant is stored as empty.
-		if (!pixelOutput.succeeded)
-		{
-			pixelOutput.code.data.clear();
-		}
-		material.SetPixelShaderCode(platform, PixelShaderType::ShadowMap, { pixelOutput.code.data });
-
-		// Generate UI pixel shader
-		GeneratePixelShaderCode(PixelShaderType::UI);
-
-		pixelInput.shaderCode = m_pixelShaderCode[(int)PixelShaderType::UI];
-		pixelInput.shaderType = ShaderType::PixelShader;
-		shaderCompiler.Compile(pixelInput, pixelOutput);
-
-		if (!pixelOutput.succeeded)
-		{
-			ELOG("Error compiling UI pixel shader: " << pixelOutput.errorMessage);
-		}
-		else
-		{
-			DLOG("Successfully compiled UI pixel shader. Size: " << pixelOutput.code.data.size());
-		}
-
-		// A failed variant is stored as empty.
-		if (!pixelOutput.succeeded)
-		{
-			pixelOutput.code.data.clear();
-		}
-		material.SetPixelShaderCode(platform, PixelShaderType::UI, { pixelOutput.code.data });
 
 		// Set material textures
 		material.ClearTextures();

@@ -15,7 +15,7 @@
 
 namespace mmo
 {
-	bool AddShippedCollision(const String& path, const AABB& region, TriangleCollidable& target)
+	bool AddShippedCollision(const String& path, const AABB& region, TriangleCollidable& target, const Matrix4& transform)
 	{
 		std::ifstream file(MMO_SOURCE_DIR "/data/client/" + path, std::ios::binary);
 		if (!file)
@@ -55,9 +55,9 @@ namespace mmo
 				const auto& indices = tree.GetIndices();
 				for (size_t i = 0; i + 2 < indices.size(); i += 3)
 				{
-					const Vector3& a = vertices[indices[i]];
-					const Vector3& b = vertices[indices[i + 1]];
-					const Vector3& c = vertices[indices[i + 2]];
+					const Vector3 a = transform * vertices[indices[i]];
+					const Vector3 b = transform * vertices[indices[i + 1]];
+					const Vector3 c = transform * vertices[indices[i + 2]];
 					const AABB bounds(TakeMinimum(TakeMinimum(a, b), c), TakeMaximum(TakeMaximum(a, b), c));
 					if (bounds.Intersects(region))
 					{

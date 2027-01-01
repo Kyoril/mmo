@@ -32,7 +32,8 @@ between two casts on the same player (default 1000 ms).
   affected.
 - Spell 1450 uses the `EnvironmentalDamage` effect: 5 % of the maximum health per cast, logged as fire
   damage. It also stops health regeneration for three seconds, which would otherwise outpace the fire
-  at low levels. Damage a unit deals to itself this way has no instigator, so it does not count as an attack.
+  at low levels. Damage a unit deals to itself this way has no instigator, so it does not count as an attack
+  and, like all environmental damage, gives no rage.
 
 ## Flickering lights
 

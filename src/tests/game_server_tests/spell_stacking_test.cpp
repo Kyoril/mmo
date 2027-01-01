@@ -475,3 +475,47 @@ TEST_CASE("UniquePerTarget shared stacking category: second spell evicts first r
 	CHECK(target->HasAuraSpellFromCaster(801, casterId));
 	CHECK_FALSE(target->HasAuraSpellFromCaster(800, casterId));
 }
+
+TEST_CASE("UniquePerTarget different casters: an aura replaces a weaker or equal one, never a stronger one", "[spell_stacking][battlecry]")
+{
+	asio::io_service io;
+	TimerQueue timers{ io };
+	proto::Project project;
+
+	auto target = MakeUnit(project, timers);
+
+	proto::SpellEntry spell = MakeSpell();
+	spell.set_id(900);
+	spell.set_baseid(900);
+	spell.set_rank(1);
+	spell.set_stacking_rule(static_cast<uint32_t>(SpellStackingRule::UniquePerTarget));
+	auto* effect = spell.add_effects();
+	effect->set_index(0);
+	effect->set_aura(static_cast<uint32_t>(AuraType::ModStat));
+
+	const auto apply = [&](const uint64 casterId, const int32 basePoints)
+	{
+		auto aura = std::make_shared<AuraContainer>(*target, casterId, spell, /*duration=*/5000, /*itemGuid=*/0);
+		aura->AddAuraEffect(spell.effects(0), basePoints);
+		target->ApplyAura(std::move(aura));
+	};
+
+	const auto onlyFrom = [&](const uint64 casterId)
+	{
+		uint32 count = 0;
+		target->ForEachAura([&count](const AuraContainer&) { ++count; });
+		return count == 1 && target->HasAuraSpellFromCaster(900, casterId);
+	};
+
+	apply(1, 10);
+	REQUIRE(onlyFrom(1));
+
+	apply(2, 12);
+	CHECK(onlyFrom(2));
+
+	apply(3, 12);
+	CHECK(onlyFrom(3));
+
+	apply(1, 10);
+	CHECK(onlyFrom(3));
+}

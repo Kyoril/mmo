@@ -345,7 +345,7 @@ namespace mmo
 		{
 			const float share = GetCombatSettings().drowning_damage_percent() / 100.0f;
 			const uint32 damage = static_cast<uint32>(std::ceil(static_cast<float>(GetMaxHealth()) * share));
-			if (const uint32 dealt = Damage(damage, static_cast<uint32>(DamageSchool::Physical), nullptr, damage_type::PhysicalAbility); dealt > 0)
+			if (const uint32 dealt = Damage(damage, static_cast<uint32>(DamageSchool::Physical), nullptr, damage_type::Environmental); dealt > 0)
 			{
 				EnvironmentalDamageLog(GetGuid(), dealt, environmental_damage_type::Drowning);
 			}
@@ -653,6 +653,15 @@ namespace mmo
 			{
 				aura->SetApplied(false);
 				RemoveAura(aura);
+			}
+		}
+
+		// Abilities such as Block are no auras, but follow the weapon requirement of their passive all the same.
+		for (const auto* spell : m_spells)
+		{
+			if ((spell->attributes(0) & spell_attributes::Passive) != 0 && HasWeaponRequirement(*spell))
+			{
+				RefreshAbilityEffects(*spell);
 			}
 		}
 

@@ -186,6 +186,11 @@ namespace mmo
 				}
 			}
 
+			if (unitName == "targettarget")
+			{
+				return ObjectMgr::GetTargetOfTarget();
+			}
+
 			if (unitName == "pet")
 			{
 				return ObjectMgr::Get<GameUnitC>(ObjectMgr::GetActivePetGuid());
@@ -2803,7 +2808,7 @@ namespace mmo
 				return;
 			}
 
-			const LootClient::LootItem* item = m_lootClient.GetLootItem(serverSlot);
+			const LootClient::LootItem* item = m_lootClient.GetLootItemByServerSlot(serverSlot);
 			if (!item || item->count == 0)
 			{
 				ELOG("Unable to loot: Missing loot item for server slot " << serverSlot);
@@ -2900,7 +2905,7 @@ namespace mmo
 			return loot_slot_type::Locked;
 		}
 
-		const LootClient::LootItem* item = m_lootClient.GetLootItem(serverSlot);
+		const LootClient::LootItem* item = m_lootClient.GetLootItemByServerSlot(serverSlot);
 		if (!item || item->count == 0)
 		{
 			return loot_slot_type::Locked;
@@ -2937,7 +2942,7 @@ namespace mmo
 			return;
 		}
 
-		LootClient::LootItem *item = m_lootClient.GetLootItem(serverSlot);
+		LootClient::LootItem *item = m_lootClient.GetLootItemByServerSlot(serverSlot);
 		if (!item || !item->itemInfo || item->count == 0)
 		{
 			out_icon = "";
@@ -2978,7 +2983,7 @@ namespace mmo
 			return nullptr;
 		}
 
-		LootClient::LootItem *item = m_lootClient.GetLootItem(serverSlot);
+		LootClient::LootItem *item = m_lootClient.GetLootItemByServerSlot(serverSlot);
 		if (!item || !item->itemInfo || item->count == 0)
 		{
 			return nullptr;
@@ -3096,21 +3101,6 @@ namespace mmo
 			uiSlot--; // Remove money slot offset
 		}
 
-		// Now find the uiSlot-th non-looted item
-		int32 nonLootedCount = 0;
-		for (uint32 serverSlot = 0; serverSlot < m_lootClient.GetNumLootItems(); ++serverSlot)
-		{
-			const LootClient::LootItem *item = m_lootClient.GetLootItem(serverSlot);
-			if (item && item->itemInfo && item->count > 0) // Non-looted item
-			{
-				nonLootedCount++;
-				if (nonLootedCount == uiSlot)
-				{
-					return static_cast<int32>(serverSlot);
-				}
-			}
-		}
-
-		return -1; // Slot not found
+		return m_lootClient.GetServerSlot(uiSlot);
 	}
 }

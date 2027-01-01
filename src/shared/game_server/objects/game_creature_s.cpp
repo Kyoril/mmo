@@ -334,6 +334,11 @@ namespace mmo
 		return false;
 	}
 
+	bool GameCreatureS::HasLootFor(const GamePlayerS& character) const
+	{
+		return m_loot && IsLootRecipient(character) && m_loot->ContainsLootFor(character.GetGuid());
+	}
+
 	void GameCreatureS::SetHealthPercent(const float percent)
 	{
 		ASSERT(percent >= 0.0f && percent <= 1.0f);
@@ -344,11 +349,18 @@ namespace mmo
 
 	void GameCreatureS::SetUnitLoot(std::unique_ptr<LootInstance> unitLoot)
 	{
+		m_lootContentSignals.disconnect();
 		m_loot = std::move(unitLoot);
 
 		// This unit is lootable if the unit loot is set
 		if (m_loot)
 		{
+			// Each of these can leave a player with nothing to loot while there is still something
+			// on the corpse for others.
+			m_lootContentSignals += m_loot->goldRemoved.connect([this]() { RefreshLootableFlag(); });
+			m_lootContentSignals += m_loot->itemRemoved.connect([this](uint8) { RefreshLootableFlag(); });
+			m_lootContentSignals += m_loot->rollWon.connect([this](uint64, uint8, uint32, uint64, uint8, RollVote, const String&) { RefreshLootableFlag(); });
+
 			AddFlag<uint32>(object_fields::Flags, unit_flags::Lootable);
 		}
 		else
@@ -359,11 +371,12 @@ namespace mmo
 
 	void GameCreatureS::PrepareDynamicFieldsFor(const GamePlayerS& player)
 	{
-		// A corpse belongs to its loot recipients only - everybody else is refused by the loot
-		// handler. Serializing the Lootable flag to them anyway would promise loot the client
-		// advertises with the corpse sparkle and the loot cursor but can never deliver.
+		// A corpse belongs to its loot recipients only, and in a party not even each of them finds
+		// something on it - everybody else is refused by the loot handler. Serializing the Lootable
+		// flag to them anyway would promise loot the client advertises with the corpse sparkle and
+		// the loot cursor but can never deliver.
 		const uint32 flags = Get<uint32>(object_fields::Flags);
-		if ((flags & unit_flags::Lootable) == 0 || IsLootRecipient(player))
+		if ((flags & unit_flags::Lootable) == 0 || HasLootFor(player))
 		{
 			return;
 		}
@@ -384,6 +397,16 @@ namespace mmo
 
 		m_lootableFlagSuppressed = false;
 		Set<uint32>(object_fields::Flags, Get<uint32>(object_fields::Flags) | unit_flags::Lootable, false);
+	}
+
+	void GameCreatureS::RefreshLootableFlag()
+	{
+		Invalidate(object_fields::Flags);
+
+		if (WorldInstance* worldInstance = GetWorldInstance())
+		{
+			worldInstance->AddObjectUpdate(*this);
+		}
 	}
 
 	QuestgiverStatus GameCreatureS::GetQuestGiverStatus(const GamePlayerS& player) const

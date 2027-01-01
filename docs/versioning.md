@@ -106,6 +106,12 @@ so the launcher has its own release cycle:
   release. It uses the tag list, so the launcher release never drops off the release list.
   It replaces the nightly's `Launcher.exe` with that release's binary after checking the
   checksum. Until the first launcher release exists, the nightly's own build ships.
+- Macs get `Launcher.app` from the same release (`launcher-macos.zip`, named under `macos` in
+  `launcher-release.json`). The deployer adds its entry to `source.txt` itself, so the manifest
+  in the repository does not list it. Releases before 1.1.1 have no such zip, and a deployer
+  older than that change ignores it: Macs then keep the launcher they have.
+- Launchers before 1.1.1 replace only the executable before they restart. On macOS a new
+  launcher must therefore start with the resources of 1.0.3; the release's smoke test checks it.
 
 Releasing a launcher change:
 

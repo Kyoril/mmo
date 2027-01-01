@@ -314,10 +314,17 @@ namespace mmo
 		const ResourceBlob display = LoadResourceBlob(IDR_TTF_DISPLAY);
 		const ResourceBlob body = LoadResourceBlob(IDR_TTF_BODY);
 		const ResourceBlob cyrillic = LoadResourceBlob(IDR_TTF_CYRILLIC);
-		if (!display.IsValid() || !body.IsValid() || !cyrillic.IsValid())
+		if (!display.IsValid() || !body.IsValid())
 		{
 			ELOG("Embedded fonts are missing");
 			return false;
+		}
+
+		// On macOS the fonts are files in the bundle, and launchers before 1.1.1 update only the
+		// executable before they start it: this run then fetches the font for the next one.
+		if (!cyrillic.IsValid())
+		{
+			WLOG("The font for Cyrillic text is missing");
 		}
 
 		// Faces are rebuilt rather than rescaled: FreeType stores the size on the face,

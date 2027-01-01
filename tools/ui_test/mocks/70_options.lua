@@ -15,11 +15,12 @@ function GetGraphicsHardwareInfo() return UiTest.data.display.hardware end
 function GetGraphicsPresetValues() return {} end
 function GetKeyBindings() return {} end
 
--- The settings a fresh client starts with, as far as the first page of the dialog shows them.
+-- The settings a fresh client starts with, as far as the first page of the dialog and the HUD use them.
 for name, value in pairs({
 	gxMonitor = "0", gxWindow = "0", gxResolution = "2560x1440", gxRenderScale = "1.0", gxUpscaleFilter = "3",
 	gxVSync = "1", gxMaxFpsEnabled = "0", gxMaxFps = "144", gxMaxFpsBkEnabled = "1", gxMaxFpsBk = "30",
 	gxTargetFpsEnabled = "0", gxTargetFps = "60", gxQuality = "2", SoundEnabled = "1", MasterVolume = "1.0",
+	ShowTargetOfTarget = "1",
 }) do
 	UiTest.data.cvars[name] = value
 end

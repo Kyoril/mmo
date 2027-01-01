@@ -410,7 +410,8 @@ namespace mmo
 				// is cast by the unit itself; it is no attack, so it names no instigator (a player would
 				// otherwise fight themselves).
 				GameUnitS* instigator = &unitTarget != &executer ? &executer : nullptr;
-				const uint32 actualDamage = unitTarget.Damage(damageAmount, spell.spellschool(), instigator, damage_type::PhysicalAbility);
+				const DamageType damageType = instigator ? damage_type::PhysicalAbility : damage_type::Environmental;
+				const uint32 actualDamage = unitTarget.Damage(damageAmount, spell.spellschool(), instigator, damageType);
 
 				// Out of combat a unit regenerates about as fast as a hazard hurts it, which would make
 				// standing in a fire harmless.
@@ -1600,7 +1601,7 @@ namespace mmo
 
 				ctx.markAffectedTarget(*targetObject);
 				auto& unitTarget = targetObject->AsUnit();
-				unitTarget.NotifyCanParry(true);
+				unitTarget.NotifyCanParry(unitTarget.MeetsWeaponRequirement(ctx.castContext.GetSpell()));
 			}
 		}
 
@@ -1621,7 +1622,7 @@ namespace mmo
 
 				ctx.markAffectedTarget(*targetObject);
 				auto& unitTarget = targetObject->AsUnit();
-				unitTarget.NotifyCanBlock(true);
+				unitTarget.NotifyCanBlock(unitTarget.MeetsWeaponRequirement(ctx.castContext.GetSpell()));
 			}
 		}
 
@@ -1642,7 +1643,7 @@ namespace mmo
 
 				ctx.markAffectedTarget(*targetObject);
 				auto& unitTarget = targetObject->AsUnit();
-				unitTarget.NotifyCanCriticalBlock(true);
+				unitTarget.NotifyCanCriticalBlock(unitTarget.MeetsWeaponRequirement(ctx.castContext.GetSpell()));
 			}
 		}
 
@@ -1663,7 +1664,7 @@ namespace mmo
 
 				ctx.markAffectedTarget(*targetObject);
 				auto& unitTarget = targetObject->AsUnit();
-				unitTarget.NotifyCanDodge(true);
+				unitTarget.NotifyCanDodge(unitTarget.MeetsWeaponRequirement(ctx.castContext.GetSpell()));
 			}
 		}
 
@@ -1684,7 +1685,7 @@ namespace mmo
 
 				ctx.markAffectedTarget(*targetObject);
 				auto& unitTarget = targetObject->AsUnit();
-				unitTarget.NotifyCanDualWield(true);
+				unitTarget.NotifyCanDualWield(unitTarget.MeetsWeaponRequirement(ctx.castContext.GetSpell()));
 			}
 		}
 

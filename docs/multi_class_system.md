@@ -141,6 +141,23 @@ On success it swaps the active class: updates `object_fields::Class`, `PowerType
 re-derives talent points (from the new class level), swaps the attribute-spending profile, rebuilds
 the spellbook, and refreshes stats.
 
+### What players see
+
+Each class-change spell has a spell visualization in the style of its class, seen and heard by everyone nearby. It uses
+only clips, particles and sounds that other spells have, too. While casting, the character plays `CastLoop` with a looped
+sound and a soft light; on success `CastRelease` with a burst, a short flash of light and a tint of the figure. A cancelled
+cast just ends, so there are no `CANCEL_CAST` kits.
+
+| Spell | Visualization | While casting | On success |
+|---|---|---|---|
+| 229 Warrior | 199 | `RecallGather`, sound 470 | `RallyBurst`, sound 29, orange |
+| 230 Mage | 200 | `ArcaneHandChannel`, sound 84 | `ArcaneIntellectBurst`, sound 98, violet |
+| 231 Cleric | 201 | `HolyHandGlow`, sound 120 | `ResurrectionImpact`, sound 134, gold |
+| 232 Scout | 202 | `RecallGather`, sound 470 | `FeverPitchBurst`, sound 251, amber |
+| 233 Acolyte | 203 | `ShadowHandChannel`, sound 280 | `VoidResurgenceBurst`, sound 291, blue violet |
+
+A new class needs one as well: `game_server_tests "[class_switch_visuals]"` checks every class.
+
 ## Data model
 
 > **Class ids are 0-based.** In the shipped data Mage = 0, Warrior = 1, Cleric = 2, Acolyte = 3,

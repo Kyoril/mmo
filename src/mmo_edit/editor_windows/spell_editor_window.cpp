@@ -806,7 +806,7 @@ namespace mmo
 			};
 			static const char* stackingRuleDescs[] = {
 				"Default: Uses the legacy OnlyOneStackTotal attribute flag to determine stacking. Same caster + same spell always overwrites; different casters stack unless the attribute is set.",
-				"Unique Per Target: Only one instance of this aura may exist on a target at a time, regardless of caster. Any caster applying it overwrites the existing one.",
+				"Unique Per Target: Only one instance of this aura may exist on a target at a time, regardless of caster. Any caster applying it overwrites the existing one, unless that is a stronger aura of the same spell from another caster.",
 				"Unique Per Caster: Each caster may have at most one instance of this aura on any single target. A caster recasting on the same target overwrites their own aura; multiple casters stack independently.",
 				"Stackable Per Caster: Each caster maintains their own independent aura stack on the target. Multiple casters each add their own instance without interfering.",
 				"Single Target Per Caster: Each caster may only have this aura active on ONE target at a time. Casting on a new target removes it from the previous target. Use for crowd-control like Sleep or Polymorph.",

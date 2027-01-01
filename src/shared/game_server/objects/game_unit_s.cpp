@@ -824,8 +824,14 @@ namespace mmo
 			}
 		}
 
-		// Parry, dodge & block update
-		for (const auto &effect : spell->effects())
+		RefreshAbilityEffects(*spell);
+
+		OnSpellUnlearned(*spell);
+	}
+
+	void GameUnitS::RefreshAbilityEffects(const proto::SpellEntry &spell)
+	{
+		for (const auto &effect : spell.effects())
 		{
 			switch (effect.type())
 			{
@@ -846,8 +852,6 @@ namespace mmo
 				break;
 			}
 		}
-
-		OnSpellUnlearned(*spell);
 	}
 
 	void GameUnitS::ActivatePassiveSpells()
@@ -1166,8 +1170,10 @@ namespace mmo
 		const uint32 healthPercent = static_cast<int32>(static_cast<float>(health) / static_cast<float>(GetMaxHealth()) * 100.0f);
 		RaiseTrigger(trigger_event::OnHealthDroppedBelow, {healthPercent, prevHealthPct}, instigator);
 
-		// Generate rage when taking damage if rage is the power type
-		if (Get<uint32>(object_fields::PowerType) == power_type::Rage)
+		// Generate rage when taking damage if rage is the power type. Damage from the surroundings gives
+		// none, or rage could be built up before a fight. A missing instigator alone does not mean that:
+		// periodic damage outlives its caster.
+		if (damageType != damage_type::Environmental && Get<uint32>(object_fields::PowerType) == power_type::Rage)
 		{
 			const float rageConversion = static_cast<float>((0.0091107836 * GetLevel() * GetLevel()) + 3.225598133 * GetLevel()) + 4.2652911f;
 			const float addRage = (static_cast<float>(damage) / rageConversion) * 2.5f
@@ -1435,6 +1441,15 @@ namespace mmo
 					}
 				}
 			}
+		}
+
+		// UniquePerTarget: a weaker aura does not replace the stronger one of another caster
+		if (std::any_of(m_auras.begin(), m_auras.end(), [&aura](const std::shared_ptr<AuraContainer>& existing)
+			{
+				return aura->YieldsToStrongerAura(*existing);
+			}))
+		{
+			return;
 		}
 
 		// Remove existing auras that this aura should overwrite
@@ -3314,7 +3329,7 @@ namespace mmo
 	{
 		for (const auto &spell : m_spells)
 		{
-			if (SpellHasEffect(*spell, type))
+			if (SpellHasEffect(*spell, type) && MeetsWeaponRequirement(*spell))
 			{
 				return true;
 			}

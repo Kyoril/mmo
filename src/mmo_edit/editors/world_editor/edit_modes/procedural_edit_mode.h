@@ -445,8 +445,25 @@ namespace mmo
 			uint32 heightAttempts = 0;
 			/// Overlay frame of the next attempt.
 			uint64 nextHeightAttemptFrame = 0;
+			/// Placed controls: hash and bounds for GetGraphInstanceInputs, valid while placedStateValid is set and
+			/// the control library is at placedStateLibrary.
+			uint64 placedHash = 0;
+			pcg::graph::Bounds2D placedBounds;
+			uint64 placedStateLibrary = 0;
+			bool placedStateValid = false;
+			/// Graph instances: the last result of GetGraphInstanceInputs and the revisions it belongs to.
+			uint64 inputs = 0;
+			uint64 inputsRevision = 0;
+			uint64 inputsLibrary = 0;
 			/// Graph instances: GetGraphInstanceInputs of the last build attempt (or of when live rebuild was turned on).
 			uint64 builtInputs = 0;
+
+			Control() = default;
+			Control(const Control&) = default;
+			/// Stated as noexcept, so that a growing list moves the controls instead of copying their built content.
+			Control(Control&&) noexcept = default;
+			Control& operator=(const Control&) = default;
+			Control& operator=(Control&&) noexcept = default;
 
 			/// @brief Id of the control.
 			uint64 Id() const
@@ -644,7 +661,7 @@ namespace mmo
 		bool ReportGraphInstanceBuild(Control& control, const GeneratorBuildReport& report, String& error);
 
 		/// @brief Hash of everything a rebuild of the graph instance reads that the editor changes (see SetLiveRebuild).
-		uint64 GetGraphInstanceInputs(const Control& control);
+		uint64 GetGraphInstanceInputs(Control& control);
 
 		/// @brief Whether no edit is in progress (no mouse button held, no drag, no gizmo, no active widget).
 		bool IsEditIdle() const;
@@ -678,6 +695,18 @@ namespace mmo
 		/// @brief Hit-tests the handles of placed volumes and points in the viewport.
 		/// @return Index of the control under the cursor, or -1.
 		int32 HitTestTransformControl(float screenX, float screenY) const;
+
+		/// @brief Reads a built record (.hpcg). Runs on worker threads while loading.
+		/// @return The control, or nothing (logged) if the file cannot be read.
+		static std::optional<Control> ReadRecord(const String& fileName);
+
+		/// @brief Reads a placed control (.hpcgc). Runs on worker threads while loading.
+		/// @return The control, or nothing (logged) if the file cannot be read.
+		static std::optional<Control> ReadPlacedRecord(const String& fileName);
+
+		/// @brief Whether a placed volume, rectangle or point is in view and large enough on screen to be drawn and
+		///        picked. The selected one always is.
+		bool IsTransformControlShown(size_t controlIndex) const;
 
 		/// @brief Makes the placed loop or spline at the index the editor selection as a whole (replacing whatever was
 		///        selected), so the transform widget moves, rotates and scales it about its pivot.
@@ -863,6 +892,8 @@ namespace mmo
 
 		/// Bumped on every placed-control change (see GetControlsRevision).
 		uint64 m_placedRevision = 0;
+		/// Counter bumped by every change of any control and of any graph (see GetGraphInstanceInputs).
+		uint64 m_inputsRevision = 1;
 
 		/// Whether RebuildAll is running (suppresses the re-ground hints of GetRegroundWarnings).
 		bool m_rebuildingAll = false;
@@ -948,6 +979,14 @@ namespace mmo
 		String m_status;
 		StatusLevel m_statusLevel = StatusLevel::Ok;
 		uint64 m_pendingDeleteId = 0;
+
+		/// Controls smaller than this on screen are neither drawn nor picked, in pixels (0: all are).
+		float m_minControlScreenSize = 24.0f;
+
+		/// Controls farther away than this in metres are neither drawn nor picked in the viewport, 0 for no limit.
+		float m_maxControlDistance = 600.0f;
+		/// Number of controls the last overlay drew.
+		size_t m_drawnControls = 0;
 
 		Matrix4 m_overlayViewProj = Matrix4::Identity;
 		ImVec2 m_overlayViewportMin{};

@@ -99,6 +99,7 @@ namespace mmo
 	void SectionPanel::RefreshPlacedAssets()
 	{
 		std::vector<pcg::Placement> placements;
+		m_world.FinishPendingPages();
 		m_world.CollectWorldPlacements(placements);
 
 		m_placedAssets.clear();

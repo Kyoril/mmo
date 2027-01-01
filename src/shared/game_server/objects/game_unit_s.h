@@ -809,6 +809,12 @@ namespace mmo
 		/// @param spellId The ID of the spell to remove.
 		void RemoveSpell(uint32 spellId);
 
+		/// Checks the equipped weapons against a spell's weapon requirement (see HasWeaponRequirement).
+		/// @param spell The spell to check.
+		/// @return True if the spell has no weapon requirement or the equipment satisfies it. Units without
+		///         equipment, such as creatures, meet every requirement.
+		virtual bool MeetsWeaponRequirement(const proto::SpellEntry& spell) const { return true; }
+
 		/// Gets the set of spells known by the unit.
 		/// @returns A set of pointers to spell entries.
 		const std::unordered_set<const proto::SpellEntry *> &GetSpells() const;
@@ -1841,9 +1847,14 @@ public:
 		///	which is not a constant complexity operation.
 		bool HasAuraEffect(AuraType type) const;
 
-		/// Returns true if the unit has a spell with a spell effect of the given type. Don't use this too often as it's iterating through all spells the unit knows,
-		///	which is not a constant complexity operation.
+		/// Returns true if the unit has a spell with a spell effect of the given type whose weapon requirement is met. Don't use this too often as it's
+		///	iterating through all spells the unit knows, which is not a constant complexity operation.
 		bool HasSpellEffect(SpellEffect type) const;
+
+		/// Re-evaluates the abilities (block, dodge, parry, critical block, dual wield) a spell grants through its effects,
+		///	after the spell was unlearned or the weapons it requires changed.
+		/// @param spell The spell whose effects are checked.
+		void RefreshAbilityEffects(const proto::SpellEntry& spell);
 
 		/// Checks if the unit is currently attacking a specific victim.
 		/// @param victim The victim to check.

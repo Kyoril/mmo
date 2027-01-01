@@ -229,6 +229,21 @@ namespace mmo
 #endif
 	}
 
+	void MainWindow::DrawFrame()
+	{
+		// What worker threads logged since the last frame
+		g_DefaultLog.FlushBuffered();
+
+		beforeUiUpdate();
+
+		// Now render the main
+		const auto window = GraphicsDevice::Get().GetAutoCreatedWindow();
+		window->Activate();
+		window->Clear(ClearFlags::All);
+		RenderImGui();
+		window->Update();
+	}
+
 	void MainWindow::HandleEditorWindow(EditorWindowBase& window)
 	{
 		bool visible = window.IsVisible();
@@ -1665,14 +1680,8 @@ namespace mmo
 		        PAINTSTRUCT ps;
 		        HDC hdc = BeginPaint(wnd, &ps);
 				
-				beforeUiUpdate();
+				DrawFrame();
 
-				// Now render the main
-				GraphicsDevice::Get().GetAutoCreatedWindow()->Activate();
-				GraphicsDevice::Get().GetAutoCreatedWindow()->Clear(ClearFlags::All);
-				RenderImGui();
-				GraphicsDevice::Get().GetAutoCreatedWindow()->Update();
-				
 		        EndPaint(wnd, &ps);
 
 				InvalidateRect(wnd, nullptr, FALSE);

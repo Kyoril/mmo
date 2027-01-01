@@ -120,6 +120,5 @@ profile) turn on the same steps in `build_dmg.sh`.
 - The DMG is arm64 only and needs the macOS version of the build runner (`macos-15`) or newer.
 - Keep the bundle name `Launcher.app`: launcher self-update finds itself in the patch manifest by
   its path inside the install folder.
-- The game patch has no macOS client yet (`deploy/patch/source.txt` ships the client under
-  `WINDOWS` only), so until it does, a Mac install downloads the game data but cannot start the
-  game.
+- `build_dmg.sh` also writes `launcher-macos.zip`, the same signed bundle. The deployer puts it on
+  the patch server, from where installed launchers update themselves (docs/versioning.md).

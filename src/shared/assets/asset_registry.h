@@ -54,7 +54,8 @@ namespace mmo
 
 		/// @brief Like Prefetch, but for a file the caller has just read itself: only what it references is
 		///	read into memory.
-		static void PrefetchReferences(const std::string& filename);
+		/// @param outPrefetched If not null, receives the names of the files this call read into memory.
+		static void PrefetchReferences(const std::string& filename, std::vector<std::string>* outPrefetched = nullptr);
 
 		/// @brief Drops all prefetched content.
 		static void ClearPrefetched();

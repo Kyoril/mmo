@@ -57,6 +57,10 @@ namespace mmo
 		/// Whether the window is visible on screen.
 		bool IsVisible() const { return m_visible; }
 
+		/// Draws one frame, as a paint message does. For jobs that measure frames of a hidden window,
+		/// which gets no paint messages.
+		void DrawFrame();
+
 	private:
 		/// Ensures that the window class has been created by creating it if needed.
 		static void EnsureWindowClassCreated();
@@ -151,6 +155,8 @@ namespace mmo
 		void ShowAssetCreationContextMenu() override;
 
 		void ShowAssetActionContextMenu(const String& asset) override;
+
+		MaterialShaderRefresher* GetShaderRefresher() override { return m_shaderRefresher.get(); }
 
 		void InvalidateAssetPreview(const String& asset) override;
 

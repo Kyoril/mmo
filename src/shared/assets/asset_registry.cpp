@@ -106,6 +106,19 @@ namespace mmo
 			return s_prefetchedBytes < PrefetchByteLimit && !s_openedFiles.contains(filename) && !s_prefetched.contains(filename);
 		}
 
+		/// Drops the prefetched content of a file that is about to change on disk, and keeps a read that is running
+		/// right now from storing the old content afterwards.
+		void DropPrefetched(const String& filename)
+		{
+			std::unique_lock lock{ s_prefetchLock };
+			s_openedFiles.insert(filename);
+			if (const auto it = s_prefetched.find(filename); it != s_prefetched.end())
+			{
+				s_prefetchedBytes -= it->second.content->size();
+				s_prefetched.erase(it);
+			}
+		}
+
 		void StorePrefetched(const String& filename, std::shared_ptr<const String> content)
 		{
 			std::unique_lock lock{ s_prefetchLock };
@@ -143,7 +156,7 @@ namespace mmo
 
 		/// Prefetches every not yet opened asset the content references and queues those that can
 		/// reference further assets.
-		void PrefetchReferencesOf(const String& content, std::set<String, StrCaseIComp>& visited, std::vector<PendingScan>& pending, std::mutex& fileLock)
+		void PrefetchReferencesOf(const String& content, std::set<String, StrCaseIComp>& visited, std::vector<PendingScan>& pending, std::mutex& fileLock, std::vector<std::string>* outPrefetched)
 		{
 			// Locked per lookup, not for the whole scan: a scan of a large mesh or terrain page takes
 			// milliseconds, and the main thread must not wait for it to open a file of its own.
@@ -168,6 +181,10 @@ namespace mmo
 				}
 
 				StorePrefetched(reference, referenced);
+				if (outPrefetched)
+				{
+					outPrefetched->push_back(reference);
+				}
 				if (CanReferenceAssets(reference))
 				{
 					pending.push_back({ std::move(reference), std::move(referenced) });
@@ -176,18 +193,18 @@ namespace mmo
 		}
 
 		/// Prefetches what the given file content references, and recursively what those reference.
-		void PrefetchReferencedBy(const String& filename, const String& content, std::mutex& fileLock)
+		void PrefetchReferencedBy(const String& filename, const String& content, std::mutex& fileLock, std::vector<std::string>* outPrefetched = nullptr)
 		{
 			std::set<String, StrCaseIComp> visited{ filename };
 			std::vector<PendingScan> pending;
 
-			PrefetchReferencesOf(content, visited, pending, fileLock);
+			PrefetchReferencesOf(content, visited, pending, fileLock, outPrefetched);
 			while (!pending.empty())
 			{
 				const PendingScan scan = std::move(pending.back());
 				pending.pop_back();
 
-				PrefetchReferencesOf(*scan.content, visited, pending, fileLock);
+				PrefetchReferencesOf(*scan.content, visited, pending, fileLock, outPrefetched);
 			}
 		}
 	}
@@ -388,7 +405,7 @@ namespace mmo
 		}
 	}
 
-	void AssetRegistry::PrefetchReferences(const std::string& filename)
+	void AssetRegistry::PrefetchReferences(const std::string& filename, std::vector<std::string>* outPrefetched)
 	{
 		const String name = NormalizeFileName(filename);
 		if (!CanReferenceAssets(name))
@@ -399,7 +416,7 @@ namespace mmo
 		// The caller has just read the file, so this read is served by the operating system's cache.
 		if (const std::shared_ptr<const String> content = ReadContent(name, s_fileLock))
 		{
-			PrefetchReferencedBy(name, *content, s_fileLock);
+			PrefetchReferencedBy(name, *content, s_fileLock, outPrefetched);
 		}
 	}
 
@@ -448,6 +465,8 @@ namespace mmo
 
 	bool AssetRegistry::RemoveFile(const std::string& filename)
 	{
+		DropPrefetched(NormalizeFileName(filename));
+
 		std::unique_lock lock{ s_fileLock };
 
 		// Try to find the requested file
@@ -469,6 +488,9 @@ namespace mmo
 
 	std::unique_ptr<std::ostream> AssetRegistry::CreateNewFile(const std::string& filename)
 	{
+		// The editor writes files it has read ahead: the next open must see what was written.
+		DropPrefetched(NormalizeFileName(filename));
+
 		std::unique_lock lock { s_fileLock };
 
 		ASSERT(s_filesystemArchive != nullptr);

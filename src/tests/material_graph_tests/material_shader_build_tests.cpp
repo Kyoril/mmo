@@ -2,6 +2,7 @@
 
 #include "catch.hpp"
 
+#include <algorithm>
 #include <vector>
 
 #include "base/chunk_writer.h"
@@ -277,4 +278,41 @@ TEST_CASE("material build is current only until the graph changes", "[shader_bui
 	// Recording the build after compiling elsewhere makes it current again
 	RecordShaderBuildInfo(material, graph, "D3D11", {});
 	CHECK(IsMaterialShaderBuildCurrent(material, graph, "D3D11"));
+}
+
+TEST_CASE("variants compiled in any order give the same material", "[shader_build]")
+{
+	MaterialGraph graph;
+	BuildRootedGraph(graph);
+	FakeShaderCompiler compiler("D3D11");
+
+	Material expected("test");
+	REQUIRE(BuildMaterialShaders(expected, graph, compiler).cookable);
+
+	// Backwards, like background threads may finish them.
+	Material material("test");
+	MaterialShaderBuild build(compiler);
+	REQUIRE(build.Begin("test", graph));
+	for (size_t i = build.GetVariantCount(); i > 0; --i)
+	{
+		build.CompileVariant(i - 1);
+	}
+	const MaterialShaderBuildResult result = build.Finish(material, graph);
+	REQUIRE(result.cookable);
+	CHECK(result.failedVariants.empty());
+
+	for (const VertexShaderType type : { VertexShaderType::Default, VertexShaderType::SkinnedHigh, VertexShaderType::UI })
+	{
+		const auto a = expected.GetVertexShaderCode("D3D11", type);
+		const auto b = material.GetVertexShaderCode("D3D11", type);
+		CHECK_FALSE(a.empty());
+		CHECK(std::ranges::equal(a, b));
+	}
+	for (const PixelShaderType type : { PixelShaderType::Forward, PixelShaderType::GBuffer, PixelShaderType::ShadowMap, PixelShaderType::UI })
+	{
+		const auto a = expected.GetPixelShaderCode("D3D11", type);
+		const auto b = material.GetPixelShaderCode("D3D11", type);
+		CHECK_FALSE(a.empty());
+		CHECK(std::ranges::equal(a, b));
+	}
 }

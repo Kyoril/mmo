@@ -54,6 +54,9 @@ namespace mmo
             RangedAttack,
 
             Periodic,
+
+            /// @brief Damage from the surroundings (fall, drowning, lava, fire) without an attacker. Gives no rage.
+            Environmental,
         };
     }
 

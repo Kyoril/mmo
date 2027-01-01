@@ -7,6 +7,7 @@
 
 #include "configuration.h"
 #include "base/render_clock.h"
+#include "base/task_system.h"
 #include "mysql_database.h"
 #include "assets/asset_registry.h"
 #include "shared/audio/audio.h"
@@ -121,6 +122,7 @@
 #include "entities_to_world_model_job.h"
 #include "placement_reach_job.h"
 #include "particle_benchmark_job.h"
+#include "world_benchmark_job.h"
 #include "editors/world_editor/capture_spawns.h"
 #include "figure_capture_job.h"
 #include "particle_capture_job.h"
@@ -347,6 +349,9 @@ int main(int argc, char* arg[])
 	// Load configuration file
 	mmo::Configuration config;
 	config.Load("./config/model_editor.cfg");
+
+	// Worker threads for parallel work inside a frame (culling, particles, reading procedural records), as in the client
+	mmo::TaskSystem::Get().Initialize();
 
 	// This is the main ioService object
 	asio::io_service ioService;
@@ -1129,6 +1134,62 @@ int main(int argc, char* arg[])
 
 				const bool imported = !badArgs && mmo::ImportFbxAnimationsIntoAsset(args[i + 1], args[i + 2], resolveName, scale);
 				PostQuitMessage(imported ? 0 : 1);
+				break;
+			}
+
+
+			if (std::string(args[i]) == "--benchmark-world")
+			{
+				// `--benchmark-world <world.hwld> --out <file.json> [--view <x,y,z,yaw,pitch>] [--seconds <per phase>]` measures how
+				// long the world editor takes to open a world and to draw its frames (see world_benchmark_job.h). Nothing is saved.
+				static std::ofstream benchmarkLog("benchmark_world.log", std::ios::out | std::ios::trunc);
+				static std::mutex benchmarkLogMutex;
+				mmo::g_DefaultLog.signal().connect([](const mmo::LogEntry& entry)
+				{
+					std::scoped_lock lock{ benchmarkLogMutex };
+					benchmarkLog << entry.message << std::endl;
+				});
+				mmo::RedirectUnattendedAsserts("benchmark_world");
+
+				const char* usage = "--benchmark-world <world.hwld> --out <file.json> [--view <x,y,z,yaw,pitch>] [--seconds <per phase>]";
+				if (missingArgs(i, 3, usage))
+				{
+					break;
+				}
+
+				mmo::WorldBenchmarkSettings settings;
+				settings.world = args[i + 1];
+				bool argumentsValid = true;
+				for (int j = i + 2; j < argCount; j += 2)
+				{
+					const std::string option = args[j];
+					const bool hasValue = j + 1 < argCount;
+					if (option == "--out" && hasValue)
+					{
+						settings.output = args[j + 1];
+					}
+					else if (option == "--view" && hasValue)
+					{
+						settings.view = mmo::EditorViewpoint::Parse(args[j + 1]);
+						argumentsValid = argumentsValid && settings.view.has_value();
+					}
+					else if (option == "--seconds" && hasValue)
+					{
+						settings.secondsPerPhase = static_cast<float>(std::atof(args[j + 1]));
+					}
+					else
+					{
+						argumentsValid = false;
+					}
+				}
+				if (!argumentsValid || settings.output.empty())
+				{
+					ELOG("--benchmark-world: invalid arguments, usage: " << usage);
+					PostQuitMessage(1);
+					break;
+				}
+
+				PostQuitMessage(mmo::BenchmarkWorldJob(mainWindow, settings) ? 0 : 1);
 				break;
 			}
 
@@ -2494,6 +2555,9 @@ int main(int argc, char* arg[])
 
 	dbService.stop();
 	dbThread.join();
+
+	mmo::TaskSystem::Get().Shutdown();
+	mmo::g_DefaultLog.FlushBuffered();
 
 #ifdef _WIN32
 	// PostQuitMessage's code, e.g. the --bake-terrain-lod result.

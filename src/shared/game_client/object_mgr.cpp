@@ -257,6 +257,13 @@ namespace mmo
 				return std::make_shared<PartyUnitHandle>(*ms_partyInfo, index);
 			}
 		}
+		else if (unitName == "targettarget")
+		{
+			if (const auto targetOfTarget = GetTargetOfTarget())
+			{
+				return std::make_shared<UnitHandle>(*targetOfTarget);
+			}
+		}
 		else if (unitName == "pet")
 		{
 			// The summoned persistent pet, while it is in sight.
@@ -395,6 +402,12 @@ namespace mmo
 		}
 
 		return Get<GameUnitC>(ms_selectedObjectGuid);
+	}
+
+	std::shared_ptr<GameUnitC> ObjectMgr::GetTargetOfTarget()
+	{
+		const auto target = GetSelectedObject();
+		return target ? Get<GameUnitC>(target->Get<uint64>(object_fields::TargetUnit)) : nullptr;
 	}
 
 	uint64 ObjectMgr::GetHoveredObjectGuid()

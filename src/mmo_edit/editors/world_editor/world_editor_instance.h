@@ -3,7 +3,9 @@
 #pragma once
 
 #include "base/signal.h"
+#include <atomic>
 #include <functional>
+#include <memory>
 #include <set>
 #include <imgui.h>
 #include <thread>
@@ -13,6 +15,7 @@
 #include "paging/world_page_loader.h"
 #include "base/id_generator.h"
 #include "game_common/placement_reach.h"
+#include "game_common/world_entity_loader.h"
 #include "editors/editor_instance.h"
 #include "graphics/render_texture.h"
 #include "paging/loaded_page_section.h"
@@ -460,9 +463,9 @@ namespace mmo
 
 		bool OnReadFinished() override;
 
+	public:
 		void SetEditMode(WorldEditMode *editMode);
 
-	public:
 		void ClearSelection() override;
 
 		/// @copydoc IWorldEditor::AddToSelection
@@ -708,12 +711,59 @@ namespace mmo
 
 		bool GetPageCoordinatesFromIndex(uint16 pageIndex, uint8 &x, uint8 &y) const;
 
-		void LoadPageEntities(uint8 x, uint8 y);
+		/// @brief Marks the entities of a page as loaded and lists the files they come from.
+		/// @return The .wobj files to read, none if the page's entities are loaded already.
+		[[nodiscard]] std::vector<String> TakePageEntityFiles(uint8 x, uint8 y);
 
 		void UnloadPageEntities(uint8 x, uint8 y);
 
-		/// @brief Loads the entity of a .wobj file.
-		void LoadEntityFile(const String& file);
+		/// @brief Creates the entity a .wobj file describes.
+		/// @param entity What the file contains.
+		/// @param file Name of the file, for messages.
+		void CreateLoadedEntity(const WorldEntityLoader::MapEntity& entity, const String& file);
+
+		struct PendingPage;
+
+		/// @brief Starts the threads that read page files.
+		void StartPageReaders();
+
+		/// @brief Stops them and drops everything that is not in the world yet.
+		void StopPageReaders();
+
+		/// @brief Reads what a pending page asks for. Runs on a reader thread.
+		void ReadPendingPage(PendingPage& pending) const;
+
+		/// @brief Hands a pending page to the reader threads.
+		void QueuePendingPage(std::shared_ptr<PendingPage> pending);
+
+		/// @brief Loads the terrain of a page in the background.
+		void RequestPageTerrain(const PagePosition& position, terrain::Page& page);
+
+		/// @brief Loads entities and plants of a page in the background.
+		/// @param entityFiles See TakePageEntityFiles.
+		/// @param foliage Whether to load the plants.
+		void RequestPageContent(const PagePosition& position, std::vector<String> entityFiles, bool foliage);
+
+		/// @brief Drops what is pending of a page that is no longer needed.
+		void CancelPendingPage(const PagePosition& position);
+
+		/// @brief Whether an entity read for a page still has to be there.
+		[[nodiscard]] bool IsPlacementWanted(const PagePosition& position, uint64 uniqueId) const;
+
+		/// @brief Does one step of bringing entities and plants of a page into the world.
+		/// @return True once the page is complete.
+		bool StepPageContent(PendingPage& pending);
+
+		/// @brief Does one step of bringing pending pages into the world.
+		/// @return False if there was nothing to do, which does not mean that nothing is pending: see m_pendingPages.
+		bool StepPendingPages();
+
+		/// @brief Streams until the time for this frame is used up.
+		/// @param userIsBusy Whether the user moves the camera or edits, so that frames have to be short.
+		void PumpStreamingForFrame(bool userIsBusy);
+
+		/// @brief Draws what is still being loaded into the corner of the viewport.
+		void DrawStreamingStatus(ImDrawList& drawList, const ImVec2& viewportMin, const ImVec2& viewportSize) const;
 
 		/// @brief Gets the directory of the world's pages with forward slashes, e.g. "Worlds/Development/Development".
 		[[nodiscard]] String GetWorldDirectory() const;
@@ -744,10 +794,8 @@ namespace mmo
 		/// @return The placed plants, empty for a page without a foliage file.
 		[[nodiscard]] std::vector<InstancedFoliageInstance> ReadPageFoliage(uint8 x, uint8 y) const;
 
-		/// @brief Loads the authored foliage (.hfol) of a terrain page into the editor's foliage renderer.
-		/// @param x Page X coordinate.
-		/// @param y Page Y coordinate.
-		void LoadPageFoliage(uint8 x, uint8 y);
+		/// @brief Gets the name of the authored foliage file (.hfol) of a terrain page.
+		[[nodiscard]] String GetPageFoliageFileName(uint8 x, uint8 y) const;
 
 		/// @brief Creates and configures the procedural grass system to mirror the game client.
 		void SetupGrass();
@@ -959,7 +1007,11 @@ namespace mmo
 
 		/// @brief Runs one queued main-thread step of the page streaming.
 		/// @return Whether there was one.
-		bool PumpStreaming() { return m_dispatcher.poll_one() > 0; }
+		bool PumpStreaming();
+
+		/// @brief Waits for everything that is being streamed in. For whatever needs the complete content of the loaded
+		///        pages: saving, builds, bakes.
+		void FinishPendingPages();
 
 		/// @brief The asset files that define a page's content: its .tile, .hfol and .wobj files,
 		///        whichever exist.
@@ -1044,6 +1096,11 @@ namespace mmo
 		/// @brief Streams distant terrain around the camera and adapts the camera's far clip to it.
 		void UpdateFarTerrain();
 
+	public:
+		/// @brief Whether the pages around the camera and the distant terrain are loaded.
+		[[nodiscard]] bool IsStreamingFinished() const;
+
+	private:
 		/// @brief Waits until the pages around the camera and the distant terrain are loaded, pumping
 		///        the main-thread dispatcher. Gives up after the timeout.
 		/// @return True if everything finished loading in time.
@@ -1124,7 +1181,16 @@ namespace mmo
 		std::unique_ptr<asio::io_service::work> m_work;
 		asio::io_service m_workQueue;
 		asio::io_service m_dispatcher;
+		/// Keeps the dispatcher alive while nothing is queued.
+		std::unique_ptr<asio::io_service::work> m_dispatcherWork;
 		std::thread m_backgroundLoader;
+		/// Reading and parsing of page files, see PendingPage.
+		asio::io_service m_readQueue;
+		std::unique_ptr<asio::io_service::work> m_readQueueWork;
+		std::vector<std::thread> m_readerThreads;
+		std::atomic<bool> m_stopReading{false};
+		/// Pages being read or brought into the world step by step.
+		std::vector<std::shared_ptr<PendingPage>> m_pendingPages;
 		std::unique_ptr<LoadedPageSection> m_visibleSection;
 		std::unique_ptr<WorldPageLoader> m_pageLoader;
 		std::unique_ptr<PagePOVPartitioner> m_memoryPointOfView;

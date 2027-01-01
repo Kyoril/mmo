@@ -236,3 +236,16 @@ TEST_CASE("A button runs its action, and Cancel does not undo what that changed"
 		OptionsFrame_Cancel(); Same(value, "1");
 	)lua") == "ok");
 }
+
+TEST_CASE("The target's target is an interface option that is on by default", "[options][target_of_target]")
+{
+	CHECK(RunOptions(R"lua(
+		Open();
+		local toggle = Widget("OPTIONS_SHOW_TARGET_OF_TARGET");
+		assert(toggle, "option missing");
+		Same(toggle.checked, true);
+		toggle.click(); Same(cvars.ShowTargetOfTarget, "0");
+		OptionsFrame_Okay(); Same(cvars.ShowTargetOfTarget, "0");
+		OptionsHost.Show(); OptionsFrame_Defaults(); Same(cvars.ShowTargetOfTarget, "1");
+	)lua") == "ok");
+}

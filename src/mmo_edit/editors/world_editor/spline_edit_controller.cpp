@@ -28,6 +28,24 @@ namespace mmo
 		/// Leaving handle colour (green).
 		constexpr ImU32 OutHandleColor = IM_COL32(90, 230, 90, 255);
 
+		/// Samples of a curve closer together on screen than this are drawn as one line, in pixels.
+		constexpr float MinSampleSpacing = 3.0f;
+
+		/// Handles of an unselected spline closer together on screen than this are drawn as one, in pixels.
+		constexpr float MinHandleSpacing = 6.0f;
+
+		bool IsSamePoint(const SplinePoint& a, const SplinePoint& b)
+		{
+			return a.x == b.x && a.y == b.y && a.z == b.z && a.width == b.width && a.autoTangents == b.autoTangents
+				&& a.inX == b.inX && a.inY == b.inY && a.inZ == b.inZ && a.outX == b.outX && a.outY == b.outY && a.outZ == b.outZ;
+		}
+
+		bool IsSameSpline(const PathSpline& a, const PathSpline& b)
+		{
+			return a.closed == b.closed && a.interpolation == b.interpolation
+				&& std::equal(a.points.begin(), a.points.end(), b.points.begin(), b.points.end(), IsSamePoint);
+		}
+
 		float DistanceToSegment(const ImVec2& p, const ImVec2& a, const ImVec2& b)
 		{
 			const float dx = b.x - a.x;
@@ -207,12 +225,139 @@ namespace mmo
 		return changed;
 	}
 
+	void SplineEditController::BeginView(const ImVec2& viewportMin, const ImVec2& viewportSize)
+	{
+		const Matrix4& projection = m_camera.GetProjectionMatrix();
+		m_viewProj = projection * m_camera.GetViewMatrix();
+		m_viewportMin = viewportMin;
+		m_viewportSize = viewportSize;
+		m_pixelScale = std::abs(projection[1][1]) * 0.5f * viewportSize.y;
+	}
+
+	bool SplineEditController::IsWorthDrawing(const AABB& bounds) const
+	{
+		if (!m_camera.IsVisible(bounds))
+		{
+			return false;
+		}
+
+		// The distance to the box, not to its centre: a long spline passing the camera stays.
+		const Vector3& eye = m_camera.GetDerivedPosition();
+		const Vector3 nearest(std::clamp(eye.x, bounds.min.x, bounds.max.x), std::clamp(eye.y, bounds.min.y, bounds.max.y),
+			std::clamp(eye.z, bounds.min.z, bounds.max.z));
+		const float distance = (nearest - eye).GetLength();
+		if (m_maxDistance > 0.0f && distance > m_maxDistance)
+		{
+			return false;
+		}
+		return bounds.GetSize().GetLength() * m_pixelScale >= m_minScreenSize * distance;
+	}
+
+	size_t SplineEditController::GetDrawnCount() const
+	{
+		return static_cast<size_t>(std::count(m_drawn.begin(), m_drawn.end(), true));
+	}
+
+	bool SplineEditController::IsOnScreen(const ImVec2& position, const float margin) const
+	{
+		return position.x >= m_viewportMin.x - margin && position.x <= m_viewportMin.x + m_viewportSize.x + margin
+			&& position.y >= m_viewportMin.y - margin && position.y <= m_viewportMin.y + m_viewportSize.y + margin;
+	}
+
+	const SplineEditController::CachedCurve& SplineEditController::GetCurve(const size_t splineIndex, const PathSpline& spline)
+	{
+		if (splineIndex >= m_curves.size())
+		{
+			m_curves.resize(splineIndex + 1);
+		}
+
+		CachedCurve& curve = m_curves[splineIndex];
+		if (!curve.samples.empty() && IsSameSpline(curve.source, spline))
+		{
+			return curve;
+		}
+
+		curve.source = spline;
+		curve.samples.clear();
+		if (spline.points.size() >= 2)
+		{
+			const SampledPath sampled(spline, CurveDrawStep);
+			curve.samples.reserve(sampled.GetSamples().size() + 1);
+			for (const SplineSample& sample : sampled.GetSamples())
+			{
+				curve.samples.emplace_back(sample.x, sample.y, sample.z);
+			}
+			if (sampled.IsClosed() && !curve.samples.empty())
+			{
+				curve.samples.push_back(curve.samples.front());
+			}
+		}
+		else if (!spline.points.empty())
+		{
+			const SplinePoint& point = spline.points.front();
+			curve.samples.emplace_back(point.x, point.y, point.z);
+		}
+
+		if (!curve.samples.empty())
+		{
+			curve.bounds = AABB(curve.samples.front(), curve.samples.front());
+			for (const Vector3& sample : curve.samples)
+			{
+				curve.bounds.Combine(sample);
+			}
+			// Some size in every direction, so that a flat or single point spline does not count as an empty box.
+			curve.bounds.min -= Vector3(1.0f, 1.0f, 1.0f);
+			curve.bounds.max += Vector3(1.0f, 1.0f, 1.0f);
+		}
+		return curve;
+	}
+
+	void SplineEditController::DrawCurve(ImDrawList& drawList, const CachedCurve& curve, const ImU32 color, const float thickness, const bool exact) const
+	{
+		const ImVec2 viewportMax(m_viewportMin.x + m_viewportSize.x, m_viewportMin.y + m_viewportSize.y);
+
+		ImVec2 last;
+		bool lastValid = false;
+		for (size_t i = 0; i < curve.samples.size(); ++i)
+		{
+			ImVec2 screen;
+			if (!ProjectToScreen(curve.samples[i], screen))
+			{
+				lastValid = false;
+				continue;
+			}
+
+			if (lastValid)
+			{
+				const float dx = screen.x - last.x;
+				const float dy = screen.y - last.y;
+				if (!exact && i + 1 < curve.samples.size() && dx * dx + dy * dy < MinSampleSpacing * MinSampleSpacing)
+				{
+					continue;
+				}
+
+				// Lines completely on one side of the viewport are not handed to the GPU.
+				const bool outside = std::max(last.x, screen.x) < m_viewportMin.x || std::min(last.x, screen.x) > viewportMax.x
+					|| std::max(last.y, screen.y) < m_viewportMin.y || std::min(last.y, screen.y) > viewportMax.y;
+				if (!outside)
+				{
+					drawList.AddLine(last, screen, color, thickness);
+				}
+			}
+			last = screen;
+			lastValid = true;
+		}
+	}
+
 	void SplineEditController::Draw(ImDrawList& drawList, const ImVec2& viewportMin, const ImVec2& viewportSize,
 		const std::vector<const PathSpline*>& splines, const std::vector<Style>& styles)
 	{
-		m_viewProj = m_camera.GetProjectionMatrix() * m_camera.GetViewMatrix();
-		m_viewportMin = viewportMin;
-		m_viewportSize = viewportSize;
+		BeginView(viewportMin, viewportSize);
+		m_drawn.assign(splines.size(), false);
+		if (m_curves.size() > splines.size())
+		{
+			m_curves.resize(splines.size());
+		}
 
 		for (int32 s = 0; s < static_cast<int32>(splines.size()) && s < static_cast<int32>(styles.size()); ++s)
 		{
@@ -220,6 +365,18 @@ namespace mmo
 			const Style& style = styles[s];
 			const auto& points = spline.points;
 			const bool selectedSpline = s == m_selectedSpline;
+			if (points.empty())
+			{
+				continue;
+			}
+
+			const CachedCurve* curve = HasTangents(spline) ? &GetCurve(static_cast<size_t>(s), spline) : nullptr;
+			if (curve && !selectedSpline && !IsWorthDrawing(curve->bounds))
+			{
+				continue;
+			}
+			m_drawn[s] = true;
+
 			const ImU32 lineColor = style.lineColor;
 			const ImU32 mainColor = selectedSpline ? style.selectedColor : lineColor;
 			// Ribbon: the line colour, more translucent, a little less so on the selected spline.
@@ -295,27 +452,29 @@ namespace mmo
 			}
 			else if (points.size() >= 2)
 			{
-				const SampledPath sampled(spline, CurveDrawStep);
-				const auto& samples = sampled.GetSamples();
-				const size_t count = samples.size() - (sampled.IsClosed() ? 0 : 1);
-				for (size_t i = 0; i < count; ++i)
-				{
-					const SplineSample& a = samples[i];
-					const SplineSample& b = samples[(i + 1) % samples.size()];
-					ImVec2 sa, sb;
-					if (ProjectToScreen(Vector3(a.x, a.y, a.z), sa) && ProjectToScreen(Vector3(b.x, b.y, b.z), sb))
-					{
-						drawList.AddLine(sa, sb, mainColor, selectedSpline ? 3.0f : 2.0f);
-					}
-				}
+				DrawCurve(drawList, *curve, mainColor, selectedSpline ? 3.0f : 2.0f, selectedSpline);
 			}
 
+			ImVec2 lastHandle;
+			bool lastHandleValid = false;
 			for (int32 p = 0; p < static_cast<int32>(points.size()); ++p)
 			{
 				ImVec2 screen;
 				if (!ProjectSplinePoint(spline, points[p], screen))
 				{
 					continue;
+				}
+
+				if (curve && !selectedSpline)
+				{
+					// Out of sight, or lying on the handle before it.
+					if (!IsOnScreen(screen, 200.0f) ||
+						(lastHandleValid && std::hypot(screen.x - lastHandle.x, screen.y - lastHandle.y) < MinHandleSpacing))
+					{
+						continue;
+					}
+					lastHandle = screen;
+					lastHandleValid = true;
 				}
 
 				// A faint drop line to the ground makes a 3D point's height readable.
@@ -332,7 +491,7 @@ namespace mmo
 
 				if (p == 0 && !style.label.empty())
 				{
-					drawList.AddText(ImVec2(screen.x + 8.0f, screen.y - 8.0f), mainColor, style.label.c_str());
+					drawList.AddText(ImVec2(screen.x + 8.0f, screen.y - 8.0f), mainColor, style.label.data(), style.label.data() + style.label.size());
 				}
 			}
 
@@ -382,6 +541,11 @@ namespace mmo
 		bool found = false;
 		for (int32 s = 0; s < static_cast<int32>(splines.size()); ++s)
 		{
+			if (!WasDrawn(static_cast<size_t>(s)))
+			{
+				continue;
+			}
+
 			const auto& points = splines[s]->points;
 			for (int32 p = 0; p < static_cast<int32>(points.size()); ++p)
 			{
@@ -413,6 +577,11 @@ namespace mmo
 		bool found = false;
 		for (int32 s = 0; s < static_cast<int32>(splines.size()); ++s)
 		{
+			if (!WasDrawn(static_cast<size_t>(s)))
+			{
+				continue;
+			}
+
 			const auto& points = splines[s]->points;
 			const size_t segments = GetSegmentCount(*splines[s]);
 			for (size_t p = 0; p < segments; ++p)
