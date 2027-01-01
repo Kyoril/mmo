@@ -153,6 +153,8 @@ namespace mmo
         /// @details True for groups that are not rooms: not flagged interior and without containment
         ///          volumes. Outside a world model those are only frustum culled, so merging them per area
         ///          loses no culling, while merging them per group costs a draw per group and material.
+        ///          Groups flagged AlwaysDraw are left out, since the clusters vanish with the outdoors
+        ///          when the camera is in a room.
         static bool IsClusteredGroup(const WorldModelGroup& group);
 
         /// @brief Gets the number of outdoor cluster entities this instance draws. Only top-level
