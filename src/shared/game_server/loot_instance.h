@@ -171,7 +171,7 @@ namespace mmo
 
 		/// Determines whether a certain character can receive any loot from this instance.
 		/// @param receiver The receivers GUID.
-		[[nodiscard]] bool ContainsLootFor(uint64 receiver);
+		[[nodiscard]] bool ContainsLootFor(uint64 receiver) const;
 
 		/// Determines whether a specific receiver may loot a given slot right now.
 		/// @param slot The server-side loot slot index.

@@ -122,6 +122,12 @@ namespace mmo
 		/// Determines whether a specific character is allowed to loot this creature.
 		bool IsLootRecipient(const GamePlayerS& character) const;
 
+		/// @brief Determines whether there is anything on this corpse for the given character right now.
+		///	       Stricter than IsLootRecipient: in a party, a corpse may hold nothing but the items of
+		///	       the member whose turn it is, or an item somebody else won the roll for.
+		/// @param character The character to check.
+		bool HasLootFor(const GamePlayerS& character) const;
+
 		/// Determines whether this creature is tagged by a player or group.
 		bool IsTagged() const { return !m_lootRecipients.empty(); }
 
@@ -197,6 +203,13 @@ namespace mmo
 
 		/// @brief Restores the authoritative field values changed by PrepareDynamicFieldsFor.
 		void ClearDynamicFields();
+
+	private:
+		/// Sends the Lootable flag to everybody around again, because what is left on the corpse - and
+		/// so who may loot it - changed while the flag itself did not.
+		void RefreshLootableFlag();
+
+	public:
 
 		/// Gets the number of loot recipients.
 		uint32 GetLootRecipientCount() const { return m_lootRecipients.size(); }
@@ -484,6 +497,8 @@ namespace mmo
 		uint64 m_npcDamageTaken = 0;
 		bool m_grantsKillRewards = true;
 		bool m_lootableFlagSuppressed = false;
+		/// Connections to the loot of this corpse, see RefreshLootableFlag.
+		scoped_connection_container m_lootContentSignals;
 		float m_healthPercent = 1.0f;
 		bool m_combatMovementEnabled = true;
 		/// Per-spawn additional triggers — appended to the template's trigger list at runtime.

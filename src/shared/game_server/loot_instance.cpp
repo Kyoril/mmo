@@ -210,7 +210,7 @@ namespace mmo
 		return true;
 	}
 
-	bool LootInstance::ContainsLootFor(uint64 receiver)
+	bool LootInstance::ContainsLootFor(uint64 receiver) const
 	{
 		// Gold available?
 		if (HasGold())
