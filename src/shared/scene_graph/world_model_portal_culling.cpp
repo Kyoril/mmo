@@ -490,5 +490,15 @@ namespace mmo
         {
             DescribeEnclosedView(model, modelToWorld, visibleGroups, *interiorView);
         }
+
+        // Last, so that such a group is neither a room in view nor a way out on its own
+        for (size_t i = 0; i < groupCount; ++i)
+        {
+            const WorldModelGroup* group = model.GetGroup(i);
+            if (group && (group->GetFlags() & WorldModelGroupFlags::AlwaysDraw) != 0)
+            {
+                collector.MarkVisible(static_cast<int32>(i));
+            }
+        }
     }
 }

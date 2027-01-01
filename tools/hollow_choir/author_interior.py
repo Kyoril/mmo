@@ -25,6 +25,9 @@ TARGET = "Models/Dungeon/HollowChoir_Interior.hwmo"
 ENTITY = CLIENT / "Worlds/Test/Test/Entities/8224/5140959699598044752.wobj"
 FIRE = "Haven_BrazierFlame"
 GOLD, COLD, ICE, VIOLET = 0xff7619, 0x447fef, 0x29b5d5, 0x9042ff
+EXTERIOR, ENCLOSED = 0x8, 0x100000   # WorldModelGroupFlags
+# The entrance, the only opening to the outside: a rectangle around it where its frame is narrowest (model space)
+ENTRANCE_Z, ENTRANCE_X, ENTRANCE_Y = 1.25, (-1.75, 1.75), (-.25, 5.25)
 
 
 def local(x, y, z):
@@ -34,6 +37,53 @@ def local(x, y, z):
 def string(value):
     data = value.encode()
     return struct.pack("<I", len(data)) + data + b"\0"
+
+
+def open_entrance(chunks):
+    """Gives the hall a portal to the forecourt, an exterior group without geometry, and marks all rooms as enclosed.
+
+    The monastery's portals join its rooms only. Without a way out the forecourt in front of the door is never drawn
+    from the hall, and the terrain below the dungeon would be drawn from every room.
+    """
+    by_magic = {magic: data for magic, data in chunks}   # only groups repeat
+    groups = [data for magic, data in chunks if magic == b'PGOM']
+    outside = len(groups)
+    header = bytearray(68)
+    struct.pack_into('<2iI6f', header, 0, -1, -1, EXTERIOR, -6, -1.5, 3, 6, 8, 12)
+    for data in groups:
+        struct.pack_into('<I', data, 8, struct.unpack_from('<I', data, 8)[0] | ENCLOSED)
+
+    # The hall's volume follows its floor, which reaches out of the door. A camera out there is not in the hall.
+    hall = groups[0]
+    box = hall.index(b'PVCM') + 8
+    count, name = struct.unpack_from('<2I', hall, box)
+    assert count == 1
+    struct.pack_into('<f', hall, box+8+name+1+20, ENTRANCE_Z)
+
+    groups.append(header + chunk_bytes(b'MNGM', b'Forecourt\0'))
+    chunks.append([b'PGOM', groups[-1]])
+
+    corners, portals, links = by_magic[b'VPOM'], by_magic[b'TPOM'], by_magic[b'RPOM']
+    corner_count, = struct.unpack_from('<I', corners)
+    portal, = struct.unpack_from('<I', portals)
+    (left, right), (bottom, top) = ENTRANCE_X, ENTRANCE_Y
+    for x, y in ((left, top), (right, top), (right, bottom), (left, bottom)):
+        corners.extend(struct.pack('<3f', x, y, ENTRANCE_Z))
+    portals.extend(struct.pack('<2H10f', corner_count, 4, 0, 0, 1, 0, right-left, top-bottom, 1, 0, 0, 0))
+    struct.pack_into('<I', corners, 0, corner_count+4)
+    struct.pack_into('<I', portals, 0, portal+1)
+
+    # The links of a group are consecutive: lay all of them out again
+    new_links = {0: [(portal, outside, 1, 0)], outside: [(portal, 0, -1, 0)]}
+    laid_out = []
+    for index, data in enumerate(groups):
+        first, count = struct.unpack_from('<2H', data, 36)
+        own = [struct.unpack_from('<2H2h', links, 4+8*i) for i in range(first, first+count)] + new_links.get(index, [])
+        struct.pack_into('<2H', data, 36, len(laid_out), len(own))
+        laid_out.extend(own)
+    links[:] = struct.pack('<I', len(laid_out)) + b''.join(struct.pack('<2H2h', *link) for link in laid_out)
+    by_magic[b'IGOM'][:] = struct.pack('<I', len(groups)) + b''.join(bytes(data[8:36]) + struct.pack('<i', -1) for data in groups)
+    struct.pack_into('<2I', by_magic[b'DHOM'], 4, len(groups), portal+1)
 
 
 class Interior:
@@ -211,14 +261,14 @@ class Interior:
 
     def serialize(self):
         # Keep every portal, visibility volume, material override and original mesh ref intact.
-        output = bytearray()
+        chunks = []
         group = 0
         for magic, payload in iter_chunks((CLIENT / SOURCE).read_bytes(), SOURCE):
             data = bytearray(payload)
             if magic == b'DHOM':
                 struct.pack_into('<I', data, 12, len(self.lights))
             elif magic == b'TLOM':
-                data = struct.pack('<I', len(self.lights)) + b''.join(self.lights)
+                data = bytearray(struct.pack('<I', len(self.lights)) + b''.join(self.lights))
             elif magic == b'PGOM':
                 data = data[:68]
                 for key, sub in iter_chunks(bytes(payload[68:]), SOURCE):
@@ -230,9 +280,10 @@ class Interior:
                         part.extend(b''.join(extra))
                     data.extend(chunk_bytes(key, part))
                 group += 1
-            output.extend(chunk_bytes(magic, data))
+            chunks.append([magic, data])
         assert group == len(self.groups)
-        return bytes(output)
+        open_entrance(chunks)
+        return b''.join(chunk_bytes(magic, data) for magic, data in chunks)
 
 
 def main():

@@ -665,7 +665,8 @@ namespace mmo
 
 	bool WorldModelInstance::IsClusteredGroup(const WorldModelGroup& group)
 	{
-		return !group.IsInterior() && group.GetContainmentVolumes().empty();
+		return !group.IsInterior() && group.GetContainmentVolumes().empty() &&
+			(group.GetFlags() & WorldModelGroupFlags::AlwaysDraw) == 0;
 	}
 
 	bool WorldModelInstance::CanMergeMesh(const Mesh& mesh)
