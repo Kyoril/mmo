@@ -16,6 +16,7 @@
 #include <limits>
 #include <map>
 #include <set>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -109,7 +110,8 @@ namespace mmo
 		bool SetInstanceCollides(uint64 uniqueId, bool collides);
 
 		/// @brief Removes every instance belonging to the given terrain page (used when streaming pages out).
-		/// @param rebuild Whether to rebuild the cells at once. Otherwise they stay as they are until RebuildDirtyCells.
+		/// @param rebuild Whether to remove them and rebuild the cells at once. Otherwise both is left to RebuildDirtyCells:
+		///        a page of forest has more trees than can be removed between two frames.
 		void UnloadPage(uint16 pageIndex, bool rebuild = true);
 
 		/// @brief Removes all instances and chunks.
@@ -275,7 +277,15 @@ namespace mmo
 		std::vector<Vector3> m_lodViewpoints; // Of the last UpdateViewDistance, for cells built later
 		std::vector<Vector3> m_singleViewpoint; // Scratch of the single-camera UpdateViewDistance
 
+		/// Removes instances of unloaded pages that still wait for it. Returns whether there are some left.
+		bool RemoveUnloaded(size_t maxCount);
+
 		std::map<uint64, Record> m_instances;
+		/// The instances added for each page. Can name some that are gone or belong to another page by now.
+		std::unordered_map<uint16, std::vector<uint64>> m_pageInstances;
+		/// Instances of unloaded pages that still have to be removed, and those pages
+		std::vector<std::pair<uint16, uint64>> m_unloaded;
+		std::set<uint16> m_unloadingPages;
 		std::map<CellCoord, Cell> m_cells;
 		std::set<CellCoord> m_dirtyCells;
 		std::map<std::pair<String, uint16>, FoliageLayerPtr> m_layers;

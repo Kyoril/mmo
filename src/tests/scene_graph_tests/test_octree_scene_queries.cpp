@@ -25,9 +25,10 @@ namespace
 	class BoxObject final : public MovableObject
 	{
 	public:
-		BoxObject(const String& name, const AABB& bounds)
+		BoxObject(const String& name, const AABB& bounds, const bool drawn = true)
 			: MovableObject(name)
 			, m_bounds(bounds)
+			, m_drawn(drawn)
 		{
 		}
 
@@ -36,11 +37,13 @@ namespace
 		[[nodiscard]] const AABB& GetBoundingBox() const override { return m_bounds; }
 		[[nodiscard]] float GetBoundingRadius() const override { return m_bounds.GetExtents().GetLength(); }
 		void VisitRenderables(Renderable::Visitor&, bool) override {}
+		[[nodiscard]] bool IsDrawn() const override { return m_drawn; }
 		void PopulateRenderQueue(RenderQueue&) override {}
 		// ~ End MovableObject
 
 	private:
 		AABB m_bounds;
+		bool m_drawn;
 		String m_type { "BoxObject" };
 	};
 
@@ -151,6 +154,37 @@ TEST_CASE("A small node on a dividing plane goes into a small octant", "[octree_
 
 // The other half of the loose-bounds rule: nodes outside the octree are forced into the root
 // octant, which must therefore never be culled by its own box.
+// The collision of a town's trees and props has nodes of its own. Collecting the visible objects skips them, but
+// queries must still find them.
+TEST_CASE("A node with nothing but collision is not drawn and still found", "[octree_scene]")
+{
+	EnsureNullDevice();
+
+	OctreeScene scene;
+	const AABB box(Vector3(-1.0f, -1.0f, -1.0f), Vector3(1.0f, 1.0f, 1.0f));
+	BoxObject collision("Collision", box, false);
+	BoxObject prop("Prop", box);
+
+	auto* node = static_cast<OctreeNode*>(scene.GetRootSceneNode().CreateChildSceneNode(Vector3(20.0f, 0.0f, 20.0f)));
+	node->AttachObject(collision);
+	scene.UpdateSceneGraph();
+	CHECK_FALSE(node->HasDrawnObjects());
+
+	auto query = scene.CreateAABBQuery(AABB(Vector3(18.0f, -2.0f, 18.0f), Vector3(22.0f, 2.0f, 22.0f)));
+	query->Execute(*query);
+	CHECK(Contains(query->GetLastResult(), collision));
+
+	node->AttachObject(prop);
+	scene.UpdateSceneGraph();
+	CHECK(node->HasDrawnObjects());
+
+	node->DetachObject(prop);
+	scene.UpdateSceneGraph();
+	CHECK_FALSE(node->HasDrawnObjects());
+
+	node->DetachObject(collision);
+}
+
 TEST_CASE("OctreeScene AABB query finds nodes forced into the root octant", "[octree_scene]")
 {
 	EnsureNullDevice();

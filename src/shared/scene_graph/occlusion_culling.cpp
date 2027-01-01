@@ -21,7 +21,7 @@ namespace mmo
 		constexpr size_t IndicesPerBox = 36;
 
 		/// The answers are a few frames old when they arrive, during which the camera moved on.
-		constexpr float FramesOfDelay = 4.0f;
+		constexpr float FramesOfDelay = 5.0f;
 		constexpr float MinMargin = 0.25f;
 
 		/// Boxes this close to the camera may be cut open by its near plane.
@@ -82,7 +82,7 @@ namespace mmo
 		PendingTest& test = m_tests[(m_oldestTest + m_pendingTests) % MaxPendingTests];
 		test.state = m_state;
 		++m_pendingTests;
-		m_framesUntilTest = OcclusionCuller::VisibleTestInterval - 1;
+		m_framesUntilTest = (m_hidden ? OcclusionCuller::HiddenTestInterval : OcclusionCuller::VisibleTestInterval) - 1;
 		return test;
 	}
 
@@ -177,7 +177,13 @@ namespace mmo
 					return;
 				}
 
-				if (!volume->m_hidden && volume->m_framesUntilTest > 0)
+				// One that was hidden only now does not wait until its next test as a visible one
+				if (volume->m_hidden)
+				{
+					volume->m_framesUntilTest = std::min(volume->m_framesUntilTest, HiddenTestInterval - 1);
+				}
+
+				if (volume->m_framesUntilTest > 0)
 				{
 					--volume->m_framesUntilTest;
 					return;

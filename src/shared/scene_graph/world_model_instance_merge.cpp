@@ -18,6 +18,8 @@
 #include "base/profiler.h"
 
 #include <algorithm>
+#include <atomic>
+#include <condition_variable>
 #include <limits>
 #include <map>
 #include <mutex>
@@ -206,6 +208,143 @@ namespace mmo
 			MeshReadBackCache m_readBack;
 		};
 
+		/// The geometry of one cluster cell.
+		struct ClusterCell
+		{
+			std::unique_ptr<MeshMergeAccumulator> structure;
+			std::unique_ptr<MeshMergeAccumulator> detail;
+		};
+
+		/// @brief Merges placed meshes into cluster cells. Everything that needs the main thread (loading meshes and
+		///        materials) is done before, so another thread can do the rest.
+		class ClusterMerge final
+		{
+		public:
+			struct Placement
+			{
+				MeshPtr mesh;
+				Matrix4 transform;
+				/// Replaces the material of every submesh if set
+				MaterialPtr material;
+				std::pair<int32, int32> cell;
+				bool detail { false };
+			};
+
+			/// Merges the placements. Main thread only, unless the merge was handed to another thread.
+			/// @param readBuffers Whether meshes without a file are read back from the graphics device. Otherwise they stay.
+			void Merge(const bool readBuffers)
+			{
+				PROFILE_SCOPE("WMO: merge cluster meshes");
+
+				std::vector<Placement> left;
+				for (Placement& placement : placements)
+				{
+					if (!readBuffers && !m_readBack.ReadFile(*placement.mesh))
+					{
+						left.push_back(std::move(placement));
+						continue;
+					}
+
+					ClusterCell& cell = cells[placement.cell];
+					auto& accumulator = placement.detail ? cell.detail : cell.structure;
+					if (!accumulator)
+					{
+						accumulator = std::make_unique<MeshMergeAccumulator>(m_readBack);
+					}
+
+					// In the space of the whole model: cells are only drawn in one call if they share a transform
+					const std::vector<MaterialPtr> overrides(placement.material ? placement.mesh->GetSubMeshCount() : 0, placement.material);
+					if (!accumulator->AddWithMaterials(*placement.mesh, placement.transform, overrides))
+					{
+						WLOG("Could not merge mesh " << placement.mesh->GetName() << " completely into its world model cluster");
+					}
+					m_merged.push_back(std::move(placement.mesh));
+				}
+				placements = std::move(left);
+			}
+
+			/// Merges on the executor's thread. Does nothing if the main thread did not want to wait for it.
+			void Run()
+			{
+				if (!m_claimed.exchange(true))
+				{
+					Merge(false);
+					if (placements.empty())
+					{
+						// The geometry of a whole town. Giving back that much memory takes longer than a frame has.
+						m_readBack.Clear();
+					}
+
+					std::scoped_lock lock { m_mutex };
+					m_done = true;
+					m_finished.notify_all();
+				}
+			}
+
+			[[nodiscard]] bool IsDone()
+			{
+				std::scoped_lock lock { m_mutex };
+				return m_done;
+			}
+
+			/// Waits until the merge is done, and does it here if it has not begun.
+			void Finish()
+			{
+				Run();
+
+				std::unique_lock lock { m_mutex };
+				m_finished.wait(lock, [this]() { return m_done; });
+			}
+
+			/// Drops what was only needed to merge.
+			void ReleaseSources()
+			{
+				PROFILE_SCOPE("WMO: release merge sources");
+
+				m_readBack.Clear();
+				m_merged.clear();
+			}
+
+			/// Still to be merged
+			std::vector<Placement> placements;
+
+		private:
+			/// Declared before the cells, whose accumulators read through it. Its keys are the addresses of meshes.
+			MeshReadBackCache m_readBack;
+			std::vector<MeshPtr> m_merged;
+
+			std::atomic<bool> m_claimed { false };
+			std::mutex m_mutex;
+			std::condition_variable m_finished;
+			bool m_done { false };
+
+		public:
+			std::map<std::pair<int32, int32>, ClusterCell> cells;
+		};
+
+		/// Changed and read on the main thread only.
+		WorldModelInstance::MergeExecutor s_mergeExecutor;
+
+		/// Merges another thread is done with, until the main thread lets go of them: they can hold the last reference
+		/// to a mesh, which has buffers on the graphics device.
+		std::mutex s_finishedMergesMutex;
+		std::vector<std::shared_ptr<ClusterMerge>> s_finishedMerges;
+
+		void ReleaseFinishedMerges()
+		{
+			std::vector<std::shared_ptr<ClusterMerge>> finished;
+			{
+				std::scoped_lock lock { s_finishedMergesMutex };
+				finished.swap(s_finishedMerges);
+			}
+
+			if (!finished.empty())
+			{
+				PROFILE_SCOPE("WMO: release finished merges");
+				finished.clear();
+			}
+		}
+
 		/// @brief Merges the clustered groups of a world model tree per cluster cell, a few groups per call.
 		class ClusterGeometryBuilder final
 		{
@@ -222,33 +361,60 @@ namespace mmo
 			bool Step(const size_t maxSteps)
 			{
 				PROFILE_SCOPE("WMO: BuildClusters");
+				ReleaseFinishedMerges();
 				for (size_t done = 0; done < maxSteps && !IsDone(); ++done)
 				{
 					if (m_nextWork < m_work.size())
 					{
-						if (MergeMeshes(m_work[m_nextWork]))
+						if (GatherMeshes(m_work[m_nextWork]))
 						{
 							++m_nextWork;
 							m_nextMesh = 0;
 						}
+						if (!s_mergeExecutor)
+						{
+							m_merge->Merge(true);
+						}
 						if (m_nextWork == m_work.size())
 						{
-							// Only needed while merging
-							m_readBack.Clear();
 							m_children.clear();
-							PackCells();
+							if (s_mergeExecutor)
+							{
+								StartMerge();
+							}
+							else
+							{
+								EndMerge();
+							}
 						}
+					}
+					else if (m_merging)
+					{
+						if (maxSteps == std::numeric_limits<size_t>::max())
+						{
+							m_merge->Finish();
+						}
+						else if (!m_merge->IsDone())
+						{
+							break;
+						}
+						EndMerge();
 					}
 					else if (!m_packer.CreateNextBuffers())
 					{
-						const auto cell = m_cells.begin();
+						auto& cells = m_merge->cells;
+						const auto cell = cells.begin();
 						CreateCluster(cell->first, cell->second);
-						m_cells.erase(cell);
+						FreeGeometry(cell->second);
+						cells.erase(cell);
 					}
 				}
 
 				return IsDone();
 			}
+
+			/// @brief Whether the next step has to wait for another thread.
+			[[nodiscard]] bool IsWaiting() const { return m_merging && !m_merge->IsDone(); }
 
 			[[nodiscard]] const std::shared_ptr<WorldModelClusterGeometry>& GetResult() const { return m_result; }
 
@@ -259,12 +425,6 @@ namespace mmo
 				const WorldModel* model { nullptr };
 				FlattenTransform toRoot;
 				size_t groupIndex { 0 };
-			};
-
-			struct Cell
-			{
-				std::unique_ptr<MeshMergeAccumulator> structure;
-				std::unique_ptr<MeshMergeAccumulator> detail;
 			};
 
 			/// Lists the clustered groups of a model and, by the rules CreateChildInstances instantiates
@@ -307,14 +467,72 @@ namespace mmo
 				}
 			}
 
-			/// Meshes of a group that are merged in one step. The walls of a whole town can be a single group.
-			static constexpr size_t MeshesPerStep = 16;
+			/// Meshes of a group that are loaded in one step. The walls of a whole town can be a single group.
+			static constexpr size_t MeshesPerStep = 4;
 
-			/// Merges the next meshes of a group. Returns true if it was the last of them.
-			bool MergeMeshes(const Work& work)
+			void StartMerge()
 			{
-				PROFILE_SCOPE("WMO: merge cluster meshes");
+				m_merging = true;
+				s_mergeExecutor([merge = m_merge]() mutable
+				{
+					merge->Run();
 
+					std::scoped_lock lock { s_finishedMergesMutex };
+					s_finishedMerges.push_back(std::move(merge));
+				});
+			}
+
+			void EndMerge()
+			{
+				m_merging = false;
+				if (!m_merge->placements.empty())
+				{
+					// What the other thread could not read from files
+					m_merge->Merge(true);
+				}
+				m_merge->ReleaseSources();
+				PackCells();
+			}
+
+			/// Gives the memory of a finished cell back on the other thread, as for a dense cell that takes longer than a
+			/// frame has. The materials stay: they belong to the main thread.
+			static void FreeGeometry(ClusterCell& cell)
+			{
+				if (!s_mergeExecutor)
+				{
+					return;
+				}
+
+				struct Geometry
+				{
+					std::vector<std::vector<WorldModelMergeVertex>> vertices;
+					std::vector<std::vector<uint32>> indices;
+				};
+
+				auto geometry = std::make_shared<Geometry>();
+				for (const auto member : { &ClusterCell::structure, &ClusterCell::detail })
+				{
+					if (!(cell.*member))
+					{
+						continue;
+					}
+
+					for (MeshMergeBuckets& part : (cell.*member)->GetParts())
+					{
+						for (auto& [material, bucket] : part)
+						{
+							geometry->vertices.push_back(std::move(bucket.vertices));
+							geometry->indices.push_back(std::move(bucket.indices));
+						}
+					}
+				}
+
+				s_mergeExecutor([geometry = std::move(geometry)]() mutable { geometry.reset(); });
+			}
+
+			/// Loads the next meshes of a group and notes where they are placed. Returns true if it was the last of them.
+			bool GatherMeshes(const Work& work)
+			{
 				const WorldModelGroup* group = work.model->GetGroup(work.groupIndex);
 				if (!group)
 				{
@@ -341,26 +559,20 @@ namespace mmo
 					}
 
 					const FlattenTransform placement = work.toRoot.Compose(meshRef.position, meshRef.rotation, meshRef.scale);
-					const auto cellIndex = GetWorldModelClusterCell(placement.position);
-					Cell& cell = m_cells[cellIndex];
-
 					const float maxScale = std::max({ std::abs(placement.scale.x), std::abs(placement.scale.y), std::abs(placement.scale.z) });
-					const float radius = mesh->GetBoundRadius() * maxScale;
-					auto& accumulator = IsWorldModelDetail(radius) ? cell.detail : cell.structure;
-					if (!accumulator)
-					{
-						accumulator = std::make_unique<MeshMergeAccumulator>(m_readBack);
-					}
 
-					// A mesh reference's override replaces the material of every submesh
-					const std::vector<String> overrides = meshRef.materialOverride.empty()
-						? std::vector<String>()
-						: std::vector<String>(mesh->GetSubMeshCount(), meshRef.materialOverride);
-
-					// In the space of the whole model: cells are only drawn in one call if they share a transform
-					if (!accumulator->Add(*mesh, placement.ToMatrix(), overrides))
+					ClusterMerge::Placement& added = m_merge->placements.emplace_back();
+					added.mesh = mesh;
+					added.transform = placement.ToMatrix();
+					added.cell = GetWorldModelClusterCell(placement.position);
+					added.detail = IsWorldModelDetail(mesh->GetBoundRadius() * maxScale);
+					if (!meshRef.materialOverride.empty())
 					{
-						WLOG("Could not merge mesh " << meshRef.meshPath << " completely into its world model cluster");
+						added.material = MaterialManager::Get().Load(meshRef.materialOverride);
+						if (!added.material)
+						{
+							WLOG("Material override " << meshRef.materialOverride << " of " << meshRef.meshPath << " did not load, using the mesh's own materials");
+						}
 					}
 				}
 
@@ -368,7 +580,7 @@ namespace mmo
 			}
 
 			/// Whether every cell has its meshes.
-			[[nodiscard]] bool IsDone() const { return m_nextWork == m_work.size() && m_packer.IsDone() && m_cells.empty(); }
+			[[nodiscard]] bool IsDone() const { return m_nextWork == m_work.size() && !m_merging && m_packer.IsDone() && m_merge->cells.empty(); }
 
 			/// Lines up the geometry of all cells for the shared buffers: by material, so that the cells in view are
 			/// few draws per material, and by cell within one.
@@ -376,10 +588,10 @@ namespace mmo
 			{
 				PROFILE_SCOPE("WMO: pack clusters");
 
-				for (const auto member : { &Cell::structure, &Cell::detail })
+				for (const auto member : { &ClusterCell::structure, &ClusterCell::detail })
 				{
 					std::map<String, std::vector<const MeshMergeBucket*>> buckets;
-					for (const auto& [index, cell] : m_cells)
+					for (const auto& [index, cell] : m_merge->cells)
 					{
 						const std::unique_ptr<MeshMergeAccumulator>& accumulator = cell.*member;
 						if (!accumulator)
@@ -406,7 +618,7 @@ namespace mmo
 				}
 			}
 
-			void CreateCluster(const std::pair<int32, int32>& index, const Cell& cell)
+			void CreateCluster(const std::pair<int32, int32>& index, const ClusterCell& cell)
 			{
 				PROFILE_SCOPE("WMO: create cluster");
 
@@ -450,11 +662,11 @@ namespace mmo
 			size_t m_nextMesh { 0 };
 			std::vector<WorldModelPtr> m_children;
 
-			/// Declared before the cells, whose accumulators read through it
-			MeshReadBackCache m_readBack;
-			std::map<std::pair<int32, int32>, Cell> m_cells;
+			std::shared_ptr<ClusterMerge> m_merge { std::make_shared<ClusterMerge>() };
+			/// Whether the merge was handed to another thread and its result not yet taken over
+			bool m_merging { false };
 
-			/// Refers to the buckets of the cells
+			/// Refers to the buckets of the merge's cells
 			MergedGeometryPacker m_packer;
 		};
 
@@ -525,9 +737,14 @@ namespace mmo
 
 			/// @brief Merges up to maxGroups more groups of the model. Returns its merged geometry once
 			///        complete, null while groups remain.
-			std::shared_ptr<const Geometry> Advance(const WorldModelPtr& model, const size_t maxGroups)
+			/// @param outWaiting If not null, receives whether the next step has to wait for another thread.
+			std::shared_ptr<const Geometry> Advance(const WorldModelPtr& model, const size_t maxGroups, bool* outWaiting = nullptr)
 			{
 				std::scoped_lock lock(m_mutex);
+				if (outWaiting)
+				{
+					*outWaiting = false;
+				}
 
 				auto it = m_entries.find(model.get());
 				if (it != m_entries.end())
@@ -554,6 +771,13 @@ namespace mmo
 
 				if (!builder->builder.Step(maxGroups))
 				{
+					if constexpr (requires { builder->builder.IsWaiting(); })
+					{
+						if (outWaiting)
+						{
+							*outWaiting = builder->builder.IsWaiting();
+						}
+					}
 					return nullptr;
 				}
 
@@ -573,6 +797,13 @@ namespace mmo
 
 				Trim();
 				return built;
+			}
+
+			/// @brief Forgets merges under way, so that they start over.
+			void DropPending()
+			{
+				std::scoped_lock lock(m_mutex);
+				m_builders.clear();
 			}
 
 			void SetRetention(const size_t bytes)
@@ -708,14 +939,21 @@ namespace mmo
 		return GetMergedGeometryCache().Advance(model, std::max<size_t>(1, maxGroups));
 	}
 
-	std::shared_ptr<const void> WorldModelInstance::PrewarmClusterGeometry(const WorldModelPtr& model, const size_t maxGroups)
+	std::shared_ptr<const void> WorldModelInstance::PrewarmClusterGeometry(const WorldModelPtr& model, const size_t maxGroups, bool* outWaiting)
 	{
 		if (!model)
 		{
 			return nullptr;
 		}
 
-		return GetClusterGeometryCache().Advance(model, std::max<size_t>(1, maxGroups));
+		return GetClusterGeometryCache().Advance(model, std::max<size_t>(1, maxGroups), outWaiting);
+	}
+
+	void WorldModelInstance::SetMergeExecutor(MergeExecutor executor)
+	{
+		GetClusterGeometryCache().DropPending();
+		s_mergeExecutor = std::move(executor);
+		ReleaseFinishedMerges();
 	}
 
 	void WorldModelInstance::SetMergedGeometryRetention(const size_t bytes)

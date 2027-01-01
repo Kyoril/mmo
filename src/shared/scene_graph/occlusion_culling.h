@@ -87,8 +87,13 @@ namespace mmo
 		/// Frames between two tests of a volume that is visible.
 		static constexpr uint32 VisibleTestInterval = 6;
 
-		/// A camera that moves further than this from one frame to the next has jumped: what it will see is unknown.
-		static constexpr float CutDistance = 10.0f;
+		/// Frames between two tests of a volume that is hidden. Asking for a result costs the processor about a
+		/// microsecond, and with a whole town in view several hundred houses are hidden.
+		static constexpr uint32 HiddenTestInterval = 2;
+
+		/// A camera that moves further than this from one frame to the next has jumped, for example to stay in front of a
+		/// wall: what it will see is unknown.
+		static constexpr float CutDistance = 2.0f;
 
 		/// @brief Creates a volume. It takes part until the last reference to it is gone.
 		[[nodiscard]] std::shared_ptr<OcclusionVolume> CreateVolume();

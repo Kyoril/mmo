@@ -9,7 +9,7 @@ single-threaded (plus their DB thread) and are unaffected by everything below �
 The **main thread owns the frame**. At explicit points it fans CPU work out to the
 `TaskSystem` worker pool (`src/shared/base/task_system.h`) and **joins before proceeding**
 (fork-join). There are no free-running gameplay threads and no cross-frame task lifetimes,
-with one exception: the terrain streaming worker (see below).
+with two exceptions: the streaming worker and the merge thread (see below).
 
 ```
 Main thread frame:
@@ -24,7 +24,8 @@ Threads at runtime:
 |---|---|---|
 | Main | OS | Everything not listed below: input, network poll, UI + Lua, gameplay, culling, all GPU work |
 | `mmo_worker_N` | `TaskSystem::Initialize` (ClientApplication) | Fork-join islands: `ParallelFor` chunks, `Dispatch` jobs |
-| Streaming worker | `WorldState` | `terrain::Page::PrepareParse` (disk read + parse) via the asio work-queue; results marshalled back through `m_dispatcher` |
+| Streaming worker | `WorldState` | `terrain::Page::PrepareParse` (disk read + parse) via the asio work-queue; results marshalled back through `m_dispatcher`. Also reads the files of pages and figures ahead and creates their textures |
+| Merge thread | `ClientWorldInstance` | Merges the geometry of houses and towns (`WorldModelInstance::SetMergeExecutor`) |
 | FMOD internal | FMOD | Audio mixing; opening, reading and winding of all looped sounds |
 
 Worker count: `clamp(hardware_concurrency() - 2, 2, 8)` — one core is reserved for the
@@ -50,6 +51,18 @@ work. It must **never** touch:
 5. **Logging is the exception**: `DLOG`/`WLOG`/`ELOG` are safe from any thread. Off-main
    entries are buffered (`Log::Emit`) and emitted by the event loop's per-frame
    `FlushBuffered()` — they appear at the next frame boundary.
+
+Two jobs take longer than a frame and would hold up the main thread, so they are split into a part that only needs
+data and a part for the main thread:
+
+- **Merging world models** (`ClusterMerge` in `world_model_instance_merge.cpp`): the main thread loads the meshes and
+  materials, the merge thread only reads index and vertex data and writes its own arrays, and the main thread creates the
+  buffers. The thread holds references to meshes but releases none (`ReleaseSources` does, on the main thread), since the
+  last reference to a mesh goes through the managers.
+- **Creating textures ahead** (`TextureManager::CreateAhead`): only where the device can create resources while another
+  thread renders (`GraphicsDevice::CanCreateTexturesOnAnyThread`, D3D11 drivers with concurrent creates). It never uses
+  the immediate context. The result waits behind a lock of its own until `CreateOrRetrieve` takes it on the main thread;
+  the rest of the manager stays main-thread-only.
 
 `ASSERT_MAIN_THREAD()` (from `base/thread_checks.h`) enforces contracts 1 and 2 in Debug
 builds. Sprinkle it into any new main-thread-only entry point you add.

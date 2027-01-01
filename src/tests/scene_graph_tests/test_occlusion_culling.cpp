@@ -57,16 +57,24 @@ TEST_CASE("A hidden house is left out until its box is seen again", "[occlusion_
 	house->FinishTest(false);
 	CHECK(house->IsHidden());
 
-	// Tested in every frame from now on, so that it comes back soon
-	for (int frame = 0; frame < 3; ++frame)
+	// Tested often from now on, so that it comes back soon
+	const auto isTestedSoon = [&]()
 	{
-		REQUIRE(RenderFrame(culler, Vector3::Zero, { house }));
+		for (uint32 frame = 1; frame < OcclusionCuller::HiddenTestInterval; ++frame)
+		{
+			CHECK_FALSE(RenderFrame(culler, Vector3::Zero, { house }));
+		}
+		return RenderFrame(culler, Vector3::Zero, { house });
+	};
+	for (int test = 0; test < 3; ++test)
+	{
+		REQUIRE(isTestedSoon());
 		house->StartTest();
 		house->FinishTest(false);
 	}
 	CHECK(house->IsHidden());
 
-	REQUIRE(RenderFrame(culler, Vector3::Zero, { house }));
+	REQUIRE(isTestedSoon());
 	house->StartTest();
 	house->FinishTest(true);
 	CHECK_FALSE(house->IsHidden());

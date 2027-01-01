@@ -459,16 +459,8 @@ namespace mmo
 	{
 		const auto key = std::make_pair(&mesh, subMeshIndex);
 		auto it = m_entries.find(key);
-		if (it == m_entries.end())
+		if (it == m_entries.end() && ReadFile(mesh))
 		{
-			if (std::vector<MeshMergeGeometry> fileGeometry; ReadMeshFile(mesh, fileGeometry))
-			{
-				for (uint16 i = 0; i < fileGeometry.size(); ++i)
-				{
-					Store(mesh, i, std::make_unique<MeshMergeGeometry>(std::move(fileGeometry[i])));
-				}
-			}
-
 			it = m_entries.find(key);
 		}
 
@@ -491,6 +483,27 @@ namespace mmo
 		return it->second.geometry.get();
 	}
 
+	bool MeshReadBackCache::ReadFile(const Mesh& mesh)
+	{
+		if (m_entries.contains(std::make_pair(&mesh, static_cast<uint16>(0))))
+		{
+			return true;
+		}
+
+		std::vector<MeshMergeGeometry> fileGeometry;
+		if (!ReadMeshFile(mesh, fileGeometry))
+		{
+			return false;
+		}
+
+		for (uint16 i = 0; i < fileGeometry.size(); ++i)
+		{
+			Store(mesh, i, std::make_unique<MeshMergeGeometry>(std::move(fileGeometry[i])));
+		}
+
+		return !fileGeometry.empty();
+	}
+
 	const MeshReadBackCache::Entry& MeshReadBackCache::Store(const Mesh& mesh, const uint16 subMeshIndex, std::unique_ptr<MeshMergeGeometry> geometry)
 	{
 		Entry& entry = m_entries[std::make_pair(&mesh, subMeshIndex)];
@@ -510,6 +523,27 @@ namespace mmo
 	}
 
 	bool MeshMergeAccumulator::Add(const Mesh& mesh, const Matrix4& transform, const std::vector<String>& materialOverrides)
+	{
+		std::vector<MaterialPtr> materials(materialOverrides.size());
+		for (size_t i = 0; i < materials.size(); ++i)
+		{
+			if (materialOverrides[i].empty())
+			{
+				continue;
+			}
+
+			materials[i] = MaterialManager::Get().Load(materialOverrides[i]);
+			if (!materials[i])
+			{
+				WLOG("Mesh merge: material override " << materialOverrides[i] << " of " << mesh.GetName()
+					<< " submesh " << i << " did not load, using the submesh's own material");
+			}
+		}
+
+		return AddWithMaterials(mesh, transform, materials);
+	}
+
+	bool MeshMergeAccumulator::AddWithMaterials(const Mesh& mesh, const Matrix4& transform, const std::vector<MaterialPtr>& materialOverrides)
 	{
 		if (!transform.IsFinite())
 		{
@@ -534,16 +568,7 @@ namespace mmo
 			}
 
 			const SubMesh& subMesh = mesh.GetSubMesh(subIndex);
-			MaterialPtr material;
-			if (subIndex < materialOverrides.size() && !materialOverrides[subIndex].empty())
-			{
-				material = MaterialManager::Get().Load(materialOverrides[subIndex]);
-				if (!material)
-				{
-					WLOG("Mesh merge: material override " << materialOverrides[subIndex] << " of " << mesh.GetName()
-						<< " submesh " << subIndex << " did not load, using the submesh's own material");
-				}
-			}
+			MaterialPtr material = subIndex < materialOverrides.size() ? materialOverrides[subIndex] : nullptr;
 			if (!material)
 			{
 				material = subMesh.GetMaterial();

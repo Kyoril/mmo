@@ -2,9 +2,11 @@
 
 #include "base/chunk_reader.h"
 #include <atomic>
-#include <vector>
-#include <string>
 #include <functional>
+#include <memory>
+#include <string>
+#include <thread>
+#include <vector>
 #include <asio/io_service.hpp>
 
 #include "base/id_generator.h"
@@ -25,6 +27,7 @@ namespace mmo
 	class WorldModelInstance;
 	class InstancedFoliage;
 	class AmbientSoundEmitters;
+	struct FoliageInstance;
 
 	namespace world_version
 	{
@@ -145,11 +148,18 @@ namespace mmo
 
 		void PostPreparationStep(const std::shared_ptr<WorldModelPreparation>& preparation);
 
+		/// @brief Queues the next step of a preparation for when the merge thread is done with what it has now.
+		void PostPreparationStepAfterMerge(const std::shared_ptr<WorldModelPreparation>& preparation);
+
 		/// @brief Loads the instanced foliage (.hfol) file for the given page, if present.
 		void LoadPageFoliage(uint8 x, uint8 y);
 
 		/// @brief Reads a page foliage file on the background thread and queues instance creation.
 		void InternalLoadPageFoliage(uint16 pageIndex, const String& filename);
+
+		/// @brief Queues adding the trees of a page, some per dispatcher step.
+		/// @param first The first tree to add.
+		void PostPageTreesStep(uint16 pageIndex, const std::shared_ptr<const std::vector<FoliageInstance>>& trees, size_t first);
 
 		/// @brief Queues the rebuild of the changed tree cells, one dispatcher step per cell.
 		void PostTreeCellStep();
@@ -165,6 +175,13 @@ namespace mmo
 	private:
 		asio::io_service& m_workQueue;
 		asio::io_service& m_dispatcher;
+
+		/// @brief Merges the geometry of world models (WorldModelInstance::SetMergeExecutor) on a thread of its own, so that
+		///        the files of the pages and figures ahead do not wait for a town to be merged.
+		asio::io_service m_mergeQueue;
+		std::unique_ptr<asio::io_service::work> m_mergeWork;
+		std::thread m_mergeThread;
+
 		String m_name;
 		Scene& m_scene;
 		SceneNode& m_rootNode;

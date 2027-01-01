@@ -20,9 +20,10 @@ namespace mmo
 
 		/// Every value must be spelled exactly like the matching item in the options screen
 		/// (OptionsFrame.lua), so the dropdowns show the applied value instead of falling back.
-		/// The steps were measured on an integrated Radeon 890M at 1600x900 (tools/perf): Medium is the
-		/// preset that holds 60 fps there, Low leaves headroom for higher resolutions. The render scale
-		/// is deliberately not part of any preset; it is the player's separate sharpness/speed choice.
+		/// The steps were measured on an integrated Radeon 890M at 1920x1200 in and around Haven, the most
+		/// demanding place (docs/client-performance.md): Low and Medium hold about 60 fps there with dynamic
+		/// resolution (gxTargetFpsEnabled). The render scale is deliberately not part of any preset; it is
+		/// the player's separate sharpness/speed choice.
 		const std::array<PresetTable, GraphicsPresets::PresetCount> s_presets =
 		{
 			// Low

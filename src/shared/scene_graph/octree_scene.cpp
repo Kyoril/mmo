@@ -453,6 +453,11 @@ namespace mmo
 		// Process nodes in this octant
 		for (OctreeNode* sn : octant.m_nodes)
 		{
+			if (!sn->HasDrawnObjects())
+			{
+				continue;
+			}
+
 			// if this octree is partially visible, manually cull all
 			// scene nodes attached directly to this level.
 			if (v == aabb_visibility::Partial)

@@ -1144,6 +1144,13 @@ namespace mmo
 		}
 	}
 
+	bool GraphicsDeviceD3D11::CanCreateTexturesOnAnyThread() const
+	{
+		// The device itself can be used by several threads in any case. Without this, a creation would block the draws.
+		D3D11_FEATURE_DATA_THREADING threading{};
+		return SUCCEEDED(m_device->CheckFeatureSupport(D3D11_FEATURE_THREADING, &threading, sizeof(threading))) && threading.DriverConcurrentCreates;
+	}
+
 	TexturePtr GraphicsDeviceD3D11::CreateTexture(uint16 width, uint16 height, BufferUsage usage)
 	{
 		return std::make_shared<TextureD3D11>(*this, width, height, usage);

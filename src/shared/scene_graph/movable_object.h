@@ -248,6 +248,10 @@ namespace mmo
 		/// @brief The volume the object belongs to, or null.
 		[[nodiscard]] OcclusionVolume* GetOcclusionVolume() const { return m_occlusionVolume.get(); }
 
+		/// @brief Whether the object can ever add something to the rendering queue. Nodes with nothing but objects that
+		///        do not, like collision, are left out when the visible objects are collected.
+		[[nodiscard]] virtual bool IsDrawn() const { return true; }
+
 		/// @brief Method by which the movable must add Renderable instances to the rendering queue.
 		virtual void PopulateRenderQueue(RenderQueue& queue) = 0;
 

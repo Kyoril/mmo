@@ -33,6 +33,7 @@ namespace mmo
 
 		FramePacer s_pacer;
 		DynamicResolutionController s_dynamicResolution;
+		double s_lastCpuMilliseconds = 0.0;
 
 		/// Limits below this would make the game unusable rather than save power.
 		constexpr float MinFpsLimit = 8.0f;
@@ -132,6 +133,7 @@ namespace mmo
 	void FramePacing::EndFrame(const RenderWindow& window, const float frameSeconds, const double cpuMilliseconds, const double gpuMilliseconds)
 	{
 		const bool focused = window.HasFocus();
+		s_lastCpuMilliseconds = cpuMilliseconds;
 
 		// Background frames are throttled on purpose, judging the GPU on them would only add noise.
 		if (focused && s_dynamicResolution.Update(frameSeconds, cpuMilliseconds, gpuMilliseconds))
@@ -156,6 +158,11 @@ namespace mmo
 		{
 			WaitUntil(deadline);
 		}
+	}
+
+	double FramePacing::GetLastCpuMilliseconds()
+	{
+		return s_lastCpuMilliseconds;
 	}
 
 	float FramePacing::GetDynamicRenderScale()

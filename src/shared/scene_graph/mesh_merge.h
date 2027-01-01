@@ -155,6 +155,11 @@ namespace mmo
 		/// @return Null when the submesh cannot be read back (or fails the check).
 		const MeshMergeGeometry* Get(const Mesh& mesh, uint16 subMeshIndex, bool requireFinite = false);
 
+		/// @brief Reads all submeshes of a mesh from its file, unless they are there already. Works on any thread,
+		///        as it leaves the graphics device alone.
+		/// @return False if the mesh has no file that fits it, so Get would have to read its buffers back.
+		bool ReadFile(const Mesh& mesh);
+
 		/// @brief Drops every cached copy.
 		void Clear() { m_entries.clear(); }
 
@@ -205,6 +210,10 @@ namespace mmo
 		/// @return False when the transform is not finite or a submesh could not be read back (submeshes
 		///         merged before that stay merged).
 		bool Add(const Mesh& mesh, const Matrix4& transform, const std::vector<String>& materialOverrides = {});
+
+		/// @brief Like Add, with materials that are loaded already. Works on any thread if the cache has the mesh.
+		/// @param materialOverrides Material per submesh (by index); a missing or null entry keeps the submesh's own.
+		bool AddWithMaterials(const Mesh& mesh, const Matrix4& transform, const std::vector<MaterialPtr>& materialOverrides);
 
 		/// @brief The merged parts.
 		[[nodiscard]] std::vector<MeshMergeBuckets>& GetParts() { return m_parts; }

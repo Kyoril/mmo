@@ -46,6 +46,8 @@ namespace mmo
 		virtual void SetDisplayMode(bool fullscreenWindow, uint32 monitorIndex, uint16 width, uint16 height) final override;
 
 		[[nodiscard]] virtual bool HasFocus() const final override;
+
+		virtual bool GetDisplayStatistics(uint32& outFrames, uint32& outRefreshes) const final override;
 		// ~End RenderWindow
 
 	private:

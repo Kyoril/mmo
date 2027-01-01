@@ -4,6 +4,8 @@
 #include "movable_object.h"
 #include "octree_scene.h"
 
+#include <algorithm>
+
 namespace mmo
 {
 	OctreeNode::OctreeNode(Scene& creator)
@@ -87,6 +89,7 @@ namespace mmo
 	{
 		m_worldAABB.SetNull();
 		m_localBounds.SetNull();
+		m_hasDrawnObjects = std::any_of(m_objectsByIndex.begin(), m_objectsByIndex.end(), [](const MovableObject* object) { return object->IsDrawn(); });
 
 		// Update bounds from own attached objects
 		auto i = m_objectsByName.begin();

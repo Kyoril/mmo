@@ -13,6 +13,7 @@
 #include "world_model_portal_culling.h"
 #include "math/plane.h"
 
+#include <functional>
 #include <limits>
 #include <map>
 #include <memory>
@@ -146,7 +147,17 @@ namespace mmo
         /// @param maxGroups How many more groups to merge in this call (at least one).
         /// @return A handle that keeps the cluster geometry alive while held, once every group is merged;
         ///         null while groups remain, or for a null model.
-        static std::shared_ptr<const void> PrewarmClusterGeometry(const WorldModelPtr& model, size_t maxGroups = std::numeric_limits<size_t>::max());
+        /// @param outWaiting If not null, receives whether there is nothing to do before the executor has run what
+        ///        it was given (see SetMergeExecutor), so calling again at once is of no use.
+        static std::shared_ptr<const void> PrewarmClusterGeometry(const WorldModelPtr& model, size_t maxGroups = std::numeric_limits<size_t>::max(), bool* outWaiting = nullptr);
+
+        /// @brief Runs a job on another thread. Jobs have to run one after the other, in order.
+        using MergeExecutor = std::function<void(std::function<void()>)>;
+
+        /// @brief Lets PrewarmClusterGeometry merge on another thread, as the houses of a town take seconds.
+        /// @details Without one (the default: editor, tools, tests) everything is merged on the calling thread. Merges
+        ///          under way start over when the executor changes, so jobs that never ran do no harm.
+        static void SetMergeExecutor(MergeExecutor executor);
 
         /// @brief Whether merging puts a group's geometry into the outdoor clusters of the top-level
         ///        instance instead of a mesh of its own.

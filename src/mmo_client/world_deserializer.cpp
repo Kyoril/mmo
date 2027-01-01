@@ -132,6 +132,11 @@ namespace mmo
 
 	ClientWorldInstance::~ClientWorldInstance()
 	{
+		m_mergeWork.reset();
+		m_mergeQueue.stop();
+		m_mergeThread.join();
+		WorldModelInstance::SetMergeExecutor(nullptr);
+
 		// Ensure all entities are unloaded properly
 		for (auto it = m_entities.begin(); it != m_entities.end(); ++it)
 		{
@@ -173,6 +178,10 @@ namespace mmo
 		// Keep the merged geometry of world models that streamed out, so walking back into a town does
 		// not merge it again (GPU readbacks of every mesh included). The source meshes stay cached anyway.
 		WorldModelInstance::SetMergedGeometryRetention(256 * 1024 * 1024);
+
+		m_mergeWork = std::make_unique<asio::io_service::work>(m_mergeQueue);
+		m_mergeThread = std::thread([this]() { m_mergeQueue.run(); });
+		WorldModelInstance::SetMergeExecutor([this](std::function<void()> job) { m_mergeQueue.post(std::move(job)); });
 
 		LoadPlacementReach();
 	}
@@ -738,6 +747,22 @@ namespace mmo
 			});
 	}
 
+	void ClientWorldInstance::PostPreparationStepAfterMerge(const std::shared_ptr<WorldModelPreparation>& preparation)
+	{
+		// The merge thread works in order, so this runs right after the merge. The preparation moves along: it must not
+		// end on that thread.
+		m_mergeQueue.post([weak = weak_from_this(), &dispatcher = m_dispatcher, preparation]() mutable
+			{
+				dispatcher.post([weak = std::move(weak), preparation = std::move(preparation)]()
+					{
+						if (const auto strong = weak.lock())
+						{
+							strong->ContinueWorldModelEntity(preparation);
+						}
+					});
+			});
+	}
+
 	void ClientWorldInstance::ContinueWorldModelEntity(const std::shared_ptr<WorldModelPreparation>& preparation)
 	{
 		PROFILE_SCOPE("Stream: WorldModel step");
@@ -826,10 +851,19 @@ namespace mmo
 			{
 				prep.clustersMerged = true;
 			}
-			else if (auto clusters = WorldModelInstance::PrewarmClusterGeometry(rootIt->second, 1))
+			else
 			{
-				prep.mergedGeometry.push_back(std::move(clusters));
-				prep.clustersMerged = true;
+				bool isWaiting = false;
+				if (auto clusters = WorldModelInstance::PrewarmClusterGeometry(rootIt->second, 1, &isWaiting))
+				{
+					prep.mergedGeometry.push_back(std::move(clusters));
+					prep.clustersMerged = true;
+				}
+				else if (isWaiting)
+				{
+					PostPreparationStepAfterMerge(preparation);
+					return;
+				}
 			}
 		}
 		else
@@ -926,10 +960,13 @@ namespace mmo
 		// The tree meshes, their materials and textures, read ahead of the main thread's cell rebuild.
 		AssetRegistry::PrefetchReferences(filename);
 
-		auto instances = std::make_shared<std::vector<FoliageInstance>>(loader.TakeInstances());
+		PostPageTreesStep(pageIndex, std::make_shared<const std::vector<FoliageInstance>>(loader.TakeInstances()), 0);
+	}
 
+	void ClientWorldInstance::PostPageTreesStep(const uint16 pageIndex, const std::shared_ptr<const std::vector<FoliageInstance>>& trees, const size_t first)
+	{
 		std::weak_ptr weak = weak_from_this();
-		m_dispatcher.post([weak, pageIndex, instances]()
+		m_dispatcher.post([weak, pageIndex, trees, first]()
 			{
 				const auto strong = weak.lock();
 				if (!strong)
@@ -945,8 +982,11 @@ namespace mmo
 
 				PROFILE_SCOPE("Stream: PageTrees");
 
-				for (const auto& source : *instances)
+				constexpr size_t treesPerStep = 256;
+				const size_t end = std::min(first + treesPerStep, trees->size());
+				for (size_t i = first; i < end; ++i)
 				{
+					const FoliageInstance& source = (*trees)[i];
 					InstancedFoliageInstance instance;
 					instance.uniqueId = source.uniqueId;
 					instance.meshName = source.meshName;
@@ -956,6 +996,12 @@ namespace mmo
 					instance.pageIndex = pageIndex;
 					instance.collides = source.collides;
 					strong->m_foliage->AddInstance(instance);
+				}
+
+				if (end < trees->size())
+				{
+					strong->PostPageTreesStep(pageIndex, trees, end);
+					return;
 				}
 
 				// The GPU buffers of the cells touched by this page are built on the main thread, a cell per step.

@@ -63,6 +63,12 @@ namespace mmo
 
 	bool InstancedFoliage::AddInstance(const InstancedFoliageInstance& instance)
 	{
+		if (m_unloadingPages.contains(instance.pageIndex))
+		{
+			// The page is back before its old trees were gone
+			RemoveUnloaded(std::numeric_limits<size_t>::max());
+		}
+
 		if (instance.uniqueId == 0 || m_instances.find(instance.uniqueId) != m_instances.end())
 		{
 			return false;
@@ -74,6 +80,7 @@ namespace mmo
 		record.instance = instance;
 		record.cell = cell;
 		m_instances.emplace(instance.uniqueId, std::move(record));
+		m_pageInstances[instance.pageIndex].push_back(instance.uniqueId);
 
 		Cell& cellData = GetOrCreateCell(cell);
 		cellData.instanceIds.insert(instance.uniqueId);
@@ -168,24 +175,44 @@ namespace mmo
 
 	void InstancedFoliage::UnloadPage(const uint16 pageIndex, const bool rebuild)
 	{
-		std::vector<uint64> toRemove;
-		for (const auto& [id, record] : m_instances)
+		const auto it = m_pageInstances.find(pageIndex);
+		if (it != m_pageInstances.end())
 		{
-			if (record.instance.pageIndex == pageIndex)
+			m_unloaded.reserve(m_unloaded.size() + it->second.size());
+			for (const uint64 id : it->second)
 			{
-				toRemove.push_back(id);
+				m_unloaded.emplace_back(pageIndex, id);
 			}
-		}
-
-		for (const uint64 id : toRemove)
-		{
-			RemoveInstance(id);
+			m_pageInstances.erase(it);
+			m_unloadingPages.insert(pageIndex);
 		}
 
 		if (rebuild)
 		{
 			RebuildDirtyCells();
 		}
+	}
+
+	bool InstancedFoliage::RemoveUnloaded(const size_t maxCount)
+	{
+		for (size_t count = 0; count < maxCount && !m_unloaded.empty(); ++count)
+		{
+			const auto [pageIndex, id] = m_unloaded.back();
+			m_unloaded.pop_back();
+
+			const auto it = m_instances.find(id);
+			if (it != m_instances.end() && it->second.instance.pageIndex == pageIndex)
+			{
+				RemoveInstance(id);
+			}
+		}
+
+		if (m_unloaded.empty())
+		{
+			m_unloadingPages.clear();
+		}
+
+		return !m_unloaded.empty();
 	}
 
 	void InstancedFoliage::Clear()
@@ -202,6 +229,9 @@ namespace mmo
 
 		m_cells.clear();
 		m_instances.clear();
+		m_pageInstances.clear();
+		m_unloaded.clear();
+		m_unloadingPages.clear();
 		m_dirtyCells.clear();
 		m_layers.clear();
 		m_meshCache.clear();
@@ -249,12 +279,18 @@ namespace mmo
 
 	bool InstancedFoliage::RebuildDirtyCells(const size_t maxCells)
 	{
-		if (m_dirtyCells.empty())
+		if (m_dirtyCells.empty() && m_unloaded.empty())
 		{
 			return false;
 		}
 
 		PROFILE_SCOPE("InstancedFoliage::RebuildDirtyCells");
+
+		constexpr size_t removalsPerStep = 512;
+		if (RemoveUnloaded(maxCells == std::numeric_limits<size_t>::max() ? maxCells : removalsPerStep))
+		{
+			return true;
+		}
 
 		for (size_t count = 0; count < maxCells && !m_dirtyCells.empty(); ++count)
 		{
@@ -297,7 +333,12 @@ namespace mmo
 		}
 
 		// Group this cell's instances by mesh so that each mesh can be batched on its own.
-		std::unordered_map<String, std::vector<uint64>> byMesh;
+		struct Placement
+		{
+			FoliageInstanceData data;
+			bool collides;
+		};
+		std::unordered_map<String, std::vector<Placement>> byMesh;
 		for (const uint64 id : cell.instanceIds)
 		{
 			const auto recordIt = m_instances.find(id);
@@ -305,10 +346,14 @@ namespace mmo
 			{
 				continue;
 			}
-			byMesh[recordIt->second.instance.meshName].push_back(id);
+
+			const InstancedFoliageInstance& instance = recordIt->second.instance;
+			Placement& placement = byMesh[instance.meshName].emplace_back();
+			placement.data.worldMatrix = BuildTransform(instance.position, instance.rotation, instance.scale);
+			placement.collides = instance.collides;
 		}
 
-		for (const auto& [meshName, ids] : byMesh)
+		for (const auto& [meshName, placements] : byMesh)
 		{
 			const MeshPtr mesh = GetMesh(meshName);
 			if (!mesh || mesh->GetSubMeshCount() == 0)
@@ -331,18 +376,9 @@ namespace mmo
 
 					auto chunk = std::make_shared<FoliageChunk>(layer, coord.x, coord.z, m_chunkSize);
 
-					for (const uint64 id : ids)
+					for (const Placement& placement : placements)
 					{
-						const auto recordIt = m_instances.find(id);
-						if (recordIt == m_instances.end())
-						{
-							continue;
-						}
-
-						const InstancedFoliageInstance& instance = recordIt->second.instance;
-						FoliageInstanceData data;
-						data.worldMatrix = BuildTransform(instance.position, instance.rotation, instance.scale);
-						chunk->AddInstance(data);
+						chunk->AddInstance(placement.data);
 					}
 
 					chunk->BuildBuffers(m_device);
@@ -379,21 +415,12 @@ namespace mmo
 					"FoliageCollision_" + meshName + "_" + std::to_string(coord.x) + "_" + std::to_string(coord.z),
 					mesh);
 
-				for (const uint64 id : ids)
+				for (const Placement& placement : placements)
 				{
-					const auto recordIt = m_instances.find(id);
-					if (recordIt == m_instances.end())
+					if (placement.collides)
 					{
-						continue;
+						collision->AddInstance(placement.data.worldMatrix);
 					}
-
-					const InstancedFoliageInstance& instance = recordIt->second.instance;
-					if (!instance.collides)
-					{
-						continue;
-					}
-
-					collision->AddInstance(BuildTransform(instance.position, instance.rotation, instance.scale));
 				}
 
 				if (collision->GetInstanceCount() > 0)

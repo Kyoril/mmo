@@ -39,6 +39,7 @@ namespace mmo
 		/// Content read ahead by Prefetch, waiting for its first OpenFile.
 		struct PrefetchedFile
 		{
+			/// Null if the consumer took it
 			std::shared_ptr<const String> content;
 			std::chrono::steady_clock::time_point time;
 		};
@@ -46,9 +47,12 @@ namespace mmo
 		/// Upper limit of prefetched content held in memory. Prefetching stops while it is reached.
 		constexpr size_t PrefetchByteLimit = 512 * 1024 * 1024;
 
-		/// Prefetched content not opened within this time is dropped. Streamed content is normally opened
-		/// within frames of its prefetch; this only bounds what a page that left again never asked for.
-		constexpr std::chrono::seconds PrefetchLifetime{ 180 };
+		AssetRegistry::PrefetchConsumer s_prefetchConsumer;
+
+		[[nodiscard]] size_t GetSize(const PrefetchedFile& file)
+		{
+			return file.content ? file.content->size() : 0;
+		}
 
 		/// Guards the prefetch state below. Never held while reading a file.
 		std::mutex s_prefetchLock;
@@ -114,21 +118,28 @@ namespace mmo
 			s_openedFiles.insert(filename);
 			if (const auto it = s_prefetched.find(filename); it != s_prefetched.end())
 			{
-				s_prefetchedBytes -= it->second.content->size();
+				s_prefetchedBytes -= GetSize(it->second);
 				s_prefetched.erase(it);
 			}
 		}
 
 		void StorePrefetched(const String& filename, std::shared_ptr<const String> content)
 		{
+			if (s_prefetchConsumer && s_prefetchConsumer(filename, content))
+			{
+				content = nullptr;
+			}
+
 			std::unique_lock lock{ s_prefetchLock };
 
 			const auto now = std::chrono::steady_clock::now();
 			for (auto it = s_prefetched.begin(); it != s_prefetched.end();)
 			{
-				if (now - it->second.time > PrefetchLifetime)
+				// Streamed content is normally opened within frames of its prefetch; this only bounds what a page that
+				// left again never asked for.
+				if (now - it->second.time > AssetRegistry::PrefetchLifetime)
 				{
-					s_prefetchedBytes -= it->second.content->size();
+					s_prefetchedBytes -= GetSize(it->second);
 					it = s_prefetched.erase(it);
 				}
 				else
@@ -143,8 +154,8 @@ namespace mmo
 				return;
 			}
 
-			s_prefetchedBytes += content->size();
-			s_prefetched.emplace(filename, PrefetchedFile{ std::move(content), now });
+			const auto it = s_prefetched.emplace(filename, PrefetchedFile{ std::move(content), now }).first;
+			s_prefetchedBytes += GetSize(it->second);
 		}
 
 		/// A file whose references are still to be prefetched.
@@ -351,11 +362,14 @@ namespace mmo
 
 			if (const auto it = s_prefetched.find(filename); it != s_prefetched.end())
 			{
-				++s_prefetchStats.hits;
+				s_prefetchedBytes -= GetSize(it->second);
 				std::shared_ptr<const String> content = std::move(it->second.content);
-				s_prefetchedBytes -= content->size();
 				s_prefetched.erase(it);
-				return std::make_unique<SharedMemoryStream>(std::move(content));
+				if (content)
+				{
+					++s_prefetchStats.hits;
+					return std::make_unique<SharedMemoryStream>(std::move(content));
+				}
 			}
 		}
 
@@ -426,6 +440,26 @@ namespace mmo
 		s_prefetched.clear();
 		s_prefetchedBytes = 0;
 		s_prefetchStats = {};
+	}
+
+	void AssetRegistry::SetPrefetchConsumer(PrefetchConsumer consumer)
+	{
+		s_prefetchConsumer = std::move(consumer);
+	}
+
+	void AssetRegistry::MarkOpened(const std::string& filename)
+	{
+		const String name = NormalizeFileName(filename);
+
+		std::unique_lock lock{ s_prefetchLock };
+		++s_prefetchStats.opens;
+		++s_prefetchStats.hits;
+		s_openedFiles.insert(name);
+		if (const auto it = s_prefetched.find(name); it != s_prefetched.end())
+		{
+			s_prefetchedBytes -= GetSize(it->second);
+			s_prefetched.erase(it);
+		}
 	}
 
 	bool AssetRegistry::WasOpened(const std::string& filename)

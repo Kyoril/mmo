@@ -30,6 +30,9 @@ namespace mmo
 		/// @param gpuMilliseconds Time the GPU worked on a recent frame, negative if unknown.
 		static void EndFrame(const RenderWindow& window, float frameSeconds, double cpuMilliseconds, double gpuMilliseconds);
 
+		/// @brief Returns how long the CPU worked on the last frame, without waiting for the display.
+		[[nodiscard]] static double GetLastCpuMilliseconds();
+
 		/// @brief Returns the factor the frame rate threshold applies on top of the player's render
 		///        scale, in [0.5, 1]. Always 1 while the threshold is off.
 		[[nodiscard]] static float GetDynamicRenderScale();

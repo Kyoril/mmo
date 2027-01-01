@@ -33,6 +33,9 @@ namespace mmo
 
 		AABB& GetLocalAABB() { return m_localBounds; }
 
+		/// @brief Whether any attached object can be drawn. @see MovableObject::IsDrawn
+		[[nodiscard]] bool HasDrawnObjects() const { return m_hasDrawnObjects; }
+
 		/// @brief Queues the attached objects that the camera sees.
 		/// @param camera The camera.
 		/// @param renderQueue The queue.
@@ -50,5 +53,7 @@ namespace mmo
 		AABB m_localBounds {};
 
 		Octree* m_octant { nullptr };
+
+		bool m_hasDrawnObjects { false };
 	};
 }

@@ -46,6 +46,13 @@ namespace mmo
 		/// @brief Returns whether the window is the one the player is using right now: in the
 		///        foreground and not minimized. Used to throttle the game while in the background.
 		[[nodiscard]] virtual bool HasFocus() const { return true; }
+
+		/// @brief Tells what the display made of the frames so far. A long frame is not seen as long as a finished one is
+		///        still waiting; what is seen is a refresh of the display without a new frame.
+		/// @param outFrames Receives how many frames were shown.
+		/// @param outRefreshes Receives how often the display was refreshed. Both only make sense as differences.
+		/// @return False if that is not known (right now).
+		virtual bool GetDisplayStatistics(uint32& outFrames, uint32& outRefreshes) const { return false; }
 	};
 
 	typedef std::shared_ptr<RenderWindow> RenderWindowPtr;

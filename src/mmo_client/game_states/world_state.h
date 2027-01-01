@@ -34,6 +34,7 @@
 #include "game_client/shard_crossfade.h"
 
 #include "base/id_generator.h"
+#include "base/spare_time_budget.h"
 #include "world_deserializer.h"
 #include "world_render_settings.h"
 #include "systems/movement_client.h"
@@ -837,6 +838,11 @@ namespace mmo
 
 		/// Blends zone environment profiles and produces the per-frame lighting and mood.
 		EnvironmentController m_environment;
+
+		/// Time per frame for finishing streamed content, and what the last frame did with it.
+		SpareTimeBudget m_streamingBudget;
+		double m_streamingMilliseconds { 0.0 };
+		bool m_isStreamingWorkLeft { false };
 
 		/// Gusting wind and fog noise scroll driven by the environment's wind settings.
 		WindSimulation m_wind;

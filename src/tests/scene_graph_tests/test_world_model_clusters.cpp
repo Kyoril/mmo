@@ -19,7 +19,9 @@
 #include "scene_graph/world_model_manager.h"
 #include "scene_graph/world_model_merge.h"
 
+#include <functional>
 #include <memory>
+#include <thread>
 #include <vector>
 
 using namespace mmo;
@@ -183,6 +185,57 @@ TEST_CASE("Cluster geometry can be built a group at a time", "[world_model_merge
 	const auto clusters = WorldModelInstance::PrewarmClusterGeometry(fixture.town, 1);
 	REQUIRE(clusters != nullptr);
 	CHECK(WorldModelInstance::PrewarmClusterGeometry(fixture.town) == clusters);
+}
+
+TEST_CASE("Cluster geometry is merged by the executor without holding up the caller", "[world_model_merge][clusters]")
+{
+	const TownFixture fixture;
+
+	std::vector<std::function<void()>> jobs;
+	WorldModelInstance::SetMergeExecutor([&jobs](std::function<void()> job) { jobs.push_back(std::move(job)); });
+
+	// Looking for the meshes of the two groups hands over the merge
+	bool isWaiting = false;
+	CHECK(WorldModelInstance::PrewarmClusterGeometry(fixture.town, 1, &isWaiting) == nullptr);
+	CHECK_FALSE(isWaiting);
+	CHECK(jobs.empty());
+	CHECK(WorldModelInstance::PrewarmClusterGeometry(fixture.town, 1, &isWaiting) == nullptr);
+	CHECK(isWaiting);
+	REQUIRE(jobs.size() == 1);
+
+	// Nothing to do until it is done, and it is handed over once only
+	CHECK(WorldModelInstance::PrewarmClusterGeometry(fixture.town, 5, &isWaiting) == nullptr);
+	CHECK(isWaiting);
+	CHECK(jobs.size() == 1);
+
+	std::shared_ptr<const void> clusters;
+	SECTION("The executor does it")
+	{
+		std::thread worker([job = std::move(jobs.front())]() { job(); });
+		worker.join();
+
+		for (int step = 0; step < 4 && !clusters; ++step)
+		{
+			clusters = WorldModelInstance::PrewarmClusterGeometry(fixture.town, 1, &isWaiting);
+			CHECK_FALSE(isWaiting);
+		}
+	}
+
+	SECTION("Who needs all of it at once does not wait for the executor")
+	{
+		clusters = WorldModelInstance::PrewarmClusterGeometry(fixture.town);
+		jobs.front()();
+	}
+
+	SECTION("A merge that never ran starts over without the executor")
+	{
+		WorldModelInstance::SetMergeExecutor(nullptr);
+		clusters = WorldModelInstance::PrewarmClusterGeometry(fixture.town);
+	}
+
+	CHECK(clusters != nullptr);
+	CHECK(WorldModelInstance::PrewarmClusterGeometry(fixture.town) == clusters);
+	WorldModelInstance::SetMergeExecutor(nullptr);
 }
 
 TEST_CASE("The top-level instance draws the outdoors of the whole tree per cluster cell", "[world_model_merge][clusters]")

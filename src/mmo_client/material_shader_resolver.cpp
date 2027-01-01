@@ -6,6 +6,7 @@
 #include <memory>
 
 #include "startup_error.h"
+#include "base/profiler.h"
 #include "graphics/material.h"
 #include "log/default_log_levels.h"
 #include "scene_graph/material_manager.h"
@@ -27,6 +28,8 @@ namespace mmo
 		s_refresher = std::make_unique<MaterialShaderRefresher>(dataPath);
 		MaterialManager::Get().SetPostLoadHook([](Material& material, const std::span<const uint8> fileBytes)
 		{
+			// Only development clients do this; players get cooked shaders
+			PROFILE_SCOPE("Load: Material shader check");
 			s_refresher->Refresh(material, fileBytes);
 		});
 	}
