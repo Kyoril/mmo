@@ -40,8 +40,13 @@ room volumes sees only the room and what its portals show, so three rules keep t
   model: terrain, foliage, loose models, creatures, effects, the lights outside and the sea, unless they reach into a room in
   view or a portal shows them. Set it only when every opening of the room has a portal, and on every room of the model: where
   a portal is missing, the opening shows the bare sky. The culling is off while a room without the flag is in view. The rooms
-  of the tunnel below the new city (`Models/Haven/Study/S2_Kg.hwmo`) carry it as well; the Falwyn inn and the Hollow Choir do
-  not, they have openings without a portal. Shadow maps are not limited, or the sun would shine into the cellars.
+  of the tunnel below the new city (`Models/Haven/Study/S2_Kg.hwmo`), of the Oakenshire inn, of the small farmhouse
+  (`HouseTest.hwmo`) and of the Hollow Choir carry it as well. Shadow maps are not limited, or the sun would shine into the
+  cellars.
+- **`AlwaysDraw` on a house that is one mesh.** The inn (`Oakenshire_Inn_001.hwmo`) is a single mesh, inside and outside. It
+  stays in the exterior group `Building` with `AlwaysDraw`, so it is drawn from inside as well, and `Interior` is a room with
+  volumes and a portal but without a mesh. The volumes follow the storeys and get narrower below the roof: one box up to the
+  ridge would reach out of the slopes, and a camera there would lose the world.
 
 `tools/tests/test_haven_rooms_data.py` checks this against the geometry and lists the models that may carry the flag.
 `tools/tests/test_haven_city_data.py` checks that no ground stands in the tunnel: its gates, stairs and halls need holes in

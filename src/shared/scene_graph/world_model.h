@@ -50,7 +50,9 @@ namespace mmo
             /// @brief This group is an interior/indoor group.
             Interior = 0x2000,
             
-            /// @brief This group always renders (ignores portal culling).
+            /// @brief This group always renders (ignores the portal culling of its own world model).
+            /// @details For a building whose walls are one mesh, seen from inside and outside: the mesh stays in an
+            ///          exterior group and is drawn from the building's rooms as well, whatever their portals show.
             AlwaysDraw = 0x10000,
             
             /// @brief Show skybox when inside this group.

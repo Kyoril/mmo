@@ -114,6 +114,7 @@ namespace mmo
     /// group and every group whose bounds are in view is a starting point instead. Groups that are
     /// not flagged interior and have no containment volumes never hold the eye: they are outdoor
     /// culling cells or props (a lantern), not rooms, and always take the second path.
+    /// Groups flagged AlwaysDraw are visible in any case, but open no way out by it.
     ///
     /// @param model The world model.
     /// @param modelToWorld Transform from model space to world space (the instance's node transform).
