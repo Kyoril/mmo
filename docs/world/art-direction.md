@@ -39,10 +39,6 @@ for models and textures as well as for the ground.
   steep ground beside it, at the same size and in world space, so that nobody sees where the model ends.
 - Moss lies softly on top of things. No hard stripes.
 - Nothing ends in the air: roots, trunks and rocks reach into the ground on every side, also on a slope.
-- **A wall is no wider than the face it covers.** An end that stands free beside the slope shows a flat cut side. Use a narrower
-  stone there or move it until both ends disappear in the land.
-- **Where carts, rails, stacks and houses stand, the ground is level.** On tilted ground one end of them floats. A yard is cut into
-  the slope, and the cut shows as bare earth or rock.
 
 ## Ground and plants
 
@@ -58,16 +54,6 @@ for models and textures as well as for the ground.
 - Flowers grow in patches of one kind, at edges and in clearings.
 - **No crossed cards for flowers and low plants.** Seen from above they form an X, and players look down on them all the
   time. Build small real shapes: single stalks, leaves and heads turned in all directions. Look at every plant from above.
-
-- **Regions change gradually towards their neighbours.** A dry region may be golden where it borders on the plains, but towards
-  Oakenshire it is green and wooded like Falwyn (user, 2027-01-01, about the Leeward Heath). Falwyn is a lush green wood: a region
-  that is dry from edge to edge looks like another country. Use the trees of the neighbour at the border and let them thin out.
-- **No seam between two regions.** Where both let their ground fade out to plain lawn, a smooth, straight band stays between
-  them that shows from above and from every hill. The ground goes on across the border: cushions, shade of the wood, moss and
-  dry grass reach over it in uneven patches that get fewer on the other side. No patch ends on the straight edge of a tile.
-  A bank between them never runs straight for long, and neither does a colour: where only one of the two regions has gold grass or
-  heather, it begins in bays and tongues, somewhere between 0 and 130 m behind the border. A ragged edge of 20 m is not enough, from
-  above it still reads as a line. Look at every finished border on the minimap, without the trees.
 
 ## Light
 
@@ -179,12 +165,6 @@ for models and textures as well as for the ground.
 - Caves and other enclosed places are world models, not holes in the terrain.
 - Places are connected by roads, paths and signposts; players travel on the ground.
 - PCG does the land, water, ways and forests. Landmarks and rooms are set by hand.
-- **A thing that lay in the ground shows how it came out of it.** Bones, ruins and wrecks do not lie in an untouched meadow: show
-  the dig with its cut edge, steps, spoil heaps and tools, or let the thing stick half in the ground (user, 2027-01-01, about the
-  dragon's skeleton). Ask of every find: how did it get here, who uncovered it, what is still buried?
-- **A model that stands for ground has the colour of the ground beside it** and runs out to nothing. Banks, rims and heaps that are
-  darker than the earth next to them or end like a cut brick look broken (user, 2027-01-01, about the banks round the same dig).
-  Measure both colours in a picture from above instead of judging by eye.
 
 ## Performance
 
