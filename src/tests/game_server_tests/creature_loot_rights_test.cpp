@@ -162,3 +162,72 @@ TEST_CASE_METHOD(LootRightsFixture, "Masking leaves a corpse without loot alone"
 
 	CHECK((creature->Get<uint32>(object_fields::Flags) & unit_flags::Lootable) == 0);
 }
+
+namespace
+{
+	/// Whether the field values sent to the given player advertise the corpse as lootable.
+	bool IsShownAsLootable(GameCreatureS& creature, const GamePlayerS& player)
+	{
+		creature.PrepareDynamicFieldsFor(player);
+		const bool shown = (creature.Get<uint32>(object_fields::Flags) & unit_flags::Lootable) != 0;
+		creature.ClearDynamicFields();
+		return shown;
+	}
+}
+
+// Owning the kill is not enough in a party: while it is another member's turn, the server refuses to
+// open a corpse that holds nothing but that member's items.
+TEST_CASE_METHOD(LootRightsFixture, "A corpse holding only another member's items is not shown as lootable", "[creature][loot_rights]")
+{
+	const auto designated = MakePlayer(71);
+	const auto other = MakePlayer(72);
+
+	const auto creature = MakeCreature();
+	auto loot = MakeLoot(creature->GetGuid(), { designated, other });
+	loot->SetLootMethod(loot_method::GroupLoot, 2);
+	loot->SetRoundRobinLooter(designated->GetGuid());
+	creature->SetUnitLoot(std::move(loot));
+
+	CHECK(IsShownAsLootable(*creature, *designated));
+	CHECK_FALSE(IsShownAsLootable(*creature, *other));
+}
+
+TEST_CASE_METHOD(LootRightsFixture, "A corpse stops being shown as lootable once only another member's items are left", "[creature][loot_rights]")
+{
+	const auto designated = MakePlayer(71);
+	const auto other = MakePlayer(72);
+	const auto creature = MakeCreature();
+
+	SECTION("the shared gold was taken")
+	{
+		auto loot = std::make_unique<LootInstance>(project.items, conditionMgr, creature->GetGuid(), &lootEntry, 5, 5,
+			std::vector<std::weak_ptr<GamePlayerS>>{ designated, other }, loot_method::GroupLoot, 0);
+		loot->SetLootMethod(loot_method::GroupLoot, 2);
+		loot->SetRoundRobinLooter(designated->GetGuid());
+		creature->SetUnitLoot(std::move(loot));
+		REQUIRE(IsShownAsLootable(*creature, *other));
+		creature->ClearFieldChanges();
+
+		creature->GetLoot()->TakeGold();
+	}
+
+	SECTION("the roll was won by somebody else")
+	{
+		// A threshold of 0 makes the item of the fixture one the party rolls on.
+		auto loot = MakeLoot(creature->GetGuid(), { designated, other });
+		loot->SetLootMethod(loot_method::GroupLoot, 0);
+		loot->SetRoundRobinLooter(designated->GetGuid());
+		loot->SetupGroupRollItems({ designated->GetGuid(), other->GetGuid() });
+		creature->SetUnitLoot(std::move(loot));
+		REQUIRE(IsShownAsLootable(*creature, *other));
+		creature->ClearFieldChanges();
+
+		creature->GetLoot()->SubmitRollVote(0, designated->GetGuid(), roll_vote::Need, "A");
+		creature->GetLoot()->SubmitRollVote(0, other->GetGuid(), roll_vote::Pass, "B");
+	}
+
+	// The flag itself did not change, so it has to be sent again for the client to learn of it.
+	CHECK(creature->IsFieldChanged(object_fields::Flags));
+	CHECK(IsShownAsLootable(*creature, *designated));
+	CHECK_FALSE(IsShownAsLootable(*creature, *other));
+}
