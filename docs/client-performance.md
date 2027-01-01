@@ -1,0 +1,34 @@
+# Client performance
+
+How the client's frame rate is measured, what keeps large towns fast, and what to look at when a place is slow.
+
+The goal: **60 fps on Low, if possible on Medium, on a laptop with integrated graphics** (reference: Ryzen AI 9 HX 370
+with Radeon 890M at 1920x1200). Haven is the hardest place: 364 world models, most of them in view from the bridge.
+
+## Measuring
+
+`tools/perf/run_route.ps1` starts a client, teleports the character from stop to stop, turns the camera once around it
+at each and writes one report per stop to `tools/perf/results/`. It measures uncapped, at native resolution and without
+dynamic resolution, because that would hide what a frame costs.
+
+```powershell
+# The whole route around Oakenshire, Briarwatch and Haven on Low
+powershell -File tools/perf/run_route.ps1 -Label low
+
+# Medium, only the stops in Haven
+powershell -File tools/perf/run_route.ps1 -Label medium -Set gxQuality=1 -Only haven
+
+# Running instead of standing: shows loading spikes
+powershell -File tools/perf/run_route.ps1 -Label run -Route falwyn_run
+
+# What a setting costs. The variants alternate, so heat and background load hit both
+powershell -File tools/perf/run_route.ps1 -Label occlusion -Only haven_bridge -Compare "on=gxOcclusionCulling:1","off=gxOcclusionCulling:0"
+```
+
+- Stops are in `tools/perf/routes/*.json`. One with `run` lets the character run ahead for that many seconds.
+- The character needs game master rights, the client has to be built with `MMO_WITH_DEV_COMMANDS`, in Release.
+- Processor and integrated graphics share one power budget, so the same build measures up to 15 % apart between two
+  runs. Judge small changes with `-Compare` only.
+- Look at `cpu` and `gpu` first. Lower resolution only helps if `gpu` is the larger one; dynamic resolution
+  (`gxTargetFpsEnabled`) covers that case. What the processor needs has to stay well below 16 ms by itself.
+- `low1` is the frame rate of the slowest 1 % of the frames, which is what stutter feels like.

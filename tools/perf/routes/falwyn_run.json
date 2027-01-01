@@ -1,0 +1,7 @@
+{
+	"stops": [
+		{"name": "run_oak_to_briar", "map": 0, "x": 101.5, "y": 4.6, "z": 500.5, "facing": 187, "run": 14},
+		{"name": "run_briar_to_haven", "map": 0, "x": -110, "y": 1.7, "z": 529, "facing": 214, "run": 14},
+		{"name": "run_haven_bridge", "map": 0, "x": -650, "y": 0.7, "z": 893, "facing": 257, "run": 14}
+	]
+}
