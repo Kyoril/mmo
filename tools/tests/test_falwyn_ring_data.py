@@ -15,6 +15,7 @@ Skips rather than fails when the data submodules are unavailable.
 
 import importlib
 import json
+import re
 import sys
 import unittest
 from contextlib import nullcontext
@@ -328,6 +329,15 @@ class FalwynRingTests(unittest.TestCase):
 				spots = [(i.mesh, round(i.position[0], 2), round(i.position[2], 2)) for i in page_plants(x, z)]
 				with self.subTest(page=f"{x}_{z}"):
 					self.assertLess(len(spots) - len(set(spots)), 100)  # a few on the border of two generators are fine
+
+	def test_the_grounds_find_their_grass_and_textures(self):
+		"""A ground names its grass models itself. When one is missing the client only logs an error and the land stays bald."""
+		grounds = sorted((ROOT / "data/client/Models/Terrain").glob("Ring_*.hmi"))
+		self.assertGreater(len(grounds), 5)
+		for ground in grounds:
+			named = set(re.findall(rb"(?:Models|Textures)/[\x20-\x7e]+?\.(?:hmsh|htex|hmat)", ground.read_bytes()))
+			with self.subTest(ground=ground.name):
+				self.assertEqual([], [name.decode() for name in named if not (ROOT / "data/client" / name.decode()).is_file()])
 
 	def test_no_way_ends_in_the_open(self):
 		"""A way leads to another way, to a place, to a yard where people work, to an old path or out of the ring."""

@@ -17,7 +17,7 @@ the regions, courses of roads and waters, bridges, fords and the plots for later
 | Kornland | 32 The Grainlands | west | field oaks, poplars along the road | `Ring_Kornland` | 8: warm and clear |
 | Seenland | 33 The Meres | south | willows, alders, reeds | `Ring_Seenland` | 9: fresh green, low mist over the water |
 | Silberhain | 34 Silvergrove | south-east | birches | `Ring_Silberhain` | 10: pale and still |
-| Windschatten | 35 Leeward Heath | east | pines bent by the wind, dry shrubs | `Ring_Windschatten` | 11: dry, far views, strong wind |
+| Windschatten | 35 Leeward Heath | east | groves of oaks in the west, gold grass and pines bent by the wind in the east | `Ring_Windschatten` | 11: far views, strong wind, green towards Oakenshire and golden towards the plains |
 
 The zones are children of Falwyn Forest (zone 1). The strips along the outer edge already belong to the neighbours
 (Whispering Woods, Dawnbreak Plains, Silvermere, Greenvale Forest, Valemarch), so the name on the screen and the light change
@@ -48,7 +48,7 @@ five groups of large mushrooms once hung in the air this way; `test_the_mushroom
 | The Sleeper | −1287 / 470 | walks 250 m towards the face of a giant |
 | Willow Mother, Lilies | −1221 / 2431 and the bays of both lakes | can cross the bays on the lily pads |
 | Torn Ground | 1350 / 1560 | looks up at the meadow that a spell tore out of the ground, see [The torn meadow](#the-torn-meadow) |
-| Dragon of the Heath | 1160 / 690 | passes between the ribs of a dragon |
+| Dragon of the Heath | 1160 / 690 | passes between the ribs of a dragon, see [The Dragon's Rest](#the-dragons-rest) |
 | Wind Gate | 1650 / 330 | passes through an arch on the way to the old fortress |
 
 Rules for another one: a road leads towards it, one sentence says why it stands there, it uses one family of materials,
@@ -65,7 +65,7 @@ are made for this one use, so do not build anything else from them.
 | Hand Scale | −1266 / 435, at the hand of the Sleeper | grain is weighed in the shade of the giant's fingers |
 | Bell Rack | −624 / −1209, before the Root Gate | you hang up your animal's bell before you enter the wood |
 | Jetty of Doors | −1224 / 2409, below the Willow Mother | the jetty is made of the doors of the drowned village |
-| Rib Forge | 1157 / 684, inside the dragon | a smith uses the ribs as a wind break |
+| Rib Forge | 1154 / 682, inside the dragon | a smith uses the ribs as a wind break, see [The Dragon's Rest](#the-dragons-rest) |
 | Sail Meadow | −1226 / 1018, crest west of Haven | Haven dries its sails here; the wind comes from the west-north-west |
 
 - `Ring road / Platz …` controls are the trodden ground of such a place. They are painted like a path and lead nowhere.
@@ -728,6 +728,166 @@ the Silberwand to a lookout (1445 / 1253, 84 m) over the crater, the floating me
 - **The zone ends behind the piece, not in it.** The border to Silvermere (zone 21) ran right behind the castle, so the spring lay in
   the dull light of the neighbour. The Silvergrove (34) now reaches to the end of the composed land (`wald/zone_sued.py`).
 
+## The Dragon's Rest
+
+The sample piece of the Leeward Heath (pages 33 and 34 / 32 and 33, x 982…1468, z 494…918). It replaces the first Dragon of the
+Heath and its Rib Forge: a few bones on flat ground.
+
+A dragon fell out of the sky here. It came from the east, tore a furrow of 450 m into the heath, and the earth piled up before its
+skull. The Oststraße takes the furrow because no wind blows in it. That explains the rest: it is green only where the wind does not
+come (the floor, the shore of the lake); on the heights grow gold grass, heather and pines that all bend to the east.
+
+| What | Where |
+|---|---|
+| Dragon, about 230 m from the skull to the tip of the tail, the road runs between its ribs | 1095…1322 / 690 |
+| Rib Forge, closed by a cloth between two ribs | 1154 / 682 |
+| Dragon lake, torn by the claw | 1184 / 748, level 26.1 m, 7.5 m deep |
+| Finger bones of the broken wing on the northern crest, seen from far away | 1190 / 604 |
+| The other wing in the heather of the southern heath | 1150 / 864 |
+| Mushroom stones, worn by the wind | 1306 / 572 |
+| Grove of old pines in the lee of the southern bank | 1306 / 786 |
+
+Ways: Heide Fluegelsteig over the northern crest to the wing, Heide Seeweg round the lake, Heide Hainweg from there to the grove. All
+start and end at the road.
+
+### The dig
+
+The bones did not always lie open. Over the centuries the earth slid back into the furrow until only the spine, the ribs and the wing
+stood out of the ground. Then people began to dig the dragon free, and they are not finished:
+
+| What | Where |
+|---|---|
+| Large pit round the skull, goes on along the southern ribs, 1.75 m deep, three ramps | 1071…1206 / 694…731 |
+| Two smaller pits round the northern ribs; the bay of the smith between them stays as it was | 1116…1138 / 676 and 1166…1207 / 674 |
+| Trench along the tail with boards against the bank and a tripod that lifts one vertebra after the other | 1247…1308 / 697…710 |
+| The end of the tail still sticks in the ground; pegs and strings mark the next stretch | 1302…1322 / 701 |
+| Spoil heaps where barrows can reach them, table with drawings and two cleaned bones beside the road | five heaps, 1108 / 683 |
+
+The king's road was not allowed to be interrupted. It runs through the middle at its old height, the pits lie to its left and right.
+
+`heide/grabung.py` holds the shape of the pits. The terrain is lowered (`delta`), but its grid of 4 m cannot show a cut edge, so each pit
+gets one mesh along its outline (`Dig_Rim_*`): thrown-up earth outside, the cut with turf, loam, pebbles and clay inside. It collides as
+it looks. The skeleton follows the new ground by itself because every bone asks for the height below it. Bare earth needs one ground
+material: tiles of the trail and of the lake's bed in the dig became ground of the heath, otherwise straight seams appear.
+
+The user found the first version broken: the banks were darker than the ground and ended like a cut brick. Now the tint of the two
+materials (`GT` in `heide/altholz.py`) is measured against the terrain in a picture from above, a bank gets narrower and lower over
+its last 7.5 m until it ends in a point, and planks lie only where a ramp is straight enough for both ends to touch.
+
+### How it is built
+
+- **Wind is a rule, not a decoration.** Gold or green, heather or meadow follow from the distance to the edge of the furrow. No plant
+  stands upright on the heights.
+- **Walls come out of the land.** 100 pieces of rock, their tops end at the height of the land behind them and take its gold
+  ground. Narrow pieces close what the large ones leave open. A piece whose front the slope would cover moves
+  forward until it stands free (`covered()`), one that comes within 2.7 m of a way moves along the wall or shrinks.
+- **The high grass takes its colour from the ground below it.** `Gold_*` uses the grass shader of the engine, so the blades need their
+  height in the alpha of the vertex colour. Without it whole clumps turn grey or black. They cast no shadow.
+- **The ground belongs to the whole region.** `Ring_Windschatten` got gold grass, ochre earth and rock. Ways outside the piece had
+  tiles with the brown ground of the trails, which now stood out as squares; they took the ground of the heath. Growing the ways again
+  brings the old tiles back, so `heide/wege.py` and `heide/ufer.py` run after it.
+- **New kinds of trees go to the end of the order in `RingLand`**, so nothing that stands already moves.
+
+Frame times at 2560 x 1440 on 2027-01-01, Ultra with fog, in ms (median of 3 rounds, all views in turns). Another game client ran on the
+same graphics card and took 30 to 45 % of it, so compare only within the table. The garden of nets in the Silvergrove is the measure: it
+took 9.9 ms on a free machine when Haven took 13.0.
+
+| View | garden of nets | northern heath | claw lake | crest | road before the skull |
+|---|---|---|---|---|---|
+| GPU | 17.0 | 16.5 | 13.7 | 14.0 | 11.3 |
+| CPU | 18.3 | 20.1 | 16.9 | 17.3 | 13.0 |
+
+The northern heath draws 9.6 million triangles, more than any other view measured so far. Most of its plants are high
+grass: thin out `Gold_*` first if something has to be saved there.
+
+A player walked the three ways and the Oststraße from z 1194 to x 1414 in the real client on 2027-01-01 without getting stuck.
+
+## The rest of the Leeward Heath
+
+The whole region round the Dragon's Rest (pages 33…36 / 31…34, x 642…2462, z −112…1306), built on 2027-01-01 from one plan
+(`wald_rest`). It replaces the blockout: trees in even rows on flat ground and four empty circles.
+
+The wind comes from the west, and it made the land. Beds of rock stand up like fallen books: a wall to the west, a long slope of grass
+to the east. One gate is blown through the longest of them. What people left tells how the dragon fell: it came from the east, melted the
+fortress on its rock, was hit by the great bolt-throwers on the field before the gate and came down half a mile further west in the
+furrow.
+
+**Green in the west, golden in the east.** Oakenshire and the plains lie on both sides of this region, so it changes from one to the
+other: west of about x 1250 the ground is green and oaks stand in groves, with gold grass only in small patches; then the gold takes over and
+the bent pines remain. `heide/gruen.py` holds this rule for the ground and the groves (control `HeathGrove`), both pieces ask it. The
+oaks have their own models (`heide/eichen.py`: `Oak_Grove_01`…`03`, `Oak_Young_01`/`02`, 2,600 triangles): the first try used the two
+trees of Oakenshire, and the smaller one of them (`Tree_01`) shows the sky through its crown from far away. The first version was golden everywhere; the user found that it did not fit Falwyn.
+
+| What | Where |
+|---|---|
+| Eastern range, two ridges with a pass for the king's road between them | x 2190, z −60…480, peak 166 m; x 1936…2106, z 752…1222, peak 150 m |
+| Iron ridge, border to the Eastwood | x 710…776, z 140…1016, 95 m |
+| Wind Wall with the Wind Gate | x 1640…1676, z 20…596; gate at 1655 / 331 |
+| Burnt fortress on the edge of its rock, upper and lower ward | 2010 / 124 (105 m) and 2070 / 142 (88 m) |
+| Old battlefield: three bolt-throwers, all aimed at the same piece of sky, and the stone for the fallen | 1556 / 384 |
+| Barrows, heads to the west | 1571 / 220 |
+| Riders' post: house, stable, pasture, lookout on the bank | 1586 / 948, pasture 1660 / 944, lookout 1572 / 848 |
+| Iron mine in the back of the ridge, wind smelters on its crest | 884 / 640 and 752 / 640 |
+| House on the Greystone Pass, cairns with poles along the way | 938 / 54 |
+| Crooked pine that the wind has laid over the way | 1206 / 174 |
+| Needles, worn to blades by the wind | 1768…1826 / 646…722 |
+
+### Ways
+
+| Way | From | To |
+|---|---|---|
+| Windheide Torweg | Oststraße 1473 / 709 | through the battlefield and the gate to the foot of the fortress |
+| Windheide Burgweg | Torweg 2022 / 374 | round the back of the rock into both wards |
+| Windheide Grenzweg | Burgweg 2096 / 320 | Oststraße 2149 / 659 |
+| Windheide Heideweg | pass road 902 / 104 | below the crooked pine to the battlefield |
+| Windheide Gräberpfad | Heideweg 1526 / 282 | barrows |
+| Windheide Mittelweg | wing of the dragon 1226 / 598 | Heideweg 1262 / 206 |
+| Windheide Passpfad | pass road 902 / 104 | Greystones, past the house on the pass |
+| Windheide Erzweg | pass road 947 / 640 | mine and smelters |
+| Windheide Postenweg, Hofweg | Oststraße 1502 / 713 | riders' post and on to the Silver Wall 1326 / 1041 |
+
+### How it is built
+
+- **The finished sample piece stays as it is.** A plan names finished neighbours that have no outline of their own (`THEIRS` in
+  `wald_rest`). Without it the rest levelled the furrow again, filled the pits and painted grass over the road; `heide/gleich.py`
+  compares both states.
+- **Tilted beds.** The land is a sum of beds: a line of points with heights, a wall towards the west, a slope of grass towards the east.
+  High ranges are two or three beds behind each other. Three large faces (`Wind_Wall_06…08`, 24 to 42 m high) stand where a step is
+  higher than 15 m; rows of small walls in front of a high mountain looked like stacked bricks from afar. Every wall is seated by its
+  foot and its back: no edge shows from above, and beside a way it is pulled forward until no earth looks through the stone.
+- **No wall hangs, no wall sticks out.** Three rules after the seating (`heide/walls.py`): a wall whose lowest stone stands over falling
+  ground at one flank turns, moves or reaches deeper (`rest`); a wall that is wider than the face it covers, so that one end stands free
+  and shows its flat side, moves into the slope or gives way to a narrower stone of the same height (`trim`); what that uncovers is closed
+  like every other gap. `heide/luft.py` and `heide/frei.py` list what is left.
+- **Level ground that people made** (wards, yards, the floor of the smelters) has a fixed height, and no rock may stand higher than it.
+  Where a ward is higher than its surroundings, it gets a face of rock like a bed. The rooms, ways and banks that are laid later can tilt
+  such a yard again, so the yards with buildings, rails or carts (`YARDS`) are levelled once more at the very end. `heide/schwebt.py`
+  lists every model set by hand whose foot does not stand on the ground.
+- **Walls of a castle step back from the brink** until their whole foot finds ground, up to 9 m into their ward.
+- **Gold and green.** Gold grass grows where the wind blows, green grass in the lee of the rock; the ground below has the same colour.
+- **Borders.** `heide/saum.py` runs after the land: on both sides of the border to the Nordwald and the Silver Grove it puts the shade of
+  the cushions, the shade of the wood and its moss into the rim where both pieces had faded out. `RIM` lets the heath's own relief run up to
+  its border. The bank in the north, 5 m high and straight for 1200 m, steps forward and back now (`heide/boeschung.py`: the ground is
+  taken from up to 20 m beside; the neighbour's plants and their records go up and down with it). Two causes of golden squares: tiles that
+  carried `Ring_Windschatten` since the blockout kept the paint of its old second layer (`old2` in `wald/land.py` takes it away), and
+  `heide/wege.py` gave way tiles of a neighbour the ground of the heath (they now get the neighbour's). The gold itself begins in
+  bays between 0 and 130 m behind the two borders (`inland` in `heide/gruen.py`). Gold on a tile with the ground of a brook
+  (`Ring_Bachbett`) is dark rock: `heide/ufer.py` keeps the two apart at the lake.
+- **Cutting a neighbour's area grows the whole neighbour again.** The generator `Ring / Silberhain 02` lost a strip to the heath and planted
+  the finished Silvergrove anew: birches stood on a path and on a viewpoint that had been cleared by hand. `heide/silber.py` brings the
+  committed plants back inside the area that is left, in the pages and in the record. Compare the plants of a neighbour with the committed
+  state after every cut.
+- **Stone is warm.** Field stones, cairns and hearths of the heath use `Ring_Heide_Forge`, the warm shade of its rock. The pale grey stones of
+  the other regions stood out like chalk. They lie in uneven heaps where they have a job, not in a row along a wall.
+- **Old wood is grey.** The war machines are made of the farms' timber without its red (`Ring_Heide_AltTimber`): a battlefield of
+  long ago does not look freshly built. Houses that are lived in keep the warm wood.
+- **The mine** is a yard cut into the back of the ridge. Its mouth lies out of the wind; the smelters stand on the crest with their
+  mouths to the west, because the wind is their bellows. The red ground is ore.
+- **A way and the yard it enters share one height.** The grade of a way is set by pins (`TRAILS`). A pin one metre too high beside the mine
+  left a cone of earth in front of its rocks, although every check was green: no check measures ground that hides the foot of a wall. Look
+  at the yard from the height of a player after every change to its way.
+- **Corners of earth over a rock** are cut off one by one (`NOSES` in `wald_rest`). Beside the gate a spike of grass looked over the wall.
+
 ## Cliffs
 
 All rock walls of the ring (Greycrown, Misty Gorge, Greystones, Silberwand, crater) were built again on 2026-12-31, because they were
@@ -868,6 +1028,20 @@ The rest of the Silvergrove on 2026-12-31, Ultra with grass and fog (median of 2
 | Castle, from the rest | 6.9 | 5.3 |
 | Basins, from the pond | 6.6 | 3.5 |
 
+The rest of the Leeward Heath on 2027-01-01, the same settings on a free machine (median of 3 rounds). The garden of nets took 10.1 and
+9.1 ms in this run, so the heath stays below Haven everywhere:
+
+| View | GPU | CPU |
+|---|---|---|
+| Mine yard, from the way | 11.0 | 5.7 |
+| Western edge beside Oakenshire, towards the iron ridge | 11.0 | 7.7 |
+| Foot of the eastern range | 8.7 | 4.4 |
+| Fortress, from the way below | 8.1 | 3.3 |
+| Wind Gate, from the battlefield | 6.9 | 5.5 |
+| Riders' post | 6.7 | 5.1 |
+| Eastern plain, towards the fortress | 6.5 | 3.0 |
+| Oststraße at the eastern border | 6.2 | 3.4 |
+
 ## Test rides
 
 On 2026-12-26 a scripted client rode along the ways with collision and real servers: the six main roads (14.6 km), the 14
@@ -880,6 +1054,10 @@ On 2026-12-31 the scripted client walked the 14 ways of the rest of the Silvergr
 east of the king's road through the castle, the ways of the farm, the castle and the spring, those of the academy, the Kammweg and
 the Bachpfad. All arrived, none got stuck, both new bridges carry. About 40 frames took longer than 33 ms, all of them below 80 ms and
 all from pages and plants being loaded. The walk showed what no picture had: the dull light at the spring and the black way at the lake.
+
+On 2027-01-01 it ran along the ten ways of the rest of the Leeward Heath and the Oststraße from the riders' post to the eastern plains at
+8 m/s, 6.2 km. All arrived. Where the Oststraße leaves the king's road it missed a point at the sharp bend and ran one round before it went
+on; nothing stood in its way. 39 frames took longer than 33 ms while it ran, the longest 98 ms, all from pages and plants being loaded.
 
 ## Cost for the world server
 
