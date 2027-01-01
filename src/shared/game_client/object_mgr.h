@@ -89,6 +89,11 @@ namespace mmo
 		
 		static std::shared_ptr<GameUnitC> GetSelectedObject();
 
+		/// @brief Gets the unit the selected unit has itself selected (the "targettarget" unit token).
+		/// @return nullptr if nothing is selected, the selected unit has no target, or one of the two is
+		///         not known to the client.
+		static std::shared_ptr<GameUnitC> GetTargetOfTarget();
+
 		static uint64 GetHoveredObjectGuid();
 
 		static std::shared_ptr<GameUnitC> GetHoveredUnit();
