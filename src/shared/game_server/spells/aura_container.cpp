@@ -1,6 +1,7 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include <algorithm>
+#include <cstdlib>
 
 #include "game_server/spells/aura_container.h"
 
@@ -613,6 +614,40 @@ namespace mmo
 
 			return AuraApplicationResult::Reject;
 		}
+	}
+
+	bool AuraContainer::YieldsToStrongerAura(const AuraContainer& other) const
+	{
+		if (static_cast<SpellStackingRule>(m_spell.stacking_rule()) != SpellStackingRule::UniquePerTarget ||
+			other.GetSpellId() != GetSpellId() ||
+			other.GetCasterId() == GetCasterId())
+		{
+			return false;
+		}
+
+		bool otherIsStronger = false;
+		for (const auto& effect : m_auras)
+		{
+			for (const auto& otherEffect : other.m_auras)
+			{
+				if (effect->GetEffect().index() != otherEffect->GetEffect().index())
+				{
+					continue;
+				}
+
+				// Reductions have negative base points
+				const int32 strength = std::abs(effect->GetBasePoints());
+				const int32 otherStrength = std::abs(otherEffect->GetBasePoints());
+				if (strength > otherStrength)
+				{
+					return false;
+				}
+
+				otherIsStronger = otherIsStronger || otherStrength > strength;
+			}
+		}
+
+		return otherIsStronger;
 	}
 
 	bool AuraContainer::HasSameBaseSpellId(const proto::SpellEntry& spell) const
