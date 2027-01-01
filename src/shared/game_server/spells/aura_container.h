@@ -30,7 +30,7 @@ namespace mmo
 	enum class SpellStackingRule : uint32_t
 	{
 		Default              = 0,  ///< Fallback: same-caster/same-spell overwrites, different-caster stacks unless OnlyOneStackTotal.
-		UniquePerTarget      = 1,  ///< Only one instance may exist on the target regardless of caster.
+		UniquePerTarget      = 1,  ///< Only one instance may exist on the target regardless of caster; a weaker cast of the same spell does not replace a stronger one.
 		UniquePerCaster      = 2,  ///< One instance per caster; a new cast from the same caster replaces the old one.
 		StackablePerCaster   = 3,  ///< Multiple instances from the same caster are allowed (fully stacking).
 		SingleTargetPerCaster = 4, ///< Caster may only have this aura on one target at a time; old target is evicted.
@@ -227,6 +227,12 @@ namespace mmo
 
 		/// Determines how the existing aura (other) should be handled when this aura is applied.
 		AuraApplicationResult ShouldOverwriteAura(const AuraContainer& other) const;
+
+		/// Whether another caster's aura of the same spell is stronger and has to stay in place of this one.
+		/// Only for spells that are unique per target (SpellStackingRule::UniquePerTarget).
+		/// @param other The aura which is already on the target.
+		/// @return true if an effect of the other aura is stronger than the same effect of this aura, and none is weaker.
+		bool YieldsToStrongerAura(const AuraContainer& other) const;
 
 		const proto::SpellEntry& GetSpell() const { return m_spell; }
 

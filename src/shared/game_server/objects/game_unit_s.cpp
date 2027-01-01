@@ -1441,6 +1441,15 @@ namespace mmo
 			}
 		}
 
+		// UniquePerTarget: a weaker aura does not replace the stronger one of another caster
+		if (std::any_of(m_auras.begin(), m_auras.end(), [&aura](const std::shared_ptr<AuraContainer>& existing)
+			{
+				return aura->YieldsToStrongerAura(*existing);
+			}))
+		{
+			return;
+		}
+
 		// Remove existing auras that this aura should overwrite
 		for (auto it = m_auras.begin(); it != m_auras.end();)
 		{
