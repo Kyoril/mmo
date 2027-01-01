@@ -4,6 +4,8 @@
 
 #include "graphics/display_settings.h"
 
+#include <algorithm>
+
 using namespace mmo;
 
 namespace
@@ -110,13 +112,14 @@ TEST_CASE("Dynamic resolution holds the target frame rate", "[display_settings]"
 {
 	DynamicResolutionController controller;
 
-	// Feeds a number of seconds worth of 10 ms frames with the given GPU and CPU time.
+	// Feeds a number of seconds worth of frames with the given GPU and CPU time. Returns whether the scale changed.
 	const auto feed = [&controller](const double seconds, const double gpuMs, const double cpuMs = 5.0)
 	{
 		bool changed = false;
-		for (double t = 0.0; t < seconds; t += 0.01)
+		const double frameSeconds = std::max(gpuMs, cpuMs) / 1000.0;
+		for (double t = 0.0; t < seconds; t += frameSeconds)
 		{
-			changed |= controller.Update(0.01, cpuMs, gpuMs);
+			changed |= controller.Update(frameSeconds, cpuMs, gpuMs);
 		}
 		return changed;
 	};
@@ -162,6 +165,53 @@ TEST_CASE("Dynamic resolution holds the target frame rate", "[display_settings]"
 
 		feed(2.1, 8.0);
 		CHECK(controller.GetScale() == 1.0f);
+	}
+
+	SECTION("Nothing changes while the target is held")
+	{
+		// Every step costs a visible hitch, and the player asked for a frame rate, not for headroom.
+		controller.SetTargetFps(60.0f);
+		CHECK_FALSE(feed(10.0, 16.5));
+		CHECK(controller.GetScale() == 1.0f);
+
+		// VSync turns a few slow frames into missed ones
+		bool changed = false;
+		for (int frame = 0; frame < 120; ++frame)
+		{
+			changed |= controller.Update(frame % 10 == 0 ? 2.0 / 60.0 : 1.0 / 60.0, 5.0, 14.5);
+		}
+		CHECK(changed);
+	}
+
+	SECTION("A raise that had to be taken back is tried again later and later")
+	{
+		controller.SetTargetFps(60.0f);
+		feed(1.1, 30.0);
+		REQUIRE(controller.GetScale() == Approx(0.9f));
+
+		// How long it takes until the scale goes up although a frame at 0.9 is cheap
+		const auto raise = [&controller]()
+		{
+			double seconds = 0.0;
+			while (controller.GetScale() < 1.0f)
+			{
+				controller.Update(0.01, 5.0, 8.0);
+				seconds += 0.01;
+			}
+			return seconds;
+		};
+
+		const double first = raise();
+		feed(1.2, 30.0);
+		REQUIRE(controller.GetScale() == Approx(0.9f));
+		const double second = raise();
+		CHECK(second > first * 1.5);
+
+		// Once a raise lasts, the next one comes as soon as the first
+		feed(15.0, 8.0);
+		feed(1.2, 30.0);
+		REQUIRE(controller.GetScale() == Approx(0.9f));
+		CHECK(raise() < first * 1.3);
 	}
 
 	SECTION("Disabling restores the full scale at once")

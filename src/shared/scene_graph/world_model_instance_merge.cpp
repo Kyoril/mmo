@@ -217,7 +217,7 @@ namespace mmo
 				Collect(*root, FlattenTransform{}, {});
 			}
 
-			/// @brief Does up to maxSteps more steps: a group to merge, a pair of buffers or a cell's meshes.
+			/// @brief Does up to maxSteps more steps: some meshes to merge, a pair of buffers or a cell's meshes.
 			///        Returns true once everything is done.
 			bool Step(const size_t maxSteps)
 			{
@@ -226,7 +226,11 @@ namespace mmo
 				{
 					if (m_nextWork < m_work.size())
 					{
-						MergeGroup(m_work[m_nextWork++]);
+						if (MergeMeshes(m_work[m_nextWork]))
+						{
+							++m_nextWork;
+							m_nextMesh = 0;
+						}
 						if (m_nextWork == m_work.size())
 						{
 							// Only needed while merging
@@ -303,16 +307,26 @@ namespace mmo
 				}
 			}
 
-			void MergeGroup(const Work& work)
+			/// Meshes of a group that are merged in one step. The walls of a whole town can be a single group.
+			static constexpr size_t MeshesPerStep = 16;
+
+			/// Merges the next meshes of a group. Returns true if it was the last of them.
+			bool MergeMeshes(const Work& work)
 			{
+				PROFILE_SCOPE("WMO: merge cluster meshes");
+
 				const WorldModelGroup* group = work.model->GetGroup(work.groupIndex);
 				if (!group)
 				{
-					return;
+					return true;
 				}
 
-				for (const WorldModelMeshRef& meshRef : group->GetMeshRefs())
+				const auto& meshRefs = group->GetMeshRefs();
+				const size_t end = std::min(m_nextMesh + MeshesPerStep, meshRefs.size());
+				while (m_nextMesh < end)
 				{
+					const WorldModelMeshRef& meshRef = meshRefs[m_nextMesh++];
+
 					// The same placements the per-group merge counts as merged (it gives them collision);
 					// the rest keep their own entities in the instance owning the group
 					if (!meshRef.visible || IsParticleSystemPath(meshRef.meshPath))
@@ -349,6 +363,8 @@ namespace mmo
 						WLOG("Could not merge mesh " << meshRef.meshPath << " completely into its world model cluster");
 					}
 				}
+
+				return end == meshRefs.size();
 			}
 
 			/// Whether every cell has its meshes.
@@ -358,6 +374,8 @@ namespace mmo
 			/// few draws per material, and by cell within one.
 			void PackCells()
 			{
+				PROFILE_SCOPE("WMO: pack clusters");
+
 				for (const auto member : { &Cell::structure, &Cell::detail })
 				{
 					std::map<String, std::vector<const MeshMergeBucket*>> buckets;
@@ -390,6 +408,8 @@ namespace mmo
 
 			void CreateCluster(const std::pair<int32, int32>& index, const Cell& cell)
 			{
+				PROFILE_SCOPE("WMO: create cluster");
+
 				WorldModelClusterGeometry::Cluster cluster;
 
 				const String name = "WorldModelCluster_" + std::to_string(m_rootKey) + "_" + std::to_string(index.first) + "_" + std::to_string(index.second);
@@ -426,6 +446,8 @@ namespace mmo
 			std::shared_ptr<WorldModelClusterGeometry> m_result;
 			std::vector<Work> m_work;
 			size_t m_nextWork = 0;
+			/// Next mesh of the group of m_nextWork
+			size_t m_nextMesh { 0 };
 			std::vector<WorldModelPtr> m_children;
 
 			/// Declared before the cells, whose accumulators read through it
@@ -826,10 +848,27 @@ namespace mmo
 
 		SceneNode& parent = m_parentNode ? *static_cast<SceneNode*>(m_parentNode) : scene.GetRootSceneNode();
 
+		// One test is enough for a house. What is larger than a cell can be hidden in part.
+		AABB size;
+		size.SetNull();
+		for (const auto& cluster : m_clusterGeometry->clusters)
+		{
+			for (const auto* meshes : { &cluster.structure, &cluster.detail })
+			{
+				for (const MeshPtr& mesh : *meshes)
+				{
+					size.Combine(mesh->GetBounds());
+				}
+			}
+		}
+		const Vector3 extents = size.IsNull() ? Vector3::Zero : size.GetExtents();
+		const bool isHidingAsWhole = 2.0f * std::max(extents.x, extents.z) <= WorldModelClusterSize;
+
 		for (size_t clusterIndex = 0; clusterIndex < m_clusterGeometry->clusters.size(); ++clusterIndex)
 		{
 			const auto& cluster = m_clusterGeometry->clusters[clusterIndex];
-			const std::shared_ptr<OcclusionVolume> occlusionVolume = scene.GetOcclusionCuller().CreateVolume();
+			const std::shared_ptr<OcclusionVolume> occlusionVolume = isHidingAsWhole ?
+				GetPartsOcclusionVolume(scene) : scene.GetOcclusionCuller().CreateVolume();
 
 			const auto addMesh = [&](const MeshPtr& mesh, const String& suffix, const bool isDetail)
 			{

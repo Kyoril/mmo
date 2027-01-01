@@ -128,13 +128,30 @@ namespace mmo
 		m_hasLastCameraPosition = true;
 		m_margin = MinMargin + (jumped ? 0.0f : distance * FramesOfDelay);
 
+		// The answers arrive in the order of the tests. Once one is missing there is no use in asking for those of
+		// the same frame or a later one, and asking in vain takes as long as getting an answer.
+		++m_frame;
+		uint32 missingAge = 0;
+
 		m_hiddenCount = 0;
-		ForEachVolume([this, jumped](const std::shared_ptr<OcclusionVolume>& volume)
+		ForEachVolume([this, jumped, &missingAge](const std::shared_ptr<OcclusionVolume>& volume)
 			{
-				uint64 pixels = 0;
-				while (volume->m_pendingTests > 0 && volume->m_tests[volume->m_oldestTest].query &&
-					volume->m_tests[volume->m_oldestTest].query->TryGetResult(pixels))
+				while (volume->m_pendingTests > 0)
 				{
+					const OcclusionVolume::PendingTest& test = volume->m_tests[volume->m_oldestTest];
+					const uint32 age = m_frame - test.frame;
+					if (!test.query || age <= missingAge)
+					{
+						break;
+					}
+
+					uint64 pixels = 0;
+					if (!test.query->TryGetResult(pixels))
+					{
+						missingAge = age;
+						break;
+					}
+
 					volume->FinishTest(pixels > 0);
 				}
 
@@ -173,6 +190,13 @@ namespace mmo
 			});
 
 		return m_selected;
+	}
+
+	OcclusionVolume::PendingTest& OcclusionCuller::StartTest(OcclusionVolume& volume) const
+	{
+		OcclusionVolume::PendingTest& test = volume.StartTest();
+		test.frame = m_frame;
+		return test;
 	}
 
 	bool OcclusionCuller::UploadBoxes(GraphicsDevice& device)
@@ -241,7 +265,7 @@ namespace mmo
 		uint32 firstIndex = 0;
 		for (const std::shared_ptr<OcclusionVolume>& volume : m_selected)
 		{
-			OcclusionVolume::PendingTest& test = volume->StartTest();
+			OcclusionVolume::PendingTest& test = StartTest(*volume);
 			if (!test.query)
 			{
 				test.query = device.CreateOcclusionQuery();

@@ -5,12 +5,32 @@
 #include "scene_graph/occlusion_culling.h"
 
 #include <algorithm>
+#include <memory>
 
 using namespace mmo;
 
 namespace
 {
 	const AABB s_house(Vector3(50.0f, 0.0f, -5.0f), Vector3(60.0f, 10.0f, 5.0f));
+
+	/// A query whose answer the test gives
+	class FakeQuery final : public OcclusionQuery
+	{
+	public:
+		void Begin() override {}
+		void End() override {}
+		bool TryGetResult(uint64& pixelCount) override
+		{
+			++asked;
+			pixelCount = pixels;
+			return done;
+		}
+		[[nodiscard]] bool HasPendingResult() const override { return !done; }
+
+		bool done { false };
+		uint64 pixels { 0 };
+		uint32 asked { 0 };
+	};
 
 	/// A frame in which the given volumes are in view. Returns whether the first of them is tested.
 	bool RenderFrame(OcclusionCuller& culler, const Vector3& camera, const std::vector<std::shared_ptr<OcclusionVolume>>& inView, const AABB& bounds = s_house)
@@ -100,6 +120,44 @@ TEST_CASE("A house that comes into the view is drawn whatever was known of it", 
 		CHECK_FALSE(RenderFrame(culler, Vector3(49.5f, 2.0f, 0.0f), { house }));
 		CHECK_FALSE(house->IsHidden());
 	}
+}
+
+TEST_CASE("The graphics card is not asked again for tests after one that is not done", "[occlusion_culling]")
+{
+	OcclusionCuller culler;
+	const auto first = culler.CreateVolume();
+	const auto second = culler.CreateVolume();
+
+	const auto startTest = [&culler](OcclusionVolume& volume)
+	{
+		auto query = std::make_unique<FakeQuery>();
+		FakeQuery* const result = query.get();
+		culler.StartTest(volume).query = std::move(query);
+		return result;
+	};
+
+	culler.BeginView(Vector3::Zero);
+	const auto firstOld = startTest(*first);
+	const auto secondOld = startTest(*second);
+	culler.BeginView(Vector3::Zero);
+	const auto firstNew = startTest(*first);
+	const auto secondNew = startTest(*second);
+
+	const uint32 asked = firstOld->asked + secondOld->asked;
+	firstOld->done = true;
+	secondOld->done = true;
+	culler.BeginView(Vector3::Zero);
+	CHECK(first->IsHidden());
+	CHECK(second->IsHidden());
+	CHECK(firstOld->asked + secondOld->asked == asked + 2);
+	CHECK(firstNew->asked + secondNew->asked == 1);
+
+	firstNew->pixels = 1;
+	firstNew->done = true;
+	secondNew->done = true;
+	culler.BeginView(Vector3::Zero);
+	CHECK_FALSE(first->IsHidden());
+	CHECK(second->IsHidden());
 }
 
 TEST_CASE("Boxes grow with the speed of the camera", "[occlusion_culling]")

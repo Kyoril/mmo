@@ -647,8 +647,9 @@ namespace mmo
         {
             const Matrix4 modelToWorld = m_parentNode ? m_parentNode->GetFullTransform() : Matrix4::Identity;
 
-            // A town has far more houses behind the camera than in front of it
-            const bool outOfView = !outsideView && !IsWorldModelInView(GetCullBounds(modelToWorld), cameraFrustum);
+            // A town has far more houses behind the camera or behind other houses than in front of it
+            const bool isHidden = m_partsOcclusionVolume && m_partsOcclusionVolume->IsHidden();
+            const bool outOfView = !outsideView && (isHidden || !IsWorldModelInView(GetCullBounds(modelToWorld), cameraFrustum));
             if (outOfView && m_culledOutOfView)
             {
                 return;

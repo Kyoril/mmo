@@ -570,8 +570,8 @@ namespace mmo
         ///        share their buffers, so all of them are in the space of the placement node.
         std::vector<MeshVisualization> m_clusterRenderables;
 
-        /// @brief Hides everything of this instance but the clusters, lights and particles while something else is in
-        ///        front of all of it. Every cluster has a volume of its own.
+        /// @brief Hides everything of this instance but lights and particles while something else is in front of all of
+        ///        it. The clusters of a model that is larger than a cell have a volume of their own each.
         std::shared_ptr<OcclusionVolume> m_partsOcclusionVolume;
 
         /// @brief Gets m_partsOcclusionVolume and creates it with the first call.

@@ -120,6 +120,8 @@ namespace mmo
 		m_targetFps = std::max(0.0f, fps);
 		m_slowWindows = 0;
 		m_fastWindows = 0;
+		m_raiseWindows = MinRaiseWindows;
+		m_raised = false;
 		ResetWindow();
 	}
 
@@ -150,10 +152,13 @@ namespace mmo
 
 		const double average = m_windowGpuMs / static_cast<double>(m_windowSamples);
 		const double cpuAverage = m_windowCpuMs / static_cast<double>(m_windowSamples);
+		const double frameAverage = m_windowSeconds * 1000.0 / static_cast<double>(m_windowSamples);
 		ResetWindow();
 
 		const double budget = 1000.0 / static_cast<double>(m_targetFps);
-		if (average > budget * 0.95 && average > cpuAverage * GpuBoundFactor)
+
+		// With VSync a single late frame in half a second is a fiftieth already
+		if (frameAverage > budget * 1.02 && average > budget * 0.8 && average > cpuAverage * GpuBoundFactor)
 		{
 			++m_slowWindows;
 			m_fastWindows = 0;
@@ -172,15 +177,27 @@ namespace mmo
 		// Snap to tenths so that repeated steps never accumulate float error.
 		const auto snap = [](const float scale) { return std::round(scale * 10.0f) / 10.0f; };
 
+		// A raise that lasted for ten seconds was right
+		if (m_raised && ++m_windowsSinceRaise >= 20)
+		{
+			m_raised = false;
+			m_raiseWindows = MinRaiseWindows;
+		}
+
 		// Drop quickly (one second too slow), recover slowly (two seconds of headroom).
 		if (m_slowWindows >= 2 && m_scale > MinScale)
 		{
 			m_scale = std::max(MinScale, snap(m_scale - Step));
 			m_slowWindows = 0;
+			if (m_raised)
+			{
+				m_raised = false;
+				m_raiseWindows = std::min(m_raiseWindows * 2, MaxRaiseWindows);
+			}
 			return true;
 		}
 
-		if (m_fastWindows >= 4 && m_scale < 1.0f)
+		if (m_fastWindows >= m_raiseWindows && m_scale < 1.0f)
 		{
 			m_fastWindows = 0;
 
@@ -191,6 +208,8 @@ namespace mmo
 			if (average * growth * growth < budget * 0.9)
 			{
 				m_scale = next;
+				m_raised = true;
+				m_windowsSinceRaise = 0;
 				return true;
 			}
 		}

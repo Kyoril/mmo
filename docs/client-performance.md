@@ -32,3 +32,24 @@ powershell -File tools/perf/run_route.ps1 -Label occlusion -Only haven_bridge -C
 - Look at `cpu` and `gpu` first. Lower resolution only helps if `gpu` is the larger one; dynamic resolution
   (`gxTargetFpsEnabled`) covers that case. What the processor needs has to stay well below 16 ms by itself.
 - `low1` is the frame rate of the slowest 1 % of the frames, which is what stutter feels like.
+
+## What keeps a large town fast
+
+| Mechanism | Where | Switch |
+|---|---|---|
+| **Occlusion culling**: after the solid objects are drawn, the graphics card tests the box around every house against the depth buffer. A house of which no pixel would be seen is left out until its box shows again. Boxes grow with the speed of the camera, shadows are not affected | `scene_graph/occlusion_culling.h` | `gxOcclusionCulling` |
+| **Merged town geometry**: the outdoor parts of a world model are merged per material and cell of 64 m. Cells share their buffers, so neighbouring cells of one material are one draw call | `scene_graph/mesh_merge.h`, `world_model_instance_merge.cpp` | |
+| **Shadow geometry**: a shadow needs no materials, so opaque parts of a model are drawn in one call | `AddShadowSubMeshes` | `gxModelShadowMerging` |
+| **Light tiles**: every pixel only looks at the lights that reach its part of the screen | `deferred_shading/light_tiles.h` | `gxLightTiles` |
+| **Fog shadow map** refreshed in slices over several frames | `deferred_shading/shadow_window.h` | |
+| **Depth prepass** only close to the camera, where it saves more than it costs | `deferred_renderer.cpp` | `gxDepthPrepassDistance` |
+| **Loading in steps**: terrain, water, merged geometry and objects of a page are set up over many frames, heavy parts on a worker | `world_deserializer.cpp`, `terrain/page.cpp` | |
+
+Rules for new code and content:
+
+- What is drawn with a house belongs to its occlusion volume (`MovableObject::SetOcclusionVolume`), otherwise it is
+  drawn behind every wall.
+- Nothing may be computed per building and frame that stays the same: 364 houses times a few microseconds is a
+  millisecond.
+- A material more on a house is a draw call more for every house of its kind in view. Share materials between houses.
+- Loading work on the main thread goes in steps of at most one or two milliseconds.

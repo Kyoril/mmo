@@ -281,13 +281,21 @@ namespace mmo
 		return result;
 	}
 
-	void RenderQueue::ProcessVisibleObject(MovableObject& movableObject, Camera& camera, bool onlyShadowCasters)
+	void RenderQueue::ProcessVisibleObject(MovableObject& movableObject, Camera& camera, const bool onlyShadowCasters, const bool isInView)
 	{
 		// The frustum first: it sorts out most objects, and only those with listeners have to hear of a camera
 		// that does not see them (the grid moves itself under it).
 		const AABB& worldBoundingBox = movableObject.GetWorldBoundingBox(true);
-		if (!movableObject.HasRenderingSignal() && !camera.IsVisible(worldBoundingBox))
+		if (!isInView && !movableObject.HasRenderingSignal() && !camera.IsVisible(worldBoundingBox))
 		{
+			return;
+		}
+
+		// Ahead of everything else that is asked about an object: in a town this applies to most of them
+		OcclusionVolume* const occlusionVolume = m_occlusionCulling ? movableObject.GetOcclusionVolume() : nullptr;
+		if (occlusionVolume && occlusionVolume->IsHidden() && movableObject.ShouldBeVisible())
+		{
+			occlusionVolume->Include(worldBoundingBox);
 			return;
 		}
 
@@ -310,13 +318,9 @@ namespace mmo
 			return;
 		}
 
-		if (OcclusionVolume* volume = m_occlusionCulling ? movableObject.GetOcclusionVolume() : nullptr)
+		if (occlusionVolume)
 		{
-			volume->Include(worldBoundingBox);
-			if (volume->IsHidden())
-			{
-				return;
-			}
+			occlusionVolume->Include(worldBoundingBox);
 		}
 
 		m_queueingShadowCasters = onlyShadowCasters;

@@ -46,6 +46,8 @@ namespace mmo
 			OcclusionQueryPtr query;
 			/// Answers for an older state than this one do not count any more.
 			uint32 state { 0 };
+			/// The frame of the OcclusionCuller in which the test was started.
+			uint32 frame { 0 };
 		};
 
 		/// @brief Starts a test and returns its entry. At most MaxPendingTests can be under way.
@@ -100,6 +102,9 @@ namespace mmo
 		/// @return The volumes to test, valid until the next call.
 		const std::vector<std::shared_ptr<OcclusionVolume>>& SelectTests(const Vector3& cameraPosition, size_t maxTests);
 
+		/// @brief Starts a test of a volume and returns its entry.
+		OcclusionVolume::PendingTest& StartTest(OcclusionVolume& volume) const;
+
 		/// @brief Tests volumes against the depth buffer that is bound. Changes shaders and depth states.
 		void Test(GraphicsDevice& device, const Camera& camera);
 
@@ -127,6 +132,7 @@ namespace mmo
 		float m_margin { 0.0f };
 		size_t m_hiddenCount { 0 };
 		size_t m_nextPhase { 0 };
+		uint32 m_frame { 0 };
 		/// Whether the device can count pixels. Without that, nothing is ever hidden.
 		bool m_supported { true };
 		VertexBufferPtr m_vertices;

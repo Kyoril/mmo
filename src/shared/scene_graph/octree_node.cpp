@@ -73,11 +73,13 @@ namespace mmo
 	}
 
 
-	void OctreeNode::AddToRenderQueue(Camera& camera, RenderQueue& renderQueue, bool onlyShadowCasters)
+	void OctreeNode::AddToRenderQueue(Camera& camera, RenderQueue& renderQueue, const bool onlyShadowCasters, const bool isInside)
 	{
+		// A single object has the bounds of the node, of which the caller knows that they are in view
+		const bool isInView = isInside || m_objectsByIndex.size() == 1;
 		for (MovableObject* object : m_objectsByIndex)
 		{
-			renderQueue.ProcessVisibleObject(*object, camera, onlyShadowCasters);
+			renderQueue.ProcessVisibleObject(*object, camera, onlyShadowCasters, isInView);
 		}
 	}
 

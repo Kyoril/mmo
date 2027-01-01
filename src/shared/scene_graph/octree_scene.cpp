@@ -462,7 +462,7 @@ namespace mmo
 
 			if (vis)
 			{
-				sn->AddToRenderQueue(camera, queue, onlyShadowCasters);
+				sn->AddToRenderQueue(camera, queue, onlyShadowCasters, v == aabb_visibility::Full);
 			}
 		}
 

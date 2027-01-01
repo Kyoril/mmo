@@ -96,7 +96,9 @@ namespace mmo
 	///        back once there is headroom again.
 	/// @remarks Fed with the CPU and the GPU time per frame, so a CPU-bound frame (where a lower resolution
 	///          would not help) never lowers the scale. The scale moves in coarse steps with hysteresis because
-	///          every change reallocates the render targets, which costs a frame of 30 to 45 ms.
+	///          every change reallocates the render targets, which costs a frame of 30 to 45 ms. For the same reason
+	///          nothing changes while the target is held, however little time is left, and a raise that had to be taken
+	///          back is tried again later and later.
 	class DynamicResolutionController final
 	{
 	public:
@@ -106,6 +108,10 @@ namespace mmo
 		static constexpr float Step = 0.1f;
 		/// How much longer than the CPU the GPU has to work before a lower resolution is worth it.
 		static constexpr double GpuBoundFactor = 1.1;
+		/// Half seconds with headroom after which the scale goes up again.
+		static constexpr uint32 MinRaiseWindows = 4;
+		/// The same after the last raises had to be taken back.
+		static constexpr uint32 MaxRaiseWindows = 64;
 
 	public:
 		/// @brief Sets the frame rate to hold. Zero or less disables the controller (scale 1).
@@ -139,5 +145,8 @@ namespace mmo
 
 		uint32 m_slowWindows = 0;
 		uint32 m_fastWindows = 0;
+		uint32 m_raiseWindows = MinRaiseWindows;
+		uint32 m_windowsSinceRaise = 0;
+		bool m_raised = false;
 	};
 }

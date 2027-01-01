@@ -306,7 +306,12 @@ namespace mmo
 
 		void Combine(const RenderQueue& other);
 
-		void ProcessVisibleObject(MovableObject& movableObject, Camera& camera, bool onlyShadowCasters);
+		/// @brief Queues an object if the camera sees it.
+		/// @param movableObject The object.
+		/// @param camera The camera.
+		/// @param onlyShadowCasters Whether to leave out what casts no shadow.
+		/// @param isInView Whether the object's bounds are known to be in the camera's frustum.
+		void ProcessVisibleObject(MovableObject& movableObject, Camera& camera, bool onlyShadowCasters, bool isInView = false);
 
 
 		RenderQueueGroupMap::iterator begin() { return m_groups.begin(); }
