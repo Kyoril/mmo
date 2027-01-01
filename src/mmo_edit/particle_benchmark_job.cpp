@@ -166,6 +166,8 @@ namespace mmo
 			DeferredRenderer renderer(gx, scene, width, height);
 			renderer.SetBloomQuality(2);
 
+			// The run asks for its own number of workers instead of the editor's.
+			TaskSystem::Get().Shutdown();
 			if (const uint32 workers = run.value("workers", 8u); workers > 0)
 			{
 				TaskSystem::Get().Initialize(workers);
@@ -276,6 +278,7 @@ namespace mmo
 
 			profiler.SetEnabled(false);
 			TaskSystem::Get().Shutdown();
+			TaskSystem::Get().Initialize();
 
 			ILOG("Particle benchmark: " << result.dump());
 			results.push_back(result);

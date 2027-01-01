@@ -10,6 +10,7 @@ using Path = std::filesystem::path;
 namespace mmo
 {
 	class EditorInstance;
+	class MaterialShaderRefresher;
 
 	class EditorHost
 	{
@@ -47,6 +48,9 @@ namespace mmo
 		virtual void SetActiveEditorInstance(EditorInstance* instance) = 0;
 
 		virtual void EditorInstanceClosed(EditorInstance& instance) = 0;
+
+		/// @brief Gets what keeps the shaders of materials up to date, or null.
+		virtual MaterialShaderRefresher* GetShaderRefresher() { return nullptr; }
 
 		virtual void InvalidateAssetPreview(const String& asset) = 0;
 

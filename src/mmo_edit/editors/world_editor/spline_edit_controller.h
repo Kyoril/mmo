@@ -3,6 +3,7 @@
 #pragma once
 
 #include "base/typedefs.h"
+#include "math/aabb.h"
 #include "math/matrix4.h"
 #include "math/path_spline.h"
 #include "math/vector3.h"
@@ -10,7 +11,7 @@
 #include <imgui.h>
 
 #include <functional>
-#include <string>
+#include <string_view>
 #include <vector>
 
 namespace mmo
@@ -41,8 +42,8 @@ namespace mmo
 			/// @brief Whether to draw direction chevrons along linear segments.
 			bool drawDirection = false;
 
-			/// @brief Optional label drawn next to the first point.
-			std::string label;
+			/// @brief Optional label drawn next to the first point. Only read during Draw.
+			std::string_view label;
 		};
 
 		/// @brief Returns the height to draw a point at for a world x/z.
@@ -69,10 +70,32 @@ namespace mmo
 	public:
 		/// @brief Draws all splines; the selected one with handles, and the tangent handles of the selected
 		///	       point of a curved spline (in and out in distinct colours; filled = manual, hollow = auto).
-		///	       Remembers the viewport for hit tests.
+		///	       Remembers the viewport and which splines were drawn for hit tests. Curved splines out of view
+		///	       or smaller than the minimum screen size are left out (never the selected one).
 		/// @param styles One style per spline (same order as splines).
 		void Draw(ImDrawList& drawList, const ImVec2& viewportMin, const ImVec2& viewportSize,
 			const std::vector<const PathSpline*>& splines, const std::vector<Style>& styles);
+
+		/// @brief Sets how large a curved spline must be on screen to be drawn and picked.
+		/// @param pixels Size in pixels, 0 for no limit.
+		void SetMinScreenSize(const float pixels) { m_minScreenSize = pixels; }
+
+		/// @brief Sets how near to the camera a curved spline must come to be drawn and picked.
+		/// @param distance Distance in metres, 0 for no limit.
+		void SetMaxDistance(const float distance) { m_maxDistance = distance; }
+
+		/// @brief Whether a box is in view, near enough and large enough on screen (see SetMaxDistance, SetMinScreenSize). Uses the viewport of
+		///	       the last Draw or BeginView.
+		[[nodiscard]] bool IsWorthDrawing(const AABB& bounds) const;
+
+		/// @brief Takes over the camera and viewport for projections and IsWorthDrawing. Draw does this itself.
+		void BeginView(const ImVec2& viewportMin, const ImVec2& viewportSize);
+
+		/// @brief Whether the last Draw drew the spline at the index. Hit tests ignore the others.
+		[[nodiscard]] bool WasDrawn(size_t splineIndex) const { return splineIndex >= m_drawn.size() || m_drawn[splineIndex]; }
+
+		/// @brief Number of splines the last Draw drew.
+		[[nodiscard]] size_t GetDrawnCount() const;
 
 		/// @brief Handles a click: grabs a tangent handle of the selected point (curved splines), selects a
 		///	       point (and starts dragging it), or with alt inserts a point into the segment under the
@@ -156,6 +179,27 @@ namespace mmo
 		void CancelDrag() { m_dragging = false; m_dragMoved = false; m_dragHandle = TangentHandle::None; }
 
 	private:
+		/// @brief The evaluated polyline of a curved spline, kept while the spline does not change.
+		struct CachedCurve
+		{
+			/// The spline the samples belong to.
+			PathSpline source;
+			/// The polyline; a closed one repeats its first point at the end.
+			std::vector<Vector3> samples;
+			/// Bounds of the polyline.
+			AABB bounds;
+		};
+
+		/// @brief Gets the evaluated polyline of the curved spline at the index, evaluating it again if it changed.
+		const CachedCurve& GetCurve(size_t splineIndex, const PathSpline& spline);
+
+		/// @brief Draws the polyline of a curved spline.
+		/// @param exact Whether to draw every sample instead of leaving out the ones a few pixels apart.
+		void DrawCurve(ImDrawList& drawList, const CachedCurve& curve, ImU32 color, float thickness, bool exact) const;
+
+		/// @brief Whether a screen position is inside the viewport or at most margin pixels outside of it.
+		[[nodiscard]] bool IsOnScreen(const ImVec2& position, float margin) const;
+
 		bool ProjectToScreen(const Vector3& worldPosition, ImVec2& screenPosition) const;
 
 		/// @brief The selected point of a curved selected spline, or null.
@@ -186,6 +230,17 @@ namespace mmo
 		bool m_dragging = false;
 		bool m_dragMoved = false;
 		TangentHandle m_dragHandle = TangentHandle::None;
+
+		float m_minScreenSize = 0.0f;
+
+		/// Distance in metres up to which curved splines are drawn, 0 for no limit.
+		float m_maxDistance = 0.0f;
+		/// Evaluated curves by spline index.
+		std::vector<CachedCurve> m_curves;
+		/// By spline index: whether the last Draw drew it.
+		std::vector<bool> m_drawn;
+		/// Pixels a length of one metre has on screen at a distance of one metre.
+		float m_pixelScale = 1.0f;
 
 		Matrix4 m_viewProj = Matrix4::Identity;
 		ImVec2 m_viewportMin{};
