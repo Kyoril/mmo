@@ -55,6 +55,12 @@ namespace mmo
             
             /// @brief Show skybox when inside this group.
             ShowSkybox = 0x40000,
+
+            /// @brief Every opening of this interior room has a portal, and the sea does not reach into it.
+            /// @details From such a room the world is seen through its portals only, so terrain, foliage, loose
+            ///          models, effects, lights and the sea are not drawn unless a portal shows them (see
+            ///          PortalInteriorView). An opening without a portal would show the bare sky instead.
+            Enclosed = 0x100000,
         };
     }
 

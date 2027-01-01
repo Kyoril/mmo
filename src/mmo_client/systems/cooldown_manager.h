@@ -63,6 +63,16 @@ namespace mmo
 		/// @return Remaining time in seconds, or 0 if no cooldown.
 		[[nodiscard]] float GetCooldownRemaining(uint32 spellId) const;
 
+		/// @brief Gets the remaining time of the spell's individual cooldown, ignoring the global cooldown.
+		/// @param spellId The spell ID.
+		/// @return Remaining time in seconds, or 0 if the individual cooldown is not running.
+		[[nodiscard]] float GetOwnCooldownRemaining(uint32 spellId) const;
+
+		/// @brief Gets the total duration of the spell's individual cooldown, ignoring the global cooldown.
+		/// @param spellId The spell ID.
+		/// @return Duration in seconds, or 0 if the individual cooldown is not running.
+		[[nodiscard]] float GetOwnCooldownDuration(uint32 spellId) const;
+
 		/// @brief Checks if a spell is on cooldown.
 		/// @param spellId The spell ID.
 		/// @return True if the spell is on cooldown.

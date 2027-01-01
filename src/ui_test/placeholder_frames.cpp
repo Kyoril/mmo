@@ -5,6 +5,8 @@
 #include "frame_ui/default_renderer.h"
 #include "frame_ui/frame_mgr.h"
 
+#include "mmo_client/ui/cooldown_frame.h"
+
 #include "luabind/luabind.hpp"
 
 namespace mmo
@@ -36,7 +38,7 @@ namespace mmo
 			});
 		frameMgr.RegisterFrameFactory("Cooldown", [](const std::string& name)
 			{
-				return std::make_shared<PlaceholderCooldownFrame>(name);
+				return std::make_shared<CooldownFrame>(name);
 			});
 		frameMgr.RegisterFrameFactory("Minimap", [](const std::string& name)
 			{
@@ -69,8 +71,8 @@ namespace mmo
 				.def("SetUnit", &PlaceholderUnitModelFrame::SetUnit)),
 
 			luabind::scope(
-				luabind::class_<PlaceholderCooldownFrame, Frame>("CooldownFrame")
-				.def("SetProgress", &PlaceholderCooldownFrame::SetProgress)
-				.def("GetProgress", &PlaceholderCooldownFrame::GetProgress)));
+				luabind::class_<CooldownFrame, Frame>("CooldownFrame")
+				.def("SetProgress", &CooldownFrame::SetProgress)
+				.def("GetProgress", &CooldownFrame::GetProgress)));
 	}
 }

@@ -302,6 +302,7 @@ namespace mmo
 
 		// Cache frustum planes for efficient culling
 		CachedFrustumPlanes cachedPlanes(camera);
+		const PortalInteriorView* interiorView = GetEnclosedView(camera);
 
 		// Gather all visible lights using cached frustum planes
 		for (const auto& [name, light] : lights)
@@ -343,6 +344,11 @@ namespace mmo
 				if (!cachedPlanes.IsVisible(lightBounds))
 				{
 					continue;  // Light is outside the view frustum
+				}
+
+				if (interiorView && !interiorView->CanSee(lightBounds))
+				{
+					continue;  // Light reaches nothing that is seen from inside the rooms
 				}
 
 				if (info.type == LightType::Point)
@@ -444,6 +450,19 @@ namespace mmo
 		if (v == aabb_visibility::None)
 		{
 			return;
+		}
+
+		// From inside enclosed rooms most of the world is out of sight, whatever the frustum says. The root
+		// also holds the nodes outside the octree, so it is never culled.
+		const PortalInteriorView* interiorView = queue.GetInteriorView();
+		if (interiorView && &octant != m_octree.get())
+		{
+			AABB box;
+			octant.GetCullBounds(box);
+			if (!interiorView->CanSee(box))
+			{
+				return;
+			}
 		}
 
 		// Add stuff to be rendered

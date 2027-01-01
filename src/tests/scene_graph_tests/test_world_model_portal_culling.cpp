@@ -232,6 +232,87 @@ TEST_CASE("Portal culling reports what a room shows of the outside", "[world_mod
 	CHECK_FALSE(view.eyeInInterior);
 }
 
+TEST_CASE("An enclosed view shows the rooms in view and what the way out frames", "[world_model_portal_culling]")
+{
+	// Two rooms in a row, the second with a two units wide door to the outside
+	WorldModel model;
+	const size_t first = AddRoom(model, -20.0f, 0.0f);
+	const size_t second = AddRoom(model, 0.0f, 20.0f);
+	const size_t outside = model.GetGroupCount();
+	model.AddGroup().SetFlags(WorldModelGroupFlags::Exterior);
+	AddPortal(model, 0.0f, 0.0f, 4.0f, first, second);
+	AddPortal(model, 20.0f, 0.0f, 2.0f, second, outside);
+
+	const auto boxAt = [](const Vector3& center) { return AABB(center - Vector3::UnitScale, center + Vector3::UnitScale); };
+	const AABB inFirst = boxAt(Vector3(-15.0f, 2.0f, 8.0f));
+	const AABB inSecond = boxAt(Vector3(10.0f, 2.0f, -8.0f));
+	const AABB inFrontOfTheDoor = boxAt(Vector3(60.0f, 2.0f, 0.0f));
+	const AABB besideTheDoor = boxAt(Vector3(60.0f, 2.0f, 40.0f));
+	const AABB aboveTheRoof = boxAt(Vector3(10.0f, 30.0f, 0.0f));
+
+	PortalInteriorView view;
+	std::vector<int32> groups;
+	const Vector3 eye(-10.0f, 2.0f, 0.0f);
+
+	SECTION("Rooms without the flag leave the world alone")
+	{
+		model.GetGroup(first)->SetFlags(WorldModelGroupFlags::Interior | WorldModelGroupFlags::Enclosed);
+		CollectVisiblePortalGroups(model, Matrix4::Identity, LookAlongX(eye, 1.0f), groups, &view);
+
+		// The second room is in view and may have openings nobody made a portal for
+		CHECK(view.eyeInInterior);
+		CHECK_FALSE(view.enclosed);
+		CHECK(view.CanSeeOutside());
+		CHECK(view.CanSee(besideTheDoor));
+		CHECK(view.CanSee(aboveTheRoof));
+	}
+
+	SECTION("Enclosed rooms show the world through the door only")
+	{
+		model.GetGroup(first)->SetFlags(WorldModelGroupFlags::Interior | WorldModelGroupFlags::Enclosed);
+		model.GetGroup(second)->SetFlags(WorldModelGroupFlags::Interior | WorldModelGroupFlags::Enclosed);
+		CollectVisiblePortalGroups(model, Matrix4::Identity, LookAlongX(eye, 1.0f), groups, &view);
+
+		CHECK(view.enclosed);
+		CHECK(view.CanSeeOutside());
+		CHECK(view.CanSee(inFirst));
+		CHECK(view.CanSee(inSecond));
+		CHECK(view.CanSee(inFrontOfTheDoor));
+		CHECK_FALSE(view.CanSee(besideTheDoor));
+		CHECK_FALSE(view.CanSee(aboveTheRoof));
+		CHECK_FALSE(view.CanSee(AABB()));
+
+		// Looking away from the door: neither the second room nor the outside
+		CollectVisiblePortalGroups(model, Matrix4::Identity, LookAlongX(eye, -1.0f), groups, &view);
+		CHECK(view.enclosed);
+		CHECK_FALSE(view.CanSeeOutside());
+		CHECK(view.CanSee(inFirst));
+		CHECK_FALSE(view.CanSee(inSecond));
+		CHECK_FALSE(view.CanSee(inFrontOfTheDoor));
+	}
+
+	SECTION("Nothing is hidden from an eye outside")
+	{
+		model.GetGroup(first)->SetFlags(WorldModelGroupFlags::Interior | WorldModelGroupFlags::Enclosed);
+		model.GetGroup(second)->SetFlags(WorldModelGroupFlags::Interior | WorldModelGroupFlags::Enclosed);
+		CollectVisiblePortalGroups(model, Matrix4::Identity, LookAlongX(Vector3(30.0f, 2.0f, 0.0f), -1.0f), groups, &view);
+		CHECK_FALSE(view.enclosed);
+		CHECK(view.CanSee(aboveTheRoof));
+	}
+
+	SECTION("The rooms follow the world model's transform")
+	{
+		model.GetGroup(first)->SetFlags(WorldModelGroupFlags::Interior | WorldModelGroupFlags::Enclosed);
+		const Vector3 offset(500.0f, 0.0f, 300.0f);
+		Matrix4 modelToWorld = Matrix4::Identity;
+		modelToWorld.SetTrans(offset);
+		CollectVisiblePortalGroups(model, modelToWorld, LookAlongX(eye + offset, -1.0f), groups, &view);
+		CHECK(view.enclosed);
+		CHECK(view.CanSee(AABB(inFirst.min + offset, inFirst.max + offset)));
+		CHECK_FALSE(view.CanSee(inFirst));
+	}
+}
+
 TEST_CASE("Portal culling outside every room draws the rooms in view", "[world_model_portal_culling]")
 {
 	WorldModel model;

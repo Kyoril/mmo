@@ -43,6 +43,7 @@ local function item(index, quality)
 	function object:GetStackCount() return index == 3 and 4 or 1 end
 	function object:GetQuality() return quality end
 	function object:IsUsable() return true end
+	function object:GetSpell() return nil end
 	return object
 end
 local equipment = { [65284] = item(1, 3), [65295] = item(2, 3), [65296] = item(9, 3), [65285] = item(3, 1), [65287] = item(8, 2), [65294] = item(10, 2) }

@@ -35,7 +35,17 @@ room volumes sees only the room and what its portals show, so three rules keep t
   "Derive Room Volumes" or `--derive-rooms` on these houses: it follows the 4 m floor tiles, which reach through the walls.
 - **A portal for every opening**: doors, windows without a pane, open bays. Window glass is opaque and needs none.
 
-`tools/tests/test_haven_rooms_data.py` checks this against the geometry.
+- **`Enclosed` on the room group.** Being inside a room has always hidden the other world models. With this flag
+  (`WorldModelGroupFlags::Enclosed`, checkbox "Enclosed" in the world model editor) it also hides everything that is no world
+  model: terrain, foliage, loose models, creatures, effects, the lights outside and the sea, unless they reach into a room in
+  view or a portal shows them. Set it only when every opening of the room has a portal, and on every room of the model: where
+  a portal is missing, the opening shows the bare sky. The culling is off while a room without the flag is in view. The rooms
+  of the tunnel below the new city (`Models/Haven/Study/S2_Kg.hwmo`) carry it as well; the Falwyn inn and the Hollow Choir do
+  not, they have openings without a portal. Shadow maps are not limited, or the sun would shine into the cellars.
+
+`tools/tests/test_haven_rooms_data.py` checks this against the geometry and lists the models that may carry the flag.
+`tools/tests/test_haven_city_data.py` checks that no ground stands in the tunnel: its gates, stairs and halls need holes in
+terrain page `30_34`.
 
 ## The banks before Haven
 

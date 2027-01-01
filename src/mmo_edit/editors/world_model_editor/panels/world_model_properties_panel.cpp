@@ -77,6 +77,24 @@ namespace mmo
 			group->SetFlags(flags);
 		}
 
+		bool isEnclosed = (flags & static_cast<uint32>(WorldModelGroupFlags::Enclosed)) != 0;
+		if (ImGui::Checkbox("Enclosed", &isEnclosed))
+		{
+			if (isEnclosed)
+			{
+				flags |= static_cast<uint32>(WorldModelGroupFlags::Enclosed);
+			}
+			else
+			{
+				flags &= ~static_cast<uint32>(WorldModelGroupFlags::Enclosed);
+			}
+			group->SetFlags(flags);
+		}
+		if (ImGui::IsItemHovered())
+		{
+			ImGui::SetTooltip("Every opening of this interior room has a portal: from inside, the world is drawn only where a portal shows it");
+		}
+
 		bool showSkybox = (flags & static_cast<uint32>(WorldModelGroupFlags::ShowSkybox)) != 0;
 		if (ImGui::Checkbox("Show Skybox", &showSkybox))
 		{

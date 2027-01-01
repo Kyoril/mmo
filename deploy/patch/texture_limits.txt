@@ -38,6 +38,8 @@
 2048 Textures/FalwynPlains/Village/Lamppost/T_lamppost_BaseColor.htex
 2048 Textures/FalwynPlains/Village/Lamppost/T_lamppost_Normal.htex
 2048 Textures/FalwynPlains/Village/Wallpaper01/T_wallpaper_01_BaseColor.htex
+2048 Textures/Haven/T_Haven_Mauer_D.htex
+2048 Textures/Haven/T_Haven_Mauer_N.htex
 2048 Textures/Sky/T_CloudLayer03.htex
 
 # Stored without smaller mip levels, so there is nothing to fall back to. Import them again to shrink them.
