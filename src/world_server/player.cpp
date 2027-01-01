@@ -3030,7 +3030,7 @@ namespace mmo
 				if (fallDamage > 0)
 				{
 					// Apply fall damage as physical damage with no instigator
-					const uint32 actualDamage = m_character->Damage(fallDamage, static_cast<uint32>(DamageSchool::Physical), nullptr, damage_type::PhysicalAbility);
+					const uint32 actualDamage = m_character->Damage(fallDamage, static_cast<uint32>(DamageSchool::Physical), nullptr, damage_type::Environmental);
 
 					// Send environmental damage log to the client
 					m_character->EnvironmentalDamageLog(m_character->GetGuid(), actualDamage, environmental_damage_type::Fall);
