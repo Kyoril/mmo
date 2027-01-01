@@ -152,6 +152,14 @@ namespace mmo
 		/// @brief Sets the geometry for shadow maps. Adding or removing a sub mesh drops it again.
 		void SetSkinnedShadowGeometry(std::unique_ptr<SkinnedShadowGeometry> geometry);
 
+		/// @brief Adds a part that is only drawn into shadow maps, in place of all parts flagged with
+		///        SubMesh::SetInShadowSubMesh. Not saved with the mesh.
+		/// @return The part. It needs vertices of its own.
+		SubMesh& CreateShadowSubMesh();
+
+		/// @brief Gets the parts that are only drawn into shadow maps.
+		[[nodiscard]] const SubMeshList& GetShadowSubMeshes() const { return m_shadowSubMeshes; }
+
 		AABBTree& GetCollisionTree() { return m_collisionTree; }
 
 		/// @brief Gets the looping positional sounds every placement of this mesh plays.
@@ -185,6 +193,7 @@ namespace mmo
 		AABBTree m_collisionTree {};
 		std::vector<MeshSoundEmitter> m_soundEmitters;
 		std::unique_ptr<SkinnedShadowGeometry> m_skinnedShadowGeometry;
+		SubMeshList m_shadowSubMeshes;
 	};
 
 	typedef std::shared_ptr<Mesh> MeshPtr;

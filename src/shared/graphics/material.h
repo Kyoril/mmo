@@ -547,7 +547,8 @@ namespace mmo
 		bool m_bufferLayoutDirty[3] { true, true, true };
 		bool m_bufferDataDirty[3] { true, true, true };
 		ConstantBufferPtr m_parameterBuffers[3]{ nullptr, nullptr, nullptr };
-		std::map<String, TexturePtr> m_textureParamTextures;
+		/// The textures of m_textureParameters, in the same order: every draw with another material binds them.
+		std::vector<TexturePtr> m_textureParamTextures;
 
 		/// Data-driven terrain foliage definitions (serialized via the MFOL chunk, v0.6+).
 		std::vector<MaterialFoliageEntry> m_foliage;

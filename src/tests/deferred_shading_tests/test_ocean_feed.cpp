@@ -70,3 +70,25 @@ TEST_CASE("Ocean feed gives a recreated ocean pass its mask at once", "[ocean]")
 	CHECK(after.surface.maskOriginZ == Approx(-180.0f));
 	CHECK(after.surface.maskTexelSize == Approx(4.0f));
 }
+
+TEST_CASE("Ocean feed makes a later mask in the background and places it once it is there", "[ocean]")
+{
+	OceanFeed<FakeTerrain> feed(4.0f);
+	FakeTerrain terrain;
+	FakeOceanPass pass;
+	feed.Update(pass, &terrain, Vector3(10.0f, 0.0f, 20.0f), OceanSettings());
+	REQUIRE(pass.uploads == 1);
+
+	// Far enough for a new window. The old mask stays where it is until the new one is uploaded.
+	const Vector3 farAway(1010.0f, 0.0f, 20.0f);
+	feed.Update(pass, &terrain, farAway, OceanSettings());
+	CHECK(pass.uploads == 1);
+	CHECK(pass.surface.maskOriginX == Approx(-90.0f));
+
+	feed.Update(pass, &terrain, farAway, OceanSettings());
+	CHECK(pass.uploads == 2);
+	CHECK(pass.surface.maskOriginX == Approx(910.0f));
+
+	feed.Update(pass, &terrain, farAway, OceanSettings());
+	CHECK(pass.uploads == 2);
+}

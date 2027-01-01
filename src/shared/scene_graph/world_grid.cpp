@@ -21,7 +21,7 @@ namespace mmo
 		m_scene.GetRootSceneNode().AddChild(*m_sceneNode);
 		m_sceneNode->AttachObject(*m_renderObject);
 
-		m_gridRendering = m_renderObject->objectRendering.connect(this, &WorldGrid::BeforeGridRendering);
+		m_gridRendering = m_renderObject->GetRenderingSignal().connect(this, &WorldGrid::BeforeGridRendering);
 
 		SetupGrid();
 	}

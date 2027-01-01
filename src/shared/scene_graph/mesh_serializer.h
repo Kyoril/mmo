@@ -21,7 +21,8 @@ namespace io
 namespace mmo
 {
 	class Mesh;
-	
+	struct MeshMergeGeometry;
+
 	namespace mesh_version
 	{
 		enum Type
@@ -236,4 +237,12 @@ namespace mmo
 	/// @param out_recipe Receives the recipe when the result is Read.
 	/// @return Whether the recipe was absent, read, or present but unreadable.
 	collision_recipe_read::Type ReadMeshCollisionRecipe(io::Reader& reader, CollisionRecipe& out_recipe);
+
+	/// @brief Scans a serialized mesh for the vertices and indices of its sub meshes.
+	/// @details For everything that needs the geometry of a mesh on the processor: asking the graphics device for it
+	///          means waiting until it has worked off all frames under way.
+	/// @param reader Reader positioned at the start of the mesh file.
+	/// @param out_geometry Receives one entry per sub mesh, in the order MeshDeserializer creates them.
+	/// @return False for files that share vertices between sub meshes or are older than that, and for damaged ones.
+	bool ReadMeshGeometry(io::Reader& reader, std::vector<MeshMergeGeometry>& out_geometry);
 }

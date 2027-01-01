@@ -68,7 +68,7 @@ namespace mmo
 
 		virtual void RemoveAllChildren() override;
 
-		virtual void FindVisibleObjects(Camera& camera, RenderQueue& renderQueue, VisibleObjectsBoundsInfo& visibleObjectBounds, bool includeChildren,
+		virtual void FindVisibleObjects(Camera& camera, RenderQueue& renderQueue, bool includeChildren,
 			bool onlyShadowCasters);
 
 		const AABB& GetWorldAABB() const { return m_worldAABB; }

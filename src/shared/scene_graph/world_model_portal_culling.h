@@ -104,6 +104,34 @@ namespace mmo
     /// Keeps what only touches the room (a lantern on its wall, terrain flush with its floor).
     constexpr float InteriorRoomMargin = 0.25f;
 
+    /// @brief Whether a point is in one of the rooms in which CollectVisiblePortalGroups looks for the eye.
+    /// @param model The world model.
+    /// @param modelToWorld Transform from model space to world space.
+    /// @param point The point in world space.
+    [[nodiscard]] bool IsInWorldModelRoom(const WorldModel& model, const Matrix4& modelToWorld, const Vector3& point);
+
+    /// @brief World space boxes that settle most questions about a world model without a look at its groups.
+    struct WorldModelCullBounds
+    {
+        /// @brief Every group and containment volume. Null if there are none.
+        AABB model;
+
+        /// @brief The rooms in which IsInWorldModelRoom can find a point. Null if there are none.
+        AABB rooms;
+    };
+
+    /// @brief Determines the boxes around a world model.
+    /// @param model The world model.
+    /// @param modelToWorld Transform from model space to world space.
+    [[nodiscard]] WorldModelCullBounds GetWorldModelCullBounds(const WorldModel& model, const Matrix4& modelToWorld);
+
+    /// @brief Whether a frustum sees any part of a world model's groups, or starts within one.
+    /// @details For a model of which it does not, CollectVisiblePortalGroups always gives the same result: every
+    ///          exterior group and no other room.
+    /// @param bounds The boxes around the world model.
+    /// @param viewFrustum The eye's frustum in world space.
+    [[nodiscard]] bool IsWorldModelInView(const WorldModelCullBounds& bounds, const PortalFrustum& viewFrustum);
+
     /// @brief Determines which groups (rooms) of a world model are visible through its portals.
     ///
     /// Traversal starts in every group whose containment volumes hold the eye, plus both groups of any

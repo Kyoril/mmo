@@ -7,6 +7,7 @@
 
 #include "base/non_copyable.h"
 #include "graphics/graphics_device.h"
+#include "graphics/occlusion_query.h"
 
 #include <array>
 #include <vector>
@@ -40,6 +41,10 @@ namespace mmo
 		/// @brief Whether the ocean will be simulated and drawn this frame.
 		[[nodiscard]] bool IsActive() const { return IsSupported() && m_surface.enabled; }
 
+		/// @brief Whether land hid all of the sea when it was drawn last. It is still drawn then, to find out when it
+		///        comes into view.
+		[[nodiscard]] bool IsHidden() const { return m_hidden; }
+
 		/// @brief Replaces the wave and shading settings. Rebuilds the spectrum only if the waves changed.
 		void SetSettings(const OceanSettings& settings);
 
@@ -63,6 +68,7 @@ namespace mmo
 
 		/// @brief Advances the simulation to the current wall-clock time. Call once per frame before
 		///        Render, while no scene targets are bound to the compute stage.
+		/// @remark The sea stands still while land hides all of it, which the last draw tells.
 		void Simulate();
 
 		/// @brief Records the sky drawn on screen into the map the surface reflects where the
@@ -90,6 +96,10 @@ namespace mmo
 
 		/// The waves of the sea.
 		WaveSimulation m_waves;
+
+		/// Counts the pixels of the sea that were in view. Without it, the sea counts as visible.
+		OcclusionQueryPtr m_visibleQuery;
+		bool m_hidden { false };
 
 		ShaderPtr m_skyCaptureCs;
 		ShaderPtr m_surfaceVs;

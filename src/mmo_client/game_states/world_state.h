@@ -783,6 +783,9 @@ namespace mmo
 
 		void EnsurePageIsLoaded(PagePosition position);
 
+		/// Frees what an unloaded terrain page left behind, one dispatcher step after the other.
+		void ContinuePageUnload(PagePosition position);
+
 		/// Creates the distant terrain for the current world's terrain (nothing if the world has none).
 		void CreateFarTerrain();
 

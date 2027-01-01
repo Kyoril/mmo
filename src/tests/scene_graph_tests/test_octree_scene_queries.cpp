@@ -72,7 +72,7 @@ TEST_CASE("OctreeScene AABB query finds a grown node outside its tight octant bo
 {
 	EnsureNullDevice();
 
-	// The first object is tiny, so the node is placed in a deep octant. At the default depth of 8
+	// The first object is tiny, so the node is placed in a deep octant. At a depth of 8
 	// the octree cells are 34200 / 256 = 133.6 units wide and one of them starts at 0, so a node
 	// around (10, 10, 10) lands in the cell [0, 133.6]^3.
 	BoxObject first("First", AABB(Vector3(-1.0f, -1.0f, -1.0f), Vector3(1.0f, 1.0f, 1.0f)));
@@ -81,7 +81,7 @@ TEST_CASE("OctreeScene AABB query finds a grown node outside its tight octant bo
 	// it is still smaller than the cell, so the node is not moved - but it now covers x < 0.
 	BoxObject second("Second", AABB(Vector3(-40.0f, -1.0f, -1.0f), Vector3(40.0f, 1.0f, 1.0f)));
 
-	OctreeScene scene;
+	OctreeScene scene(AABB(Vector3(-17100.0f, -17100.0f, -17100.0f), Vector3(17100.0f, 17100.0f, 17100.0f)), 8);
 	SceneNode* node = scene.GetRootSceneNode().CreateChildSceneNode("Grown", Vector3(10.0f, 10.0f, 10.0f));
 	node->AttachObject(first);
 	scene.GetRootSceneNode().Update(true, false);
@@ -115,6 +115,37 @@ TEST_CASE("OctreeScene AABB query finds a grown node outside its tight octant bo
 
 		CHECK(Contains(result, second));
 		CHECK_FALSE(Contains(result, first));
+	}
+}
+
+// Nodes that cross a dividing plane used to stay in the octant above it. The topmost planes run through the
+// height 0, so a whole town at the sea level was kept in the root and looked at one by one in every query.
+TEST_CASE("A small node on a dividing plane goes into a small octant", "[octree_scene]")
+{
+	EnsureNullDevice();
+
+	BoxObject crate("Crate", AABB(Vector3(-1.0f, -1.0f, -1.0f), Vector3(1.0f, 1.0f, 1.0f)));
+
+	OctreeScene scene;
+	SceneNode* node = scene.GetRootSceneNode().CreateChildSceneNode("Crate", Vector3(500.0f, 0.25f, 0.0f));
+	node->AttachObject(crate);
+	scene.GetRootSceneNode().Update(true, false);
+
+	const Octree* octant = static_cast<OctreeNode*>(node)->GetOctant();
+	REQUIRE(octant != nullptr);
+	CHECK(octant->m_halfSize.x < 20.0f);
+
+	// It is found on either side of the planes it crosses
+	for (const float y : { -0.5f, 1.0f })
+	{
+		for (const float z : { -0.9f, 0.9f })
+		{
+			CAPTURE(y, z);
+			const Vector3 point(500.0f, y, z);
+			const auto query = scene.CreateAABBQuery(AABB(point - Vector3(0.05f, 0.05f, 0.05f), point + Vector3(0.05f, 0.05f, 0.05f)));
+			query->Execute(*query);
+			CHECK(Contains(query->GetLastResult(), crate));
+		}
 	}
 }
 

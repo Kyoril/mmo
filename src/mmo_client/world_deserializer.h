@@ -151,6 +151,17 @@ namespace mmo
 		/// @brief Reads a page foliage file on the background thread and queues instance creation.
 		void InternalLoadPageFoliage(uint16 pageIndex, const String& filename);
 
+		/// @brief Queues the rebuild of the changed tree cells, one dispatcher step per cell.
+		void PostTreeCellStep();
+
+		/// @brief Queues the removal of the placements in m_removals, one dispatcher step for a few of them.
+		void PostRemovalStep();
+
+		/// @brief Removes placements that are waiting for it.
+		/// @param maxCount The most placements to remove.
+		/// @return True if there are some left.
+		bool RemovePlacements(size_t maxCount);
+
 	private:
 		asio::io_service& m_workQueue;
 		asio::io_service& m_dispatcher;
@@ -187,6 +198,20 @@ namespace mmo
 
 		/// @brief Foliage files posted to the work queue whose result has not been handled on the main thread yet.
 		std::atomic<uint32> m_pendingFoliageFiles{ 0 };
+
+		/// @brief Foliage files still counted in m_pendingFoliageFiles whose trees wait for their cells to be rebuilt.
+		uint32 m_foliageFilesInCells = 0;
+
+		/// @brief Whether a step that rebuilds tree cells is queued.
+		bool m_treeCellStepPosted = false;
+
+		/// @brief Entities and world models of unloaded pages that still have to be removed. Removing all of a page
+		///        takes longer than a frame.
+		std::vector<uint64> m_entityRemovals;
+		std::vector<uint64> m_worldModelRemovals;
+
+		/// @brief Whether a step that removes placements is queued.
+		bool m_removalStepPosted = false;
 
 		/// @brief World model preparations that have neither created their instance nor been dropped yet.
 		uint32 m_pendingWorldModels = 0;

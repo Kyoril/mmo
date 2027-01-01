@@ -166,7 +166,7 @@ namespace mmo
 		return true;
 	}
 
-	void InstancedFoliage::UnloadPage(const uint16 pageIndex)
+	void InstancedFoliage::UnloadPage(const uint16 pageIndex, const bool rebuild)
 	{
 		std::vector<uint64> toRemove;
 		for (const auto& [id, record] : m_instances)
@@ -182,8 +182,10 @@ namespace mmo
 			RemoveInstance(id);
 		}
 
-		// Apply the removals immediately so the page's chunks are gone after streaming out.
-		RebuildDirtyCells();
+		if (rebuild)
+		{
+			RebuildDirtyCells();
+		}
 	}
 
 	void InstancedFoliage::Clear()
@@ -245,17 +247,20 @@ namespace mmo
 		cell.collisions.clear();
 	}
 
-	void InstancedFoliage::RebuildDirtyCells()
+	bool InstancedFoliage::RebuildDirtyCells(const size_t maxCells)
 	{
 		if (m_dirtyCells.empty())
 		{
-			return;
+			return false;
 		}
 
 		PROFILE_SCOPE("InstancedFoliage::RebuildDirtyCells");
 
-		for (const CellCoord& coord : m_dirtyCells)
+		for (size_t count = 0; count < maxCells && !m_dirtyCells.empty(); ++count)
 		{
+			const CellCoord coord = *m_dirtyCells.begin();
+			m_dirtyCells.erase(m_dirtyCells.begin());
+
 			const auto it = m_cells.find(coord);
 			if (it == m_cells.end())
 			{
@@ -279,7 +284,7 @@ namespace mmo
 			RebuildCell(coord, cell);
 		}
 
-		m_dirtyCells.clear();
+		return !m_dirtyCells.empty();
 	}
 
 	void InstancedFoliage::RebuildCell(const CellCoord& coord, Cell& cell)

@@ -38,6 +38,13 @@ namespace mmo
 		return *m_subMeshes.back();
 	}
 
+	SubMesh& Mesh::CreateShadowSubMesh()
+	{
+		SubMesh& subMesh = *m_shadowSubMeshes.emplace_back(std::make_unique<SubMesh>(*this));
+		subMesh.useSharedVertices = false;
+		return subMesh;
+	}
+
 	SubMesh & Mesh::CreateSubMesh(const std::string & name)
 	{
 		auto& mesh = CreateSubMesh();

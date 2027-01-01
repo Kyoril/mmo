@@ -511,6 +511,31 @@ namespace mmo
 		}
 	}
 
+	void GraphicsDeviceD3D11::InvalidateBoundBuffers()
+	{
+		for (uint16 slot = 0; slot < CachedVertexBufferSlots; ++slot)
+		{
+			m_lastVertexBuffers[slot] = nullptr;
+			m_lastVertexStrides[slot] = 0;
+		}
+		m_lastIndexBuffer = nullptr;
+		std::fill(std::begin(m_lastPixelConstantBuffers), std::end(m_lastPixelConstantBuffers), nullptr);
+	}
+
+	void GraphicsDeviceD3D11::BindPixelConstantBuffer(const uint32 slot, ID3D11Buffer* buffer)
+	{
+		if (slot < std::size(m_lastPixelConstantBuffers))
+		{
+			if (buffer && m_lastPixelConstantBuffers[slot] == buffer)
+			{
+				return;
+			}
+			m_lastPixelConstantBuffers[slot] = buffer;
+		}
+
+		m_immContext->PSSetConstantBuffers(slot, 1, &buffer);
+	}
+
 	void GraphicsDeviceD3D11::UpdateViewMatrixBuffer()
 	{
 		D3D11_MAPPED_SUBRESOURCE mappedResource;
@@ -686,6 +711,7 @@ namespace mmo
 		m_depthStencilChanged = true;
 
 		m_lastInputLayout = nullptr;
+		InvalidateBoundBuffers();
 		m_currentRasterizerState = nullptr;
 		m_currentDepthStencilState = nullptr;
 		m_currentVertexShader = nullptr;
@@ -1068,6 +1094,7 @@ namespace mmo
 
 		m_samplerDescChanged = true;
 		m_lastInputLayout = nullptr;
+		InvalidateBoundBuffers();
 		m_worldMatrixDirty = true;
 		m_viewMatrixDirty = true;
 
@@ -1621,14 +1648,6 @@ namespace mmo
 		profiler.SetCounter("Tris (k): " + std::string(shortName), static_cast<double>(m_totalPrimitiveCount - scope.primitivesAtBegin) / 1000.0);
 	}
 
-	void GraphicsDeviceD3D11::DestroyVertexDeclaration(VertexDeclaration& declaration)
-	{
-		// The address is about to be reused by another declaration, which must not inherit this one's
-		// cached answer (a terrain tile drawn with a skinned vertex shader).
-		m_blendIndicesCache.erase(&declaration);
-		GraphicsDevice::DestroyVertexDeclaration(declaration);
-	}
-
 	VertexBufferBinding* GraphicsDeviceD3D11::CreateVertexBufferBinding()
 	{
 		return GraphicsDevice::CreateVertexBufferBinding();
@@ -1669,19 +1688,7 @@ namespace mmo
 		}
 		else
 		{
-			// Use cached BlendIndices lookup to avoid linear search per draw call
-			VertexDeclaration* vertexDecl = operation.vertexData->vertexDeclaration;
-			auto cacheIt = m_blendIndicesCache.find(vertexDecl);
-			bool hasVertexAnimData;
-			if (cacheIt != m_blendIndicesCache.end())
-			{
-				hasVertexAnimData = cacheIt->second;
-			}
-			else
-			{
-				hasVertexAnimData = (vertexDecl->FindElementBySemantic(VertexElementSemantic::BlendIndices) != nullptr);
-				m_blendIndicesCache[vertexDecl] = hasVertexAnimData;
-			}
+			const bool hasVertexAnimData = static_cast<VertexDeclarationD3D11*>(operation.vertexData->vertexDeclaration)->HasBlendIndices();
 			vsType = hasVertexAnimData ? VertexShaderType::SkinnedHigh : VertexShaderType::Default;
 		}
 		
@@ -1740,8 +1747,7 @@ namespace mmo
 		{
 			ASSERT(buffer);
 
-			ID3D11Buffer* buffers[] = { ((ConstantBufferD3D11*)buffer)->GetBuffer() };
-			m_immContext->PSSetConstantBuffers(psStartSlot++, 1, buffers);
+			BindPixelConstantBuffer(psStartSlot++, static_cast<const ConstantBufferD3D11*>(buffer)->GetBuffer());
 		}
 
 		// Bind the shared global shader parameter buffer to its fixed reserved register. This makes

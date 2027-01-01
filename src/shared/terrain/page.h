@@ -75,7 +75,16 @@ namespace mmo
 
 			bool Load();
 
+			/// @brief Takes the page out of the scene and frees everything Load() built.
 			void Unload();
+
+			/// @brief Takes the page out of the scene, but only puts aside what Load() built, since freeing hundreds of
+			///        tiles takes longer than a frame. Call ContinueUnload() until it is done.
+			void BeginUnload();
+
+			/// @brief Frees a part of what BeginUnload() put aside.
+			/// @return True once nothing is left. The page can be loaded again at any time.
+			bool ContinueUnload();
 
 			void Destroy();
 
@@ -495,10 +504,18 @@ namespace mmo
 			///        excluded from individual rendering while these exist.
 			std::vector<std::unique_ptr<TerrainBatch>> m_batches;
 
+			/// @brief Quarters of the page whose render batches exist. Load() builds one per call.
+			uint32 m_batchCursor = 0;
+
+			/// @brief What BeginUnload() took out of the scene and ContinueUnload() has not freed yet.
+			std::vector<std::unique_ptr<Tile>> m_retiredTiles;
+			std::vector<std::unique_ptr<TerrainBatch>> m_retiredBatches;
+
 		private:
-			/// @brief Builds the merged quarter-page render batches (see TerrainBatch) and excludes
-			///        the member tiles from individual rendering.
-			void CreateTerrainBatches();
+			/// @brief Builds the merged render batches of a quarter of the page (see TerrainBatch) and excludes the
+			///        member tiles from individual rendering. The batches are not part of the scene yet, so that the
+			///        page shows up as a whole.
+			void CreateTerrainBatches(uint32 quadX, uint32 quadY);
 		};
 	}
 }

@@ -163,23 +163,22 @@ TEST_CASE("Only groups that are not rooms are clustered", "[world_model_merge][c
 	CHECK_FALSE(WorldModelInstance::IsClusteredGroup(alwaysDrawn));
 }
 
-TEST_CASE("Cluster cells are WorldModelClusterSize squares centred on their origin", "[world_model_merge][clusters]")
+TEST_CASE("Cluster cells are WorldModelClusterSize squares", "[world_model_merge][clusters]")
 {
 	CHECK(GetWorldModelClusterCell(Vector3(0.0f, 50.0f, 0.0f)) == std::make_pair(0, 0));
 	CHECK(GetWorldModelClusterCell(Vector3(WorldModelClusterSize + 1.0f, 0.0f, -1.0f)) == std::make_pair(1, -1));
-
-	const Vector3 origin = GetWorldModelClusterOrigin({ 1, -1 });
-	CHECK(origin.x == Approx(WorldModelClusterSize * 1.5f));
-	CHECK(origin.y == Approx(0.0f));
-	CHECK(origin.z == Approx(WorldModelClusterSize * -0.5f));
 }
 
 TEST_CASE("Cluster geometry can be built a group at a time", "[world_model_merge][clusters]")
 {
 	const TownFixture fixture;
 
-	// Two clustered groups: the streets and the house outside. The room is not part of it.
-	CHECK(WorldModelInstance::PrewarmClusterGeometry(fixture.town, 1) == nullptr);
+	// Two clustered groups (the streets and the house outside, the room is not part of it), the shared buffers and
+	// the two cells
+	for (int step = 0; step < 4; ++step)
+	{
+		CHECK(WorldModelInstance::PrewarmClusterGeometry(fixture.town, 1) == nullptr);
+	}
 
 	const auto clusters = WorldModelInstance::PrewarmClusterGeometry(fixture.town, 1);
 	REQUIRE(clusters != nullptr);
@@ -294,6 +293,18 @@ TEST_CASE("A merged material is drawn as far as its placements can be made out",
 	camera->SetRenderingDistanceScale(1.5f);
 	cluster->SetCurrentCamera(*camera);
 	CHECK(countParts() == 1);
+
+	// Far parts are drawn without the depth pre-pass, near ones with it, whatever the graphics setting
+	CHECK_FALSE(cluster->GetSubEntity(0)->IsExcludedFromDepthPrepass());
+	Scene::SetDepthPrepassDistance(30.0f);
+	cameraNode->SetPosition(Vector3(side + 29.0f, 0.0f, 0.0f));
+	cluster->SetCurrentCamera(*camera);
+	CHECK(cluster->GetSubEntity(0)->IsExcludedFromDepthPrepass() != cluster->IsCastingShadows());
+	cameraNode->SetPosition(Vector3(side + 31.0f, 0.0f, 0.0f));
+	cluster->SetCurrentCamera(*camera);
+	CHECK(cluster->GetSubEntity(0)->IsExcludedFromDepthPrepass());
+	Scene::SetDepthPrepassDistance(0.0f);
+	cameraNode->SetPosition(Vector3(side + distance * 1.2f, 0.0f, 0.0f));
 
 	camera->SetRenderingDistanceScale(1.0f);
 	cluster->SetCurrentCamera(*camera);

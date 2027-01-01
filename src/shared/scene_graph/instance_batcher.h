@@ -28,6 +28,10 @@ namespace mmo
 		/// @brief Number of instances of the run, or 0 if the renderable is drawn on its own.
 		uint32 instanceCount { 0 };
 
+		/// @brief Number of indices that draw the whole run from shared buffers in one call, starting at the first
+		///        renderable's first index. 0 unless the run is joined that way (see Renderable::GetJoinableIndices).
+		size_t joinedIndexCount { 0 };
+
 		/// @brief Whether the run's instances are mirrored (see RenderOperation::mirrored).
 		bool mirrored { false };
 
@@ -40,6 +44,9 @@ namespace mmo
 	/// @details A camp or a forest repeats a few meshes many times (fence posts, crates, trees per
 	///          foliage cell), and every shadow cascade draws all of them again. The render queue sorts
 	///          equal material and geometry next to each other, so finding the runs is one linear walk.
+	///
+	///          The merged parts of a town lie in shared buffers, sorted by material and area. Neighbours there
+	///          become one draw of a longer range of indices.
 	///
 	///          Merging never changes the picture: the instanced vertex shader does the same maths as
 	///          the default one with the instance matrix in place of the per-object matrix. It is

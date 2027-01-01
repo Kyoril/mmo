@@ -9,6 +9,8 @@
 #include "math/aabb.h"
 #include "math/sphere.h"
 
+#include <memory>
+
 namespace mmo
 {
 	struct Ray;
@@ -19,6 +21,7 @@ namespace mmo
 	class Scene;
 	class Camera;
 	class Node;
+	class OcclusionVolume;
 
 	/// @brief Result of a collision test against collidable geometry
 	struct CollisionResult
@@ -65,7 +68,20 @@ namespace mmo
 		signal<void(MovableObject&)> objectAttached;
 		signal<void(MovableObject&)> objectDetached;
 		signal<void(MovableObject&)> objectMoved;
-		signal<bool(const MovableObject&, const Camera&), any_or<bool, true>> objectRendering;
+
+		/// Asked for every camera whether the object is to be rendered with it.
+		using RenderingSignal = signal<bool(const MovableObject&, const Camera&), any_or<bool, true>>;
+
+		/// Returns the signal that is raised before the object is rendered with a camera, also where the camera
+		/// does not see it. It is created with the first call: nearly no object has listeners, and a look into an
+		/// empty signal for each of ten thousand objects took a tenth of the frame.
+		RenderingSignal& GetRenderingSignal();
+
+		/// Whether somebody asked for the rendering signal.
+		[[nodiscard]] bool HasRenderingSignal() const { return m_renderingSignal != nullptr; }
+
+	private:
+		std::unique_ptr<RenderingSignal> m_renderingSignal;
 
 	protected:
 		String m_name;
@@ -86,7 +102,6 @@ namespace mmo
 		uint32 m_queryFlags { 0xffffffff };
 		uint32 m_visibilityFlags { 0xffffffff };
 		mutable AABB m_worldAABB;
-		mutable Sphere m_worldBoundingSphere;
 		mutable bool m_worldAABBDirty{ true };
 		bool m_renderingDisabled;
 		bool m_distanceFromBounds{ false };
@@ -94,6 +109,7 @@ namespace mmo
 		float m_opacity{ 1.0f };
 		float m_cameraOpacity{ 1.0f };
 		void* m_userObject{ nullptr };
+		std::shared_ptr<OcclusionVolume> m_occlusionVolume;
 
 		static uint32 m_defaultQueryFlags;
 		static uint32 m_defaultVisibilityFlags;
@@ -184,8 +200,6 @@ namespace mmo
 
 		const Matrix4& GetParentNodeFullTransform() const;
 
-		[[nodiscard]] virtual const Sphere& GetWorldBoundingSphere(bool derive = false) const;
-
 		virtual void SetVisible(bool visible);
 
 		[[nodiscard]] virtual bool ShouldBeVisible() const;
@@ -205,6 +219,9 @@ namespace mmo
 		///         nothing about how close the nearest placement is.
 		void SetRenderingDistanceFromBounds(const bool fromBounds) { m_distanceFromBounds = fromBounds; }
 
+		/// @brief Whether distances are measured from the world bounding box. @see SetRenderingDistanceFromBounds
+		[[nodiscard]] bool IsRenderingDistanceFromBounds() const { return m_distanceFromBounds; }
+
 		virtual void SetRenderingMinPixelSize(const float pixelSize)
 		{
 			m_minPixelSize = pixelSize;
@@ -223,6 +240,13 @@ namespace mmo
 		virtual void SetDebugDisplayEnabled(const bool enabled) { m_debugDisplay = enabled; }
 
 		[[nodiscard]] virtual bool IsDebugDisplayEnabled(void) const { return m_debugDisplay; }
+
+		/// @brief Lets the object be left out of the view while everything in a volume is hidden behind something else.
+		/// @param volume The volume it belongs to, or null (the default) if it is always drawn. See OcclusionCuller.
+		void SetOcclusionVolume(std::shared_ptr<OcclusionVolume> volume) { m_occlusionVolume = std::move(volume); }
+
+		/// @brief The volume the object belongs to, or null.
+		[[nodiscard]] OcclusionVolume* GetOcclusionVolume() const { return m_occlusionVolume.get(); }
 
 		/// @brief Method by which the movable must add Renderable instances to the rendering queue.
 		virtual void PopulateRenderQueue(RenderQueue& queue) = 0;

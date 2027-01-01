@@ -352,6 +352,30 @@ TEST_CASE("Portal culling outside every room draws the rooms in view", "[world_m
 	CHECK(Visible(model, LookAlongX(Vector3(-5.0f, 2.0f, 0.0f), -1.0f)).empty());
 }
 
+TEST_CASE("A world model is in view if the eye sees or stands in any part of it", "[world_model_portal_culling]")
+{
+	WorldModel model;
+	AddRoom(model, 0.0f, 10.0f);
+	AddRoom(model, 10.0f, 20.0f);
+
+	Matrix4 transform = Matrix4::Identity;
+	transform.MakeTrans(Vector3(0.0f, 0.0f, 100.0f));
+
+	CHECK(IsWorldModelInView(GetWorldModelCullBounds(model, transform), LookAlongX(Vector3(-5.0f, 2.0f, 100.0f), 1.0f)));
+	CHECK_FALSE(IsWorldModelInView(GetWorldModelCullBounds(model, transform), LookAlongX(Vector3(-5.0f, 2.0f, 100.0f), -1.0f)));
+
+	// In the last room, looking out of the model: its rooms still have to be updated
+	CHECK(IsWorldModelInView(GetWorldModelCullBounds(model, transform), LookAlongX(Vector3(19.9f, 2.0f, 100.0f), 1.0f)));
+
+	// The camera can only be in a room within the box around all of them
+	const WorldModelCullBounds bounds = GetWorldModelCullBounds(model, transform);
+	CHECK(bounds.rooms.Intersects(Vector3(5.0f, 2.0f, 100.0f)));
+	CHECK_FALSE(bounds.rooms.Intersects(Vector3(5.0f, 2.0f, 0.0f)));
+
+	// Without any bounds nothing can be ruled out
+	CHECK(IsWorldModelInView(GetWorldModelCullBounds(WorldModel(), transform), LookAlongX(Vector3(-5.0f, 2.0f, 100.0f), -1.0f)));
+}
+
 TEST_CASE("Portal culling applies the world model's transform", "[world_model_portal_culling]")
 {
 	// The same row of rooms, moved 100 units along Z: the eye's room is found in model space and the

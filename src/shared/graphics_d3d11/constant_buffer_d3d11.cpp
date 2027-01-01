@@ -47,7 +47,7 @@ namespace mmo
 			break;
 
 		case ShaderType::PixelShader:
-			m_context.PSSetConstantBuffers(slot, 1, buffers);
+			static_cast<GraphicsDeviceD3D11&>(GraphicsDevice::Get()).BindPixelConstantBuffer(slot, m_buffer.Get());
 			break;
 
 		case ShaderType::GeometryShader:

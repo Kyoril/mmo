@@ -33,7 +33,7 @@ namespace mmo
 
 		AABB& GetLocalAABB() { return m_localBounds; }
 
-		void AddToRenderQueue(Camera& camera, RenderQueue& renderQueue, VisibleObjectsBoundsInfo& boundsInfo, bool onlyShadowCasters);
+		void AddToRenderQueue(Camera& camera, RenderQueue& renderQueue, bool onlyShadowCasters);
 
 	protected:
 

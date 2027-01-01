@@ -92,10 +92,17 @@ namespace mmo
 
 	ID3D11InputLayout* VertexDeclarationD3D11::GetILayoutByShader(VertexShaderD3D11& boundVertexProgram, VertexBufferBinding* binding)
 	{
+		if (m_lastShader == &boundVertexProgram)
+		{
+			return m_lastLayout;
+		}
+
 		// For backward compatibility, check the local map first
 		if (const auto it = m_shaderToILayoutMap.find(&boundVertexProgram); it != m_shaderToILayoutMap.end())
 		{
-			return it->second.Get();
+			m_lastShader = &boundVertexProgram;
+			m_lastLayout = it->second.Get();
+			return m_lastLayout;
 		}
 		
 		// Create the input element descriptions
@@ -129,39 +136,55 @@ namespace mmo
 		return layout;
 	}
 
-	const VertexElement& VertexDeclarationD3D11::AddElement(uint16 source, uint32 offset, VertexElementType theType, VertexElementSemantic semantic, uint16 index)
+	bool VertexDeclarationD3D11::HasBlendIndices() const
+	{
+		if (!m_hasBlendIndices)
+		{
+			m_hasBlendIndices = FindElementBySemantic(VertexElementSemantic::BlendIndices) != nullptr;
+		}
+
+		return *m_hasBlendIndices;
+	}
+
+	void VertexDeclarationD3D11::NotifyElementsChanged()
 	{
 		m_needsRebuild = true;
+		m_hasBlendIndices.reset();
+	}
+
+	const VertexElement& VertexDeclarationD3D11::AddElement(uint16 source, uint32 offset, VertexElementType theType, VertexElementSemantic semantic, uint16 index)
+	{
+		NotifyElementsChanged();
 		return VertexDeclaration::AddElement(source, offset, theType, semantic, index);
 	}
 
 	const VertexElement& VertexDeclarationD3D11::InsertElement(uint16 atPosition, uint16 source, uint32 offset, VertexElementType theType, VertexElementSemantic semantic, uint16 index)
 	{
-		m_needsRebuild = true;
+		NotifyElementsChanged();
 		return VertexDeclaration::InsertElement(atPosition, source, offset, theType, semantic, index);
 	}
 
 	void VertexDeclarationD3D11::RemoveElement(uint16 index)
 	{
-		m_needsRebuild = true;
+		NotifyElementsChanged();
 		VertexDeclaration::RemoveElement(index);
 	}
 
 	void VertexDeclarationD3D11::RemoveElement(VertexElementSemantic semantic, uint16 index)
 	{
-		m_needsRebuild = true;
+		NotifyElementsChanged();
 		VertexDeclaration::RemoveElement(semantic, index);
 	}
 
 	void VertexDeclarationD3D11::RemoveAllElements()
 	{
-		m_needsRebuild = true;
+		NotifyElementsChanged();
 		VertexDeclaration::RemoveAllElements();
 	}
 
 	void VertexDeclarationD3D11::ModifyElement(uint16 elementIndex, uint16 source, uint32 offset, VertexElementType theType, VertexElementSemantic semantic, uint16 index)
 	{
-		m_needsRebuild = true;
+		NotifyElementsChanged();
 		VertexDeclaration::ModifyElement(elementIndex, source, offset, theType, semantic, index);
 	}
 

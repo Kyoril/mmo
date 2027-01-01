@@ -192,7 +192,12 @@ namespace mmo
 				m_jobs.push_back([state, processChunks]() { processChunks(*state); });
 			}
 		}
-		m_queueCondition.notify_all();
+
+		// Only as many as there is work for: every worker that wakes up for nothing takes the queue's lock
+		for (size_t i = 0; i < helperCount; ++i)
+		{
+			m_queueCondition.notify_one();
+		}
 
 		// The calling thread participates: even if every worker is busy elsewhere, all chunks
 		// get processed right here and the wait below can never deadlock.

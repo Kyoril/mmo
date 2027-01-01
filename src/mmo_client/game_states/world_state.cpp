@@ -6309,7 +6309,8 @@ namespace mmo
 
 			if (!isAvailable)
 			{
-				page->Unload();
+				page->BeginUnload();
+				ContinuePageUnload(pos);
 			}
 		}
 	}
@@ -6400,6 +6401,24 @@ namespace mmo
 		{
 			camera.SetFarClipDistance(farClip);
 		}
+	}
+
+	void WorldState::ContinuePageUnload(const PagePosition pos)
+	{
+		const uint64 generation = m_worldGeneration;
+		m_dispatcher.post([this, pos, generation]()
+		{
+			if (generation != m_worldGeneration || !m_worldInstance || !m_worldInstance->HasTerrain())
+			{
+				return;
+			}
+
+			auto* page = m_worldInstance->GetTerrain()->GetPage(pos.x(), pos.y());
+			if (page && !page->ContinueUnload())
+			{
+				ContinuePageUnload(pos);
+			}
+		});
 	}
 
 	void WorldState::EnsurePageIsLoaded(PagePosition pos)

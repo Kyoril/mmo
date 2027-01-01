@@ -11,14 +11,22 @@
 #include "math/degree.h"
 #include "math/quaternion.h"
 #include "math/radian.h"
+#include "scene_graph/entity.h"
+#include "scene_graph/instance_batcher.h"
 #include "scene_graph/material_manager.h"
 #include "scene_graph/mesh.h"
 #include "scene_graph/mesh_manager.h"
 #include "scene_graph/mesh_merge.h"
 #include "scene_graph/mesh_serializer.h"
+#include "scene_graph/octree_scene.h"
+#include "scene_graph/render_operation.h"
+#include "scene_graph/render_queue.h"
+#include "scene_graph/scene_node.h"
 #include "scene_graph/sub_mesh.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <vector>
 
 using namespace mmo;
@@ -366,6 +374,40 @@ TEST_CASE("A merged mesh survives a save and load", "[mesh_merge]")
 	CHECK(geometry.indices == expectedIndices);
 }
 
+TEST_CASE("The geometry in a mesh file is the one in the buffers of the loaded mesh", "[mesh_merge]")
+{
+	const MeshPtr quads = QuadMesh("test/mesh_merge/TwoQuads.hmsh", true);
+	for (const MeshVersion version : { mesh_version::Version_0_3, mesh_version::Latest })
+	{
+		std::vector<char> buffer;
+		io::VectorSink sink{ buffer };
+		io::Writer writer{ sink };
+		MeshSerializer serializer;
+		serializer.Serialize(quads, writer, version);
+
+		std::vector<MeshMergeGeometry> fromFile;
+		io::MemorySource source{ buffer };
+		io::Reader reader{ source };
+		REQUIRE(ReadMeshGeometry(reader, fromFile));
+		REQUIRE(fromFile.size() == 2);
+
+		for (uint16 i = 0; i < 2; ++i)
+		{
+			MeshMergeGeometry fromBuffers;
+			REQUIRE(ReadSubMeshGeometry(quads->GetSubMesh(i), fromBuffers));
+			CHECK(fromFile[i].indices == fromBuffers.indices);
+			REQUIRE(fromFile[i].vertices.size() == fromBuffers.vertices.size());
+			CHECK(std::memcmp(fromFile[i].vertices.data(), fromBuffers.vertices.data(), fromBuffers.vertices.size() * sizeof(WorldModelMergeVertex)) == 0);
+		}
+
+		// A file cut off is refused instead of giving half a mesh
+		std::vector<char> damaged(buffer.begin(), buffer.end() - buffer.size() / 3);
+		io::MemorySource damagedSource{ damaged };
+		io::Reader damagedReader{ damagedSource };
+		CHECK_FALSE(ReadMeshGeometry(damagedReader, fromFile));
+	}
+}
+
 TEST_CASE("Meshes placed at least three times are instanced, rarer ones merged", "[mesh_merge]")
 {
 	CHECK(MinInstancedPlacements == 3);
@@ -378,4 +420,220 @@ TEST_CASE("Meshes placed at least three times are instanced, rarer ones merged",
 
 	CHECK(FindRepeatedPlacements(keys, 2) == std::vector<bool>{ true, true, true, true, true, false });
 	CHECK(FindRepeatedPlacements({}).empty());
+}
+
+namespace
+{
+	/// A bucket with the quad, moved along X.
+	MeshMergeBucket MakeQuadBucket(const String& materialName, const MaterialType type, const bool twoSided, const float x)
+	{
+		const MaterialPtr material = std::make_shared<Material>(materialName);
+		material->SetType(type);
+		material->SetTwoSided(twoSided);
+
+		MeshMergeBucket bucket;
+		bucket.material = material;
+		bucket.vertices = QuadVertices();
+		for (WorldModelMergeVertex& vertex : bucket.vertices)
+		{
+			vertex.pos.x += x;
+		}
+		bucket.indices.assign(QuadIndices.begin(), QuadIndices.end());
+		return bucket;
+	}
+
+	/// The number of triangles of every draw an entity queues.
+	std::vector<size_t> GetDraws(Entity& entity, const bool shadowMap)
+	{
+		std::vector<size_t> draws;
+		RenderQueue queue;
+		queue.SetQueueingShadowCasters(shadowMap);
+		queue.SetJoiningModelShadows(shadowMap);
+		const scoped_connection connection{ queue.renderableQueued.connect(
+			[&draws](Renderable& renderable, uint8, uint16, RenderQueue&)
+			{
+				RenderOperation operation(0);
+				renderable.PrepareRenderOperation(operation);
+				draws.push_back(operation.indexData->indexCount / 3);
+				return true;
+			}) };
+		entity.PopulateRenderQueue(queue);
+		std::sort(draws.begin(), draws.end());
+		return draws;
+	}
+}
+
+TEST_CASE("The solid parts of a merged model are one draw in a shadow map", "[mesh_merge]")
+{
+	EnsureNullDevice();
+
+	MeshMergeBuckets buckets;
+	buckets["a_empty"];
+	buckets["b_stone"] = MakeQuadBucket("b_stone", MaterialType::Opaque, false, 0.0f);
+	buckets["c_leaves"] = MakeQuadBucket("c_leaves", MaterialType::Masked, false, 10.0f);
+	buckets["d_wood"] = MakeQuadBucket("d_wood", MaterialType::Opaque, false, 20.0f);
+	buckets["e_cloth"] = MakeQuadBucket("e_cloth", MaterialType::Opaque, true, 30.0f);
+	buckets["f_sail"] = MakeQuadBucket("f_sail", MaterialType::Opaque, true, 40.0f);
+	buckets["g_roof"] = MakeQuadBucket("g_roof", MaterialType::Opaque, false, 50.0f);
+
+	const MeshPtr merged = CreateMergedMesh("test/mesh_merge/Shadow", buckets);
+	REQUIRE(merged);
+	AddShadowSubMeshes(*merged, buckets);
+
+	// The triangles keep their place: wood starts behind the four vertices of stone
+	REQUIRE(merged->GetShadowSubMeshes().size() == 2);
+	const SubMesh& solid = *merged->GetShadowSubMeshes()[0];
+	REQUIRE(solid.vertexData->vertexCount == 12);
+	const VertexBufferPtr& buffer = solid.vertexData->vertexBufferBinding->GetBuffer(0);
+	REQUIRE(buffer->GetVertexSize() == sizeof(Vector3));
+	const auto* positions = static_cast<const Vector3*>(buffer->Map(LockOptions::ReadOnly));
+	CheckVector(positions[5], Vector3(21.0f, 0.0f, 0.0f));
+	buffer->Unmap();
+	const auto* indices = static_cast<const uint32*>(solid.indexData->indexBuffer->Map(LockOptions::ReadOnly));
+	CHECK(indices[6] == 4);
+	CHECK(indices[7] == 6);
+	solid.indexData->indexBuffer->Unmap();
+
+	// An input layout that lacks an element of the material's shader cannot be created
+	for (const VertexElement& element : merged->GetSubMesh(uint16{ 0 }).vertexData->vertexDeclaration->GetElements())
+	{
+		const VertexElement* own = solid.vertexData->vertexDeclaration->FindElementBySemantic(element.GetSemantic());
+		REQUIRE(own);
+		CHECK(own->GetOffset() + own->GetSize() <= sizeof(Vector3));
+	}
+
+	Entity entity("Building", merged);
+	CHECK(GetDraws(entity, false) == std::vector<size_t>{ 2, 2, 2, 2, 2, 2 });
+	// Leaves, both two-sided parts, the three solid ones
+	CHECK(GetDraws(entity, true) == std::vector<size_t>{ 2, 4, 6 });
+
+	// The joined parts go by the materials of the mesh
+	entity.SetMaterial(MakeQuadBucket("other", MaterialType::Masked, false, 0.0f).material);
+	CHECK(GetDraws(entity, true) == std::vector<size_t>{ 2, 2, 2, 2, 2, 2 });
+}
+
+TEST_CASE("Cells of a town next to each other are one draw per material", "[mesh_merge]")
+{
+	EnsureNullDevice();
+
+	// Two cells with stone and wood. The packer gets them by material
+	const MeshMergeBucket stone = MakeQuadBucket("stone", MaterialType::Opaque, false, 0.0f);
+	const MeshMergeBucket wood = MakeQuadBucket("wood", MaterialType::Opaque, false, 10.0f);
+	std::vector<MeshMergeBuckets> cells(3);
+	for (MeshMergeBuckets& cell : cells)
+	{
+		cell["stone"] = stone;
+		cell["wood"] = wood;
+	}
+
+	MergedGeometryPacker packer;
+	for (const char* material : { "stone", "wood" })
+	{
+		for (const MeshMergeBuckets& cell : cells)
+		{
+			packer.Add(cell.at(material));
+		}
+	}
+	CHECK(packer.Find(cells[0].at("stone")) == nullptr);
+	CHECK(packer.CreateNextBuffers());
+	CHECK(packer.IsDone());
+	CHECK_FALSE(packer.CreateNextBuffers());
+
+	OctreeScene scene;
+	std::vector<Entity*> entities;
+	for (size_t i = 0; i < cells.size(); ++i)
+	{
+		const String name = "test/mesh_merge/Cell" + std::to_string(i);
+		const MeshPtr mesh = CreateMergedMesh(name, cells[i], {}, &packer);
+		REQUIRE(mesh);
+
+		// The indices count from the start of the shared vertices
+		const SubMesh& part = mesh->GetSubMesh(1);
+		REQUIRE(part.indexData->indexBuffer->GetIndexSize() == IndexBufferSize::Index_32);
+		const auto* indices = static_cast<const uint32*>(part.indexData->indexBuffer->Map(LockOptions::ReadOnly)) + part.indexData->indexStart;
+		for (size_t index = 0; index < QuadIndices.size(); ++index)
+		{
+			CHECK(indices[index] == part.vertexData->vertexStart + QuadIndices[index]);
+		}
+		part.indexData->indexBuffer->Unmap();
+
+		entities.push_back(scene.CreateEntity(name, mesh));
+		scene.GetRootSceneNode().CreateChildSceneNode(name)->AttachObject(*entities.back());
+	}
+
+	const auto getDraws = [](const std::vector<Entity*>& visible)
+	{
+		std::vector<Renderable*> renderables;
+		RenderQueue queue;
+		const scoped_connection connection{ queue.renderableQueued.connect(
+			[&renderables](Renderable& renderable, uint8, uint16, RenderQueue&)
+			{
+				renderables.push_back(&renderable);
+				return true;
+			}) };
+		for (Entity* entity : visible)
+		{
+			entity->PopulateRenderQueue(queue);
+		}
+
+		QueuedRenderableCollection collection(0);
+		for (Renderable* renderable : renderables)
+		{
+			collection.AddRenderable(*renderable);
+		}
+		collection.SortByMaterial(0);
+
+		InstanceBatcher batcher;
+		batcher.Build(collection.GetRenderables());
+		std::vector<size_t> draws;
+		for (const InstancedDrawRun& run : batcher.GetRuns())
+		{
+			draws.push_back(run.joinedIndexCount);
+		}
+		std::sort(draws.begin(), draws.end());
+		return draws;
+	};
+
+	// In whatever order they are queued
+	CHECK(getDraws({ entities[2], entities[0], entities[1] }) == std::vector<size_t>{ 18, 18 });
+
+	// A gap splits the range
+	CHECK(getDraws({ entities[0], entities[2] }) == std::vector<size_t>{ 0, 0, 0, 0 });
+
+	// So does a cell somewhere else
+	entities[2]->GetParentSceneNode()->SetPosition(Vector3(5.0f, 0.0f, 0.0f));
+	CHECK(getDraws({ entities[0], entities[1], entities[2] }) == std::vector<size_t>{ 0, 0, 12, 12 });
+}
+
+TEST_CASE("Shared buffers stay within their budget", "[mesh_merge]")
+{
+	EnsureNullDevice();
+
+	// Four vertices each
+	std::vector<MeshMergeBucket> buckets(3, MakeQuadBucket("stone", MaterialType::Opaque, false, 0.0f));
+	buckets.emplace_back();
+
+	MergedGeometryPacker packer(8);
+	for (const MeshMergeBucket& bucket : buckets)
+	{
+		packer.Add(bucket);
+	}
+
+	CHECK(packer.CreateNextBuffers());
+	CHECK_FALSE(packer.IsDone());
+	CHECK(packer.CreateNextBuffers());
+	CHECK(packer.IsDone());
+
+	REQUIRE(packer.Find(buckets[2]) != nullptr);
+	CHECK(packer.Find(buckets[0])->vertexBuffer == packer.Find(buckets[1])->vertexBuffer);
+	CHECK(packer.Find(buckets[1])->indexStart == 6);
+	CHECK(packer.Find(buckets[2])->vertexBuffer != packer.Find(buckets[0])->vertexBuffer);
+	CHECK(packer.Find(buckets[2])->vertexStart == 0);
+	CHECK(packer.Find(buckets[3]) == nullptr);
+
+	// One that is larger than the budget still gets its place
+	MergedGeometryPacker tiny(2);
+	tiny.Add(buckets[0]);
+	CHECK(tiny.CreateNextBuffers());
+	CHECK(tiny.Find(buckets[0]) != nullptr);
 }

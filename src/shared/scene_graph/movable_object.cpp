@@ -176,7 +176,17 @@ namespace mmo
 			}
 		}
 
-        m_renderingDisabled = !objectRendering(*this, cam);
+		m_renderingDisabled = m_renderingSignal && !(*m_renderingSignal)(*this, cam);
+	}
+
+	MovableObject::RenderingSignal& MovableObject::GetRenderingSignal()
+	{
+		if (!m_renderingSignal)
+		{
+			m_renderingSignal = std::make_unique<RenderingSignal>();
+		}
+
+		return *m_renderingSignal;
 	}
 
 	float MovableObject::GetSquaredRenderingDepth(const Camera& cam) const
@@ -247,21 +257,6 @@ namespace mmo
 		}
 		
         return Matrix4::Identity;
-	}
-
-	const Sphere& MovableObject::GetWorldBoundingSphere(const bool derive) const
-	{
-		if (derive)
-		{
-			ASSERT(m_parentNode);
-
-			const Vector3& scl = m_parentNode->GetDerivedScale();
-			const float factor = std::max(std::max(scl.x, scl.y), scl.z);
-			m_worldBoundingSphere.SetRadius(GetBoundingRadius() * factor);
-			m_worldBoundingSphere.SetCenter(m_parentNode->GetDerivedPosition());
-		}
-
-		return m_worldBoundingSphere;
 	}
 
 	void MovableObject::SetVisible(const bool visible)

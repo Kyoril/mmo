@@ -270,16 +270,17 @@ namespace mmo
         /// This should be called before the scene's FindVisibleObjects to ensure
         /// child entity visibility is set correctly before octree traversal.
         /// @param camera The camera to use for visibility calculations.
+        /// @param cameraFrustum The camera's frustum (PortalFrustum::FromCamera), the same for all instances.
         /// @param outsideView When the camera stands in an interior room of another world model, what
         ///        that room lets it see of the outside: this instance then only shows the groups whose
         ///        bounds lie in one of those frustums. Null when nothing restricts the view.
-        void UpdatePortalCulling(Camera& camera, const PortalInteriorView* outsideView = nullptr);
+        void UpdatePortalCulling(Camera& camera, const PortalFrustum& cameraFrustum, const PortalInteriorView* outsideView = nullptr);
 
         /// @brief Checks whether the camera stands in one of this world model's interior rooms.
-        /// @param camera The camera.
+        /// @param cameraFrustum The camera's frustum (PortalFrustum::FromCamera), the same for all instances.
         /// @param outView Receives what the room lets the camera see of the outside.
         /// @return True when the camera is in an interior room of this instance.
-        bool DetectInteriorView(const Camera& camera, PortalInteriorView& outView) const;
+        bool DetectInteriorView(const PortalFrustum& cameraFrustum, PortalInteriorView& outView) const;
 
     private:
         /// @brief One instanced draw call plus the data needed to rebuild its world matrices.
@@ -565,9 +566,16 @@ namespace mmo
         std::vector<GroupRenderable> m_groupRenderables;
 
         /// @brief Outdoor cluster entities: the clustered groups of this instance and of every nested
-        ///        child, merged per cell. Only a top-level instance with merging enabled has any; each
-        ///        node sits at its cell's origin below the placement node.
+        ///        child, merged per cell. Only a top-level instance with merging enabled has any. Cells
+        ///        share their buffers, so all of them are in the space of the placement node.
         std::vector<MeshVisualization> m_clusterRenderables;
+
+        /// @brief Hides everything of this instance but the clusters, lights and particles while something else is in
+        ///        front of all of it. Every cluster has a volume of its own.
+        std::shared_ptr<OcclusionVolume> m_partsOcclusionVolume;
+
+        /// @brief Gets m_partsOcclusionVolume and creates it with the first call.
+        [[nodiscard]] const std::shared_ptr<OcclusionVolume>& GetPartsOcclusionVolume(Scene& scene);
 
         /// @brief Cluster geometry shared with every other instance of the same top-level model.
         std::shared_ptr<const struct WorldModelClusterGeometry> m_clusterGeometry;
@@ -658,6 +666,17 @@ namespace mmo
 
         // Visibility state (updated each frame)
         mutable std::vector<int32> m_visibleGroups;
+
+        /// @brief Whether the last culling update found the whole model out of view from outdoors. Nothing changes
+        ///        then until it comes into view: its outdoor parts stay shown, since they cast shadows into the view.
+        bool m_culledOutOfView { false };
+
+        /// @brief Gets the boxes around the model for the transform, from the last call if nothing changed.
+        [[nodiscard]] const WorldModelCullBounds& GetCullBounds(const Matrix4& modelToWorld) const;
+
+        mutable WorldModelCullBounds m_cullBounds;
+        mutable Matrix4 m_cullBoundsTransform;
+        mutable bool m_cullBoundsValid { false };
         mutable int32 m_currentGroup;
 
         static const String s_movableType;

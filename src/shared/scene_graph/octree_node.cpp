@@ -73,15 +73,11 @@ namespace mmo
 	}
 
 
-	void OctreeNode::AddToRenderQueue(Camera& camera, RenderQueue& renderQueue, VisibleObjectsBoundsInfo& boundsInfo, bool onlyShadowCasters)
+	void OctreeNode::AddToRenderQueue(Camera& camera, RenderQueue& renderQueue, bool onlyShadowCasters)
 	{
-		auto mit = m_objectsByName.begin();
-		while (mit != m_objectsByName.end())
+		for (MovableObject* object : m_objectsByIndex)
 		{
-			MovableObject* mo = mit->second;
-			renderQueue.ProcessVisibleObject(*mo, camera, boundsInfo, onlyShadowCasters);
-
-			++mit;
+			renderQueue.ProcessVisibleObject(*object, camera, onlyShadowCasters);
 		}
 	}
 

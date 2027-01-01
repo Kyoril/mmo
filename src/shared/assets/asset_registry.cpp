@@ -533,11 +533,19 @@ namespace mmo
 		std::unique_lock lock{ s_fileLock };
 		std::vector<std::string> result;
 
-		for (const auto& file : s_files)
+		// The table is sorted without regard to case, so the files with the prefix follow each other. Streaming a page in
+		// lists its files on the main thread, and looking at every file there is took longer than a frame.
+		for (auto it = s_files.lower_bound(prefix); it != s_files.end(); ++it)
 		{
-			if (file.first.starts_with(prefix) && (extension.empty() || file.first.ends_with(extension)))
+			const std::string& file = it->first;
+			if (_strnicmp(file.c_str(), prefix.c_str(), prefix.size()) != 0)
 			{
-				result.push_back(file.first);
+				break;
+			}
+
+			if (file.starts_with(prefix) && (extension.empty() || file.ends_with(extension)))
+			{
+				result.push_back(file);
 			}
 		}
 

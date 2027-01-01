@@ -50,16 +50,6 @@ namespace mmo
 		};
 	}
 
-	/// @brief Centre of a cluster cell at height zero; the merged vertices of the cell are stored
-	///        relative to it, and its scene node sits there.
-	[[nodiscard]] inline Vector3 GetWorldModelClusterOrigin(const std::pair<int32, int32>& cell)
-	{
-		return Vector3(
-			(static_cast<float>(cell.first) + 0.5f) * WorldModelClusterSize,
-			0.0f,
-			(static_cast<float>(cell.second) + 0.5f) * WorldModelClusterSize);
-	}
-
 	/// @brief Whether a placement counts as detail. @see WorldModelDetailRadius
 	/// @param boundingRadius Bounding radius of the placed mesh, after the placement's scale.
 	[[nodiscard]] inline bool IsWorldModelDetail(const float boundingRadius)

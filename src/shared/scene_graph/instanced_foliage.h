@@ -13,6 +13,7 @@
 #include "math/quaternion.h"
 #include "math/matrix4.h"
 
+#include <limits>
 #include <map>
 #include <set>
 #include <unordered_set>
@@ -108,13 +109,16 @@ namespace mmo
 		bool SetInstanceCollides(uint64 uniqueId, bool collides);
 
 		/// @brief Removes every instance belonging to the given terrain page (used when streaming pages out).
-		void UnloadPage(uint16 pageIndex);
+		/// @param rebuild Whether to rebuild the cells at once. Otherwise they stay as they are until RebuildDirtyCells.
+		void UnloadPage(uint16 pageIndex, bool rebuild = true);
 
 		/// @brief Removes all instances and chunks.
 		void Clear();
 
 		/// @brief Rebuilds GPU buffers for every cell changed since the last call. Cheap when nothing changed.
-		void RebuildDirtyCells();
+		/// @param maxCells The most cells to rebuild in this call, to spread the work of a page over frames.
+		/// @return True if there are changed cells left.
+		bool RebuildDirtyCells(size_t maxCells = std::numeric_limits<size_t>::max());
 
 		/// @brief Finds the nearest instance hit by the given ray (bounding-box test).
 		/// @param ray The ray in world space.

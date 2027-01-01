@@ -50,10 +50,7 @@ namespace mmo
 	{
 		struct Cluster
 		{
-			/// @brief Cell centre in top-level world model space; the meshes are relative to it.
-			Vector3 origin;
-
-			/// @brief Merged meshes; more than one only when a material exceeds the vertex limit.
+			/// @brief Merged meshes in top-level world model space; more than one only when a material exceeds the vertex limit.
 			std::vector<MeshPtr> structure;
 
 			/// @brief Merged small placements (IsWorldModelDetail), casting no shadow.
@@ -194,6 +191,10 @@ namespace mmo
 
 				const String prefix = "WorldModelMerge_" + std::to_string(reinterpret_cast<uintptr_t>(&model)) + "_g" + std::to_string(groupIndex);
 				out.structure = CreateMergedMesh(prefix + "_structure", structure, GetStructureViewDistance);
+				if (out.structure)
+				{
+					AddShadowSubMeshes(*out.structure, structure);
+				}
 				out.detail = CreateMergedMesh(prefix + "_detail", detail, GetDetailViewDistance);
 			}
 
@@ -216,27 +217,33 @@ namespace mmo
 				Collect(*root, FlattenTransform{}, {});
 			}
 
-			/// @brief Merges up to maxGroups more groups. Returns true once every group is merged.
-			bool Step(const size_t maxGroups)
+			/// @brief Does up to maxSteps more steps: a group to merge, a pair of buffers or a cell's meshes.
+			///        Returns true once everything is done.
+			bool Step(const size_t maxSteps)
 			{
 				PROFILE_SCOPE("WMO: BuildClusters");
-				for (size_t built = 0; built < maxGroups && m_nextWork < m_work.size(); ++built)
+				for (size_t done = 0; done < maxSteps && !IsDone(); ++done)
 				{
-					MergeGroup(m_work[m_nextWork++]);
+					if (m_nextWork < m_work.size())
+					{
+						MergeGroup(m_work[m_nextWork++]);
+						if (m_nextWork == m_work.size())
+						{
+							// Only needed while merging
+							m_readBack.Clear();
+							m_children.clear();
+							PackCells();
+						}
+					}
+					else if (!m_packer.CreateNextBuffers())
+					{
+						const auto cell = m_cells.begin();
+						CreateCluster(cell->first, cell->second);
+						m_cells.erase(cell);
+					}
 				}
 
-				if (m_nextWork < m_work.size())
-				{
-					return false;
-				}
-
-				if (!m_finished)
-				{
-					Finish();
-					m_finished = true;
-				}
-
-				return true;
+				return IsDone();
 			}
 
 			[[nodiscard]] const std::shared_ptr<WorldModelClusterGeometry>& GetResult() const { return m_result; }
@@ -336,64 +343,97 @@ namespace mmo
 						? std::vector<String>()
 						: std::vector<String>(mesh->GetSubMeshCount(), meshRef.materialOverride);
 
-					const Matrix4 transform = Matrix4::GetTrans(-GetWorldModelClusterOrigin(cellIndex)) * placement.ToMatrix();
-					if (!accumulator->Add(*mesh, transform, overrides))
+					// In the space of the whole model: cells are only drawn in one call if they share a transform
+					if (!accumulator->Add(*mesh, placement.ToMatrix(), overrides))
 					{
 						WLOG("Could not merge mesh " << meshRef.meshPath << " completely into its world model cluster");
 					}
 				}
 			}
 
-			void Finish()
-			{
-				const String prefix = "WorldModelCluster_" + std::to_string(m_rootKey) + "_";
-				for (auto& [index, cell] : m_cells)
-				{
-					WorldModelClusterGeometry::Cluster cluster;
-					cluster.origin = GetWorldModelClusterOrigin(index);
+			/// Whether every cell has its meshes.
+			[[nodiscard]] bool IsDone() const { return m_nextWork == m_work.size() && m_packer.IsDone() && m_cells.empty(); }
 
-					const String name = prefix + std::to_string(index.first) + "_" + std::to_string(index.second);
-					const auto createParts = [&name](const std::unique_ptr<MeshMergeAccumulator>& accumulator, const char* suffix, const MeshMergeViewDistance& viewDistance, std::vector<MeshPtr>& out)
+			/// Lines up the geometry of all cells for the shared buffers: by material, so that the cells in view are
+			/// few draws per material, and by cell within one.
+			void PackCells()
+			{
+				for (const auto member : { &Cell::structure, &Cell::detail })
+				{
+					std::map<String, std::vector<const MeshMergeBucket*>> buckets;
+					for (const auto& [index, cell] : m_cells)
 					{
+						const std::unique_ptr<MeshMergeAccumulator>& accumulator = cell.*member;
 						if (!accumulator)
 						{
-							return;
+							continue;
 						}
 
-						auto& parts = accumulator->GetParts();
-						for (size_t part = 0; part < parts.size(); ++part)
+						for (const MeshMergeBuckets& part : accumulator->GetParts())
 						{
-							if (MeshPtr mesh = CreateMergedMesh(name + suffix + std::to_string(part), parts[part], viewDistance))
+							for (const auto& [material, bucket] : part)
 							{
-								out.push_back(std::move(mesh));
+								buckets[material].push_back(&bucket);
 							}
 						}
-					};
+					}
 
-					createParts(cell.structure, "_structure", GetStructureViewDistance, cluster.structure);
-					createParts(cell.detail, "_detail", GetDetailViewDistance, cluster.detail);
-					if (!cluster.structure.empty() || !cluster.detail.empty())
+					for (const auto& [material, cells] : buckets)
 					{
-						m_result->clusters.push_back(std::move(cluster));
+						for (const MeshMergeBucket* bucket : cells)
+						{
+							m_packer.Add(*bucket);
+						}
 					}
 				}
+			}
 
-				// Only needed while merging
-				m_cells.clear();
-				m_readBack.Clear();
-				m_children.clear();
+			void CreateCluster(const std::pair<int32, int32>& index, const Cell& cell)
+			{
+				WorldModelClusterGeometry::Cluster cluster;
+
+				const String name = "WorldModelCluster_" + std::to_string(m_rootKey) + "_" + std::to_string(index.first) + "_" + std::to_string(index.second);
+				const auto createParts = [this, &name](const std::unique_ptr<MeshMergeAccumulator>& accumulator, const char* suffix, const MeshMergeViewDistance& viewDistance, const bool castsShadows, std::vector<MeshPtr>& out)
+				{
+					if (!accumulator)
+					{
+						return;
+					}
+
+					auto& parts = accumulator->GetParts();
+					for (size_t part = 0; part < parts.size(); ++part)
+					{
+						if (MeshPtr mesh = CreateMergedMesh(name + suffix + std::to_string(part), parts[part], viewDistance, &m_packer))
+						{
+							if (castsShadows)
+							{
+								AddShadowSubMeshes(*mesh, parts[part]);
+							}
+							out.push_back(std::move(mesh));
+						}
+					}
+				};
+
+				createParts(cell.structure, "_structure", GetStructureViewDistance, true, cluster.structure);
+				createParts(cell.detail, "_detail", GetDetailViewDistance, false, cluster.detail);
+				if (!cluster.structure.empty() || !cluster.detail.empty())
+				{
+					m_result->clusters.push_back(std::move(cluster));
+				}
 			}
 
 			uintptr_t m_rootKey;
 			std::shared_ptr<WorldModelClusterGeometry> m_result;
 			std::vector<Work> m_work;
 			size_t m_nextWork = 0;
-			bool m_finished = false;
 			std::vector<WorldModelPtr> m_children;
 
 			/// Declared before the cells, whose accumulators read through it
 			MeshReadBackCache m_readBack;
 			std::map<std::pair<int32, int32>, Cell> m_cells;
+
+			/// Refers to the buckets of the cells
+			MergedGeometryPacker m_packer;
 		};
 
 		size_t GetMeshBytes(const MeshPtr& mesh)
@@ -725,6 +765,7 @@ namespace mmo
 					{
 						viz.entity->SetCastShadows(false);
 					}
+					viz.entity->SetOcclusionVolume(GetPartsOcclusionVolume(scene));
 					viz.node->AttachObject(*viz.entity);
 				}
 
@@ -788,6 +829,7 @@ namespace mmo
 		for (size_t clusterIndex = 0; clusterIndex < m_clusterGeometry->clusters.size(); ++clusterIndex)
 		{
 			const auto& cluster = m_clusterGeometry->clusters[clusterIndex];
+			const std::shared_ptr<OcclusionVolume> occlusionVolume = scene.GetOcclusionCuller().CreateVolume();
 
 			const auto addMesh = [&](const MeshPtr& mesh, const String& suffix, const bool isDetail)
 			{
@@ -796,7 +838,6 @@ namespace mmo
 
 				const String name = m_name + "_cluster" + std::to_string(clusterIndex) + suffix;
 				viz.node = &scene.CreateSceneNode(name);
-				viz.node->SetPosition(cluster.origin);
 				parent.AddChild(*viz.node);
 
 				viz.entity = scene.CreateEntity(name + "_entity", mesh);
@@ -810,6 +851,7 @@ namespace mmo
 					{
 						viz.entity->SetCastShadows(false);
 					}
+					viz.entity->SetOcclusionVolume(occlusionVolume);
 					viz.node->AttachObject(*viz.entity);
 				}
 

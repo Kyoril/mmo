@@ -16,7 +16,6 @@ namespace mmo
 {
 	class Pass;
 	class MovableObject;
-	class Sphere;
 	class Camera;
 	struct PortalInteriorView;
 
@@ -133,6 +132,8 @@ namespace mmo
 		{
 			const MaterialInterface* material { nullptr };
 			const void* geometry { nullptr };
+			/// Place in shared buffers, see Renderable::GetJoinableIndices.
+			size_t order { 0 };
 			Renderable* renderable { nullptr };
 		};
 
@@ -178,24 +179,6 @@ namespace mmo
 	private:
 		QueuedRenderableCollection m_solidCollection;
 		uint32 m_groupId;
-	};
-
-	struct VisibleObjectsBoundsInfo
-	{
-		AABB aabb;
-		float minDistance{0.0f};
-		float maxDistance{0.0f};
-		float minDistanceInFrustum{0.0f};
-		float maxDistanceInFrustum{0.0f};
-
-	public:
-		VisibleObjectsBoundsInfo();
-
-		void Reset();
-
-		void Merge(const AABB& boxBounds, const Sphere& sphereBounds, const Camera& cam);
-
-		void MergeNonRenderedButInFrustum(const AABB& boxBounds, const Sphere& sphereBounds, const Camera& cam);
 	};
 
 	class RenderQueue;
@@ -253,7 +236,10 @@ namespace mmo
 		uint16 m_defaultRenderablePriority;
 		bool m_mergingFigureParts { false };
 		bool m_queueingShadowCasters { false };
+		bool m_joiningModelShadows { false };
+		bool m_samplingSceneColor { false };
 		const PortalInteriorView* m_interiorView { nullptr };
+		bool m_occlusionCulling { false };
 
 	public:
 		RenderQueue();
@@ -261,12 +247,23 @@ namespace mmo
 
 		void Clear();
 
+		/// @brief Whether anything queued for the forward pass (the Transparent group and above) samples the copy of
+		///        the scene colour, such as water.
+		[[nodiscard]] bool IsSamplingSceneColor() const { return m_samplingSceneColor; }
+
 		/// @brief Tells figures to queue their opaque parts as one draw instead of one per part.
 		/// @details Only for shadow maps, which know no materials. See SkinnedShadowCaster.
 		void SetMergingFigureParts(const bool enable) { m_mergingFigureParts = enable; }
 
 		/// @brief Whether figures queue their opaque parts as one draw.
 		[[nodiscard]] bool IsMergingFigureParts() const { return m_mergingFigureParts; }
+
+		/// @brief Tells world models to queue their joined shadow parts instead of every solid part.
+		/// @details Only for shadow maps. See AddShadowSubMeshes.
+		void SetJoiningModelShadows(const bool enable) { m_joiningModelShadows = enable; }
+
+		/// @brief Whether world models queue their joined shadow parts.
+		[[nodiscard]] bool IsJoiningModelShadows() const { return m_joiningModelShadows; }
 
 		/// @brief Tells objects that they are queued for a shadow map instead of a view.
 		void SetQueueingShadowCasters(const bool enable) { m_queueingShadowCasters = enable; }
@@ -280,6 +277,9 @@ namespace mmo
 
 		/// @brief Gets the limit set by SetInteriorView, nullptr for none.
 		[[nodiscard]] const PortalInteriorView* GetInteriorView() const { return m_interiorView; }
+
+		/// @brief Lets ProcessVisibleObject leave out what is hidden behind something else. See OcclusionCuller.
+		void SetOcclusionCulling(const bool enable) { m_occlusionCulling = enable; }
 
 		void AddRenderable(Renderable& renderable, uint8 groupId, uint16 priority);
 
@@ -306,7 +306,7 @@ namespace mmo
 
 		void Combine(const RenderQueue& other);
 
-		void ProcessVisibleObject(MovableObject& movableObject, Camera& camera, VisibleObjectsBoundsInfo& visibleBounds, bool onlyShadowCasters);
+		void ProcessVisibleObject(MovableObject& movableObject, Camera& camera, bool onlyShadowCasters);
 
 
 		RenderQueueGroupMap::iterator begin() { return m_groups.begin(); }
