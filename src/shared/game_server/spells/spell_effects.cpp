@@ -410,7 +410,8 @@ namespace mmo
 				// is cast by the unit itself; it is no attack, so it names no instigator (a player would
 				// otherwise fight themselves).
 				GameUnitS* instigator = &unitTarget != &executer ? &executer : nullptr;
-				const uint32 actualDamage = unitTarget.Damage(damageAmount, spell.spellschool(), instigator, damage_type::PhysicalAbility);
+				const DamageType damageType = instigator ? damage_type::PhysicalAbility : damage_type::Environmental;
+				const uint32 actualDamage = unitTarget.Damage(damageAmount, spell.spellschool(), instigator, damageType);
 
 				// Out of combat a unit regenerates about as fast as a hazard hurts it, which would make
 				// standing in a fire harmless.
