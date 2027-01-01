@@ -51,6 +51,15 @@ namespace
 			file << content;
 		}
 
+		/// Thrown by the executable's step, so that no test starts the file it wrote: Windows
+		/// answers a file that is no program with a dialog that waits for the user.
+		struct ExecutableReplaced final : std::runtime_error
+		{
+			ExecutableReplaced() : std::runtime_error("executable replaced") {}
+		};
+
+		std::filesystem::path executable;
+
 		/// Adds a step that replaces `relative`, which exists in its old version if `exists`.
 		void AddStep(const std::string& relative, const bool exists = true)
 		{
@@ -64,6 +73,10 @@ namespace
 			{
 				ran.push_back(relative);
 				Write(path, "new");
+				if (path == executable)
+				{
+					throw ExecutableReplaced();
+				}
 				return false;
 			});
 		}
@@ -72,16 +85,10 @@ namespace
 		{
 			NullProgressHandler progress;
 			const UpdateParameters parameters(nullptr, false, progress);
-			const auto selfUpdate = updateApplication(root / application, update);
+			executable = root / application;
+			const auto selfUpdate = updateApplication(executable, update);
 			REQUIRE(selfUpdate.perform);
-			try
-			{
-				selfUpdate.perform(parameters, nullptr, 0);
-			}
-			catch (const std::runtime_error&)
-			{
-				// The replaced file is no program, so Windows refuses to start it.
-			}
+			CHECK_THROWS_AS(selfUpdate.perform(parameters, nullptr, 0), ExecutableReplaced);
 		}
 	};
 }
