@@ -1064,6 +1064,19 @@ The rest of the Leeward Heath on 2027-01-01, the same settings on a free machine
 | Eastern plain, towards the fortress | 6.5 | 3.0 |
 | Oststraße at the eastern border | 6.2 | 3.4 |
 
+The ground between the river bridge and Briarwatch on 2027-01-02, the same settings (two to three rounds per view). The garden of nets
+took 10.1 and 9.0 ms in this run:
+
+| View | GPU | CPU |
+|---|---|---|
+| Briarwatch, from the meadow | 9.1 | 6.8 |
+| Rocks above the meadow | 7.1 to 9.1 | 6.7 |
+| Whole piece, from 40 m above the ground | 7.7 | 7.5 |
+
+Three more views between the bridge and the village took 7.0 to 7.8 ms on the CPU. Their GPU timer jumped between rounds and gave
+impossible values (below 0.2 ms) in some, so they have no GPU time here; the highest reading was 9.4 ms. The old ground was not
+measured before the change.
+
 ## Test rides
 
 On 2026-12-26 a scripted client rode along the ways with collision and real servers: the six main roads (14.6 km), the 14
@@ -1080,6 +1093,10 @@ all from pages and plants being loaded. The walk showed what no picture had: the
 On 2027-01-01 it ran along the ten ways of the rest of the Leeward Heath and the Oststraße from the riders' post to the eastern plains at
 8 m/s, 6.2 km. All arrived. Where the Oststraße leaves the king's road it missed a point at the sharp bend and ran one round before it went
 on; nothing stood in its way. 39 frames took longer than 33 ms while it ran, the longest 98 ms, all from pages and plants being loaded.
+
+On 2027-01-02 it ran over the new ground at Briarwatch: along the road from the river bridge, over the backs and across the meadow,
+1.7 km. All three ways arrived. The client's log showed what no picture had: the ground material named two plants by a wrong path, so
+ferns and ground cover were missing. They are in now, and `tools/tests/test_terrain_pages_data.py` checks such paths.
 
 ## Cost for the world server
 
