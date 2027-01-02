@@ -748,6 +748,10 @@ namespace mmo
 			GameUnitS& executer = ctx.castContext.GetExecutor();
 			const uint32 spellId = ctx.castContext.GetSpell().id();
 
+			// Nothing settles an idle unit: without this, the rage granted here would decay for all the
+			// time the unit has stood around before.
+			unitTarget.SettleRegeneration();
+
 			uint32 curPower = unitTarget.Get<uint32>(object_fields::Mana + powerType);
 			const uint32 maxPower = unitTarget.Get<uint32>(object_fields::MaxMana + powerType);
 			if (curPower + power > maxPower)

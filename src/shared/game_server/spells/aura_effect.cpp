@@ -1081,6 +1081,9 @@ namespace mmo
 
 		uint32 power = GetBasePoints();
 
+		// The granted power must not decay for the time before this tick
+		m_container.GetOwner().SettleRegeneration();
+
 		uint32 curPower = m_container.GetOwner().Get<uint32>(object_fields::Mana + powerType);
 		const uint32 maxPower = m_container.GetOwner().Get<uint32>(object_fields::MaxMana + powerType);
 		if (curPower + power > maxPower)

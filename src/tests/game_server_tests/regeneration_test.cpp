@@ -1,9 +1,12 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "test_unit_factory.h"
+#include "persistent_pet_fixture.h"
 
 #include "base/clock.h"
+#include "game/aura.h"
 #include "game/object_type_id.h"
+#include "game_server/spells/aura_container.h"
 #include "asio/io_service.hpp"
 
 #include "catch.hpp"
@@ -165,4 +168,94 @@ TEST_CASE("Health regeneration pauses while power keeps flowing", "[regeneration
 	const uint32 regenerated = unit->Get<uint32>(object_fields::Health) - health;
 	CHECK(regenerated >= 9);
 	CHECK(regenerated <= 11);
+}
+
+namespace
+{
+	/// A warrior who has stood around out of combat without rage. Nothing settles the regeneration
+	/// in that time, because no resource moves.
+	struct IdleWarriorFixture : pet_tests::PersistentPetFixture
+	{
+		static constexpr uint32 EnergizeSpellId = 980;
+		static constexpr int32 RageGained = 10;
+
+		std::shared_ptr<GamePlayerS> warrior;
+
+		IdleWarriorFixture()
+		{
+			// A few milliseconds of decay already cost far more than the spell grants
+			project.combatSettings.set_rage_decay_per_second(10000.0f);
+			project.combatSettings.set_regen_sync_interval_ms(600000);
+
+			warrior = SpawnPlayer();
+			warrior->Set<uint32>(object_fields::PowerType, power_type::Rage);
+			warrior->Set<uint32>(object_fields::MaxRage, 100);
+			warrior->Set<int32>(object_fields::Rage, 0);
+			warrior->StartRegeneration();
+			REQUIRE_FALSE(warrior->IsInCombat());
+		}
+
+		~IdleWarriorFixture()
+		{
+			RunQueuedWork();
+		}
+
+		/// Lets time pass since the last settle.
+		/// @return The time at which the idle phase was over.
+		GameTime Idle()
+		{
+			const GameTime settledAt = warrior->GetRegenSettledAt();
+			REQUIRE(RunUntil([settledAt] { return GetAsyncTimeMs() >= settledAt + 5; }));
+			REQUIRE(warrior->GetRegenSettledAt() == settledAt);
+			REQUIRE(Rage() == 0);
+			return GetAsyncTimeMs();
+		}
+
+		proto::SpellEntry& AddRageSpell(const spell_effects::Type type)
+		{
+			// Like Bloodrush (62), the effects name no target: they hit the caster
+			AddSpell(EnergizeSpellId, "Rage Spell");
+			proto::SpellEntry& spell = *project.spells.getById(EnergizeSpellId);
+			auto* effect = spell.mutable_effects(0);
+			effect->set_type(type);
+			effect->set_basepoints(RageGained);
+			effect->set_miscvaluea(power_type::Rage);
+			effect->clear_targeta();
+			return spell;
+		}
+
+		int32 Rage() const
+		{
+			return warrior->Get<int32>(object_fields::Rage);
+		}
+	};
+}
+
+TEST_CASE_METHOD(IdleWarriorFixture, "Rage granted by a spell does not decay for the time before it was granted", "[regeneration][energize]")
+{
+	AddRageSpell(spell_effects::Energize);
+
+	const GameTime idleUntil = Idle();
+	REQUIRE(CastAt(*warrior, EnergizeSpellId, nullptr) == spell_cast_result::CastOkay);
+	REQUIRE(Rage() == RageGained);
+
+	// The time up to the cast has nothing to do with the new rage
+	warrior->SettleRegeneration(idleUntil);
+	CHECK(Rage() == RageGained);
+}
+
+TEST_CASE_METHOD(IdleWarriorFixture, "Rage granted by an aura tick does not decay for the time before the tick", "[regeneration][energize]")
+{
+	proto::SpellEntry& spell = AddRageSpell(spell_effects::ApplyAura);
+	spell.mutable_effects(0)->set_aura(static_cast<uint32>(aura_type::PeriodicEnergize));
+	spell.mutable_effects(0)->set_amplitude(20);
+
+	const GameTime idleUntil = Idle();
+	auto container = std::make_shared<AuraContainer>(*warrior, warrior->GetGuid(), spell, /*duration=*/20, /*itemGuid=*/0);
+	container->AddAuraEffect(spell.effects(0), RageGained);
+	warrior->ApplyAura(std::move(container));
+	REQUIRE(RunUntil([this] { return Rage() > 0; }));
+
+	warrior->SettleRegeneration(idleUntil);
+	CHECK(Rage() == RageGained);
 }
