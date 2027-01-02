@@ -30,6 +30,14 @@ namespace mmo
 		float weight;
 	};
 
+	/// @brief A unit's looping particle system, anchored in animated bone space.
+	struct MeshParticleAttachment
+	{
+		String bone;
+		String particleSystem;
+		Vector3 offset;
+	};
+
 	/// @brief A looping positional sound carried by a mesh asset.
 	/// @details Every placement of the mesh plays it at the offset, which follows the placement's
 	///          rotation and scale. Playback settings (category, looping, attenuation, fades) come
@@ -162,6 +170,12 @@ namespace mmo
 
 		AABBTree& GetCollisionTree() { return m_collisionTree; }
 
+		/// @brief Gets the particle systems a living unit carries on its bones.
+		[[nodiscard]] const std::vector<MeshParticleAttachment>& GetParticleAttachments() const { return m_particleAttachments; }
+
+		/// @brief Replaces the bone attachments of this mesh.
+		void SetParticleAttachments(std::vector<MeshParticleAttachment> attachments) { m_particleAttachments = std::move(attachments); }
+
 		/// @brief Gets the looping positional sounds every placement of this mesh plays.
 		[[nodiscard]] const std::vector<MeshSoundEmitter>& GetSoundEmitters() const { return m_soundEmitters; }
 
@@ -192,6 +206,7 @@ namespace mmo
 		std::vector<Matrix4> m_boneMatrices;
 		AABBTree m_collisionTree {};
 		std::vector<MeshSoundEmitter> m_soundEmitters;
+		std::vector<MeshParticleAttachment> m_particleAttachments;
 		std::unique_ptr<SkinnedShadowGeometry> m_skinnedShadowGeometry;
 		SubMeshList m_shadowSubMeshes;
 	};

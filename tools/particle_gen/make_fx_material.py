@@ -65,6 +65,7 @@ PARAMETERS = {
 INSTANCES = {
     # Hair-thin thread for trails: bright line, faint halo.
     "FX_Thread": ("T_FX_Thread", {"Intensity": 4.0, "Occlusion": 0.25, "CoreHeat": 0.6}),
+    "FX_StormArc": ("T_FX_StormArc", {"Intensity": 5.0, "Occlusion": 0.24, "CoreHeat": 0.85, "SoftDistance": 0.04}),
     # The same shape as a wide, barely visible veil around the threads.
     "FX_Veil": ("T_FX_Veil", {"Intensity": 0.8, "Occlusion": 0.3}),
     # Ice splinters, 2 x 2 different ones.

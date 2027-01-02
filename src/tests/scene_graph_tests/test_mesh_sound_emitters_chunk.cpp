@@ -57,6 +57,26 @@ namespace
 	}
 }
 
+TEST_CASE("Particle sockets retain their bones, offsets and systems on mesh save", "[mesh_serializer][mesh_particles]")
+{
+	auto mesh = std::make_shared<Mesh>("Storm");
+	mesh->SetParticleAttachments({
+		{ "WingLeftH", "Particles/Arc.hpar", Vector3(-0.02f, 0.01f, 0.03f) },
+		{ "CROW_ R Hand", "Particles/Sparks.hpar", Vector3::Zero }
+	});
+
+	bool ok = false;
+	const auto loaded = Deserialize(Serialize(mesh), ok);
+	REQUIRE(ok);
+	const auto& sockets = loaded->GetParticleAttachments();
+	REQUIRE(sockets.size() == 2);
+	CHECK(sockets[0].bone == "WingLeftH");
+	CHECK(sockets[0].offset.x == Approx(-0.02f));
+	CHECK(sockets[0].offset.z == Approx(0.03f));
+	CHECK(sockets[1].bone == "CROW_ R Hand");
+	CHECK(sockets[1].particleSystem == "Particles/Sparks.hpar");
+}
+
 TEST_CASE("A mesh with sound emitters writes the SNDS chunk", "[mesh_serializer][mesh_sounds]")
 {
 	// Guards the two negative tests below against searching for the wrong bytes

@@ -78,7 +78,9 @@ namespace mmo
 		{
 			for (int i = 0; i < frames; ++i)
 			{
-				remote.GetUnitMovement()->CorrectRemoteGroundHeight(5.0f, authoritativeY);
+				Vector3 position = remote.GetSceneNode()->GetPosition();
+				position.y = authoritativeY;
+				remote.GetUnitMovement()->PlaceOnGround(position, 0.3f);
 			}
 
 			return remote.GetSceneNode()->GetPosition().y;

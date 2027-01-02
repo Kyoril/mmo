@@ -320,7 +320,40 @@ def sigil(size=512, seed=77):
     return _white(np.clip(lines * uneven + glow, 0.0, 1.0) * (1.0 - _smooth(0.95, 0.99, r)))
 
 
+def storm_arc():
+    """Four redraws of a forked discharge. The centre stays pinned to the feather."""
+    from PIL import ImageFilter
+
+    frames = []
+    rng = np.random.default_rng(232)
+    for frame in range(4):
+        ink = Image.new("L", (1024, 1024))
+        draw = ImageDraw.Draw(ink)
+        for side in (-1, 1):
+            def bolt(start, end, spread, levels):
+                if not levels:
+                    return [start, end]
+                mid = (start + end) / 2 + rng.uniform(-spread, spread, 2)
+                return (bolt(start, mid, spread * .49, levels - 1)[:-1]
+                        + bolt(mid, end, spread * .49, levels - 1))
+
+            end = np.array([512 + side * (394 - frame * 9), 512 + side * 115])
+            path = bolt(np.array([512, 512]), end, 104, 5)
+            for index in (6, 18):
+                start = path[index]
+                branch = bolt(start, start + [side * 125, (-1 if index == 6 else 1) * 142], 39, 3)
+                draw.line([tuple(p) for p in branch], fill=182, width=5)
+            for j, (a, b) in enumerate(zip(path, path[1:])):
+                draw.line([tuple(a), tuple(b)], fill=255, width=12 - j // 4)
+        core = np.asarray(ink, dtype=float)
+        halo = np.asarray(ink.filter(ImageFilter.GaussianBlur(14)), dtype=float)
+        alpha = Image.fromarray(np.minimum(255, core + halo * 1.15).astype("uint8"))
+        frames.append(_white(np.asarray(alpha.resize((256, 256), Image.Resampling.LANCZOS)) / 255.0))
+    return _sheet(frames, 2)
+
+
 SPRITES = {
+    "T_FX_StormArc": storm_arc,
     "T_FX_Thread": thread,
     "T_FX_Veil": veil,
     "T_FX_Splinter": splinter,

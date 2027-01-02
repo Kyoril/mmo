@@ -381,14 +381,10 @@ namespace mmo
 		/// @param deltaTime Time step for movement
 		void RemotePlayerMove(const Vector3& inputVector, float deltaTime);
 
-		/// @brief Moves the scene node by delta using a capsule sweep against world geometry.
-		/// If blocked, slides along the contact surface. Call after computing the desired
-		/// movement delta for a remote player to prevent them penetrating walls.
-		/// @param delta The desired movement vector for this frame.
-		/// @param outBlockingNormals Optional array of at least two entries that receives the contact
-		///        normals of the surfaces that stopped or deflected the move.
-		/// @return The number of normals written to outBlockingNormals (0 when the move was not blocked).
-		int32 RemotePlayerMoveCollide(const Vector3& delta, Vector3* outBlockingNormals = nullptr);
+		/// @brief Moves a remotely simulated player by a swept move. Steps over stairs and slides along
+		/// what blocks it, like the local player.
+		/// @param delta The movement.
+		void RemotePlayerMoveCollide(const Vector3& delta);
 
 		/// @brief Constrains input acceleration to valid movement parameters
 		/// @param inputAcceleration Raw input acceleration vector
@@ -509,22 +505,25 @@ namespace mmo
 		///         no ground correction applies.
 		bool UpdateRemoteSwimState(const Vector3& position, float groundY, bool hasGround);
 
-		/// @brief Corrects the height of a remotely simulated player so it comes to rest where the
-		/// player's own client puts it.
+		/// @brief Puts a remotely simulated player on the ground close to where its own client reported it.
 		/// @details The owning client stands its character on the floor with the collision capsule
-		///          (@ref FindFloor plus @ref AdjustFloorHeight), which leaves the feet a floor
-		///          distance above the surface and reacts to the shape of the ground under the
-		///          whole capsule, not just under its centre. Resolving the height with a single
-		///          downward ray at the unit's centre instead always ends up lower than that — by
-		///          a few centimetres on flat ground and by more on slopes, stairs and ledges —
-		///          so the observing client draws the character sunk into the floor. Settling with
-		///          the capsule removes that mismatch; the ray search stays as the fallback for
-		///          units that are too far from any floor for the capsule to reach one (large
-		///          dead-reckoning drift, or a unit that slipped through the geometry).
-		/// @param maxCorrectionDistance Maximum distance the fallback ray search looks for ground.
-		/// @param referenceHeight Optional authoritative height the fallback search band must cover.
-		/// @return True if a floor was found and the height corrected, false otherwise.
-		bool CorrectRemoteGroundHeight(float maxCorrectionDistance = 5.0f, std::optional<float> referenceHeight = std::nullopt);
+		///          (@ref FindFloor plus @ref AdjustFloorHeight), so the copy is settled the same way; a
+		///          ray at the unit's centre alone would sink it into slopes and stairs. Of several
+		///          floors on top of each other (a building on a base with the land running on below it)
+		///          the one closest to the reported height counts. The result does not depend on where
+		///          the unit was before: a copy can not get stuck below a floor, however long the last
+		///          frame took.
+		/// @param position Where the unit is. The height is only about right.
+		/// @param range How far the ground can be above or below that height.
+		/// @return False if there is no ground in range. The unit is at the position then.
+		bool PlaceOnGround(const Vector3& position, float range);
+
+		/// @brief Moves a remotely simulated player as far towards a position as the world lets it. For
+		/// positions its own client did not report, which can be inside of something.
+		/// @param position Where to go.
+		/// @param onGround Whether it walks there. Its height follows the ground then, in steps short
+		///        enough not to end up in a hill, however long the frame is.
+		void MoveRemotePlayerTowards(const Vector3& position, bool onGround);
 
 		/// @brief CorrectGroundHeight for a unit standing still (idle NPCs).
 		/// While the node sits exactly where the previous correction left it, the scene query is

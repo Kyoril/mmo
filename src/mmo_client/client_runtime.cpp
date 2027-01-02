@@ -4,6 +4,8 @@
 #include "net/login_connector.h"
 #include "net/realm_connector.h"
 
+#include <chrono>
+
 namespace mmo
 {
 	/// @copydoc ClientRuntime::Initialize
@@ -52,7 +54,18 @@ namespace mmo
 			return;
 		}
 
-		m_networkIo->poll_one();
+		// One handler reads at most 4 KB. With a single one per frame, everything the server sends piles
+		// up as soon as the frame rate is low, and the movement of others comes in later and later. The
+		// limit keeps a flood from stopping the picture.
+		constexpr auto maxDuration = std::chrono::milliseconds(8);
+		const auto start = std::chrono::steady_clock::now();
+		while (m_networkIo && m_networkIo->poll_one() > 0)
+		{
+			if (std::chrono::steady_clock::now() - start >= maxDuration)
+			{
+				break;
+			}
+		}
 	}
 
 	/// @copydoc ClientRuntime::IsInitialized

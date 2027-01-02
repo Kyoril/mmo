@@ -22,7 +22,7 @@
 
 #include "unit_movement.h"
 #include "movement_event.h"
-#include "remote_movement_renderer.h"
+#include "remote_movement_playback.h"
 #include "game/traversal.h"
 #include "glider_visual.h"
 #include "glider_sound_cues.h"
@@ -176,12 +176,12 @@ namespace mmo
 
 		virtual void ApplyMovementInfo(const MovementInfo &movementInfo);
 
-		/// @brief Enqueues a movement snapshot for a remote player into the buffered queue.
+		/// @brief Adds a movement packet of a remote player to its playback (see RemoteMovementPlayback).
 		/// This should be called instead of ApplyMovementInfo for non-local players.
 		/// @param movementInfo The movement info from the network packet.
 		void EnqueueRemoteMovement(const MovementInfo &movementInfo);
 
-		/// @brief Processes the remote movement queue and updates the unit's visual state.
+		/// @brief Plays back the movement packets of a remote player and puts the unit where it belongs.
 		/// Called every frame for remote players.
 		/// @param deltaTime The time elapsed since the last frame.
 		void UpdateRemoteMovement(float deltaTime);
@@ -347,6 +347,12 @@ namespace mmo
 		/// @param active If true, creates and plays the emitter; if false, destroys it.
 		void UpdateSparkEmitter(bool active);
 
+		/// @brief Creates the looping effects authored on the current mesh.
+		void AttachMeshParticles();
+
+		/// @brief Releases the effects before replacing the skeleton or removing the unit.
+		void ClearMeshParticles();
+
 		/// @brief Shows, unfolds and folds the glider while the unit glides (see GliderVisual).
 		void UpdateGliderVisual(float deltaTime, bool isDead);
 
@@ -431,12 +437,6 @@ namespace mmo
 		/// network packet. Use this for per-frame visual updates when the authoritative
 		/// network event will be sent at a lower rate (e.g. the 10/s SetFacing throttle).
 		void SetFacingLocal(const Radian &facing);
-
-		/// Applies a facing-only update received from the network for a remote unit.
-		/// Does NOT enqueue a new movement snapshot — it only updates the scene node
-		/// orientation and the facing field of the most recent queued snapshot so that
-		/// interpolation uses the correct yaw without adding a spurious position waypoint.
-		void ApplyRemoteFacing(const Radian &facing);
 
 		void Jump();
 
@@ -1186,6 +1186,7 @@ namespace mmo
 
 		/// The visible glider while the unit glides or folds it; null otherwise.
 		std::unique_ptr<GliderVisual> m_gliderVisual;
+		std::vector<ParticleSystem*> m_meshParticles;
 
 		/// Look of the equipped glider; without one no glider is drawn (sounds still play).
 		std::optional<GliderAttachment> m_gliderAttachment;
@@ -1258,7 +1259,12 @@ namespace mmo
 		std::queue<MovementEvent> m_movementEventQueue;
 
 		/// @brief Buffered movement queue for remote players.
-		RemoteMovementRenderer m_remoteMovementRenderer;
+		RemoteMovementPlayback m_remoteMovement;
+
+		/// Where the ground was searched last for a remote player, what came out and how long ago that was.
+		Vector3 m_remoteGroundTarget;
+		Vector3 m_remoteGroundPosition;
+		float m_remoteGroundSeconds = 1.0f;
 
 		/// @brief Glide settings of this unit (see SetTraversalSettings).
 		TraversalSettings m_traversalSettings;
