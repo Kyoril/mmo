@@ -234,6 +234,11 @@ namespace mmo
 		/// @return The new chunk.
 		FoliageChunkPtr CreateChunk(int32 chunkX, int32 chunkZ, const FoliageLayerPtr& layer);
 
+		/// @brief Puts a chunk that has just been built into the scene if something grows on it, or takes it out.
+		/// @details Every layer has a chunk everywhere in reach, and most of them are empty. Around a town that were 7000
+		///          objects to look at in every pass.
+		void UpdateChunkInScene(FoliageChunk& chunk);
+
 		/// @brief Converts world position to chunk coordinates.
 		/// @param worldPos World position.
 		/// @param chunkX Output chunk X coordinate.
@@ -285,6 +290,15 @@ namespace mmo
 
 		/// @brief Chunks out of reach that wait for being unloaded.
 		std::vector<LayerChunkKey> m_distantChunks;
+
+		/// @brief Chunks of removed layers that still have to leave the scene.
+		std::vector<FoliageChunkPtr> m_retiredChunks;
+
+		/// @brief Makes the names of the chunks' nodes unique: a layer can come back before its old chunks are gone.
+		uint64 m_createdNodes = 0;
+
+		/// @brief Whether an active chunk may need a rebuild. There are thousands of them to look at otherwise.
+		bool m_hasPendingRebuilds = true;
 
 		/// @brief Scratch list of active chunks waiting for a rebuild, kept to reuse its storage.
 		std::vector<FoliageChunk*> m_pendingRebuilds;

@@ -61,7 +61,7 @@ namespace
 		function GetWindowSize() return 1920, 1080; end
 		function GetGraphicsPresetValues() return {}; end
 		function GetGraphicsHardwareInfo()
-			return { gpu = "", videoMemoryMB = 0, integrated = false, recommendedQuality = 2 };
+			return { gpu = "", videoMemoryMB = 0, integrated = false, recommendedQuality = 2, dynamicResolution = dynamicResolution };
 		end
 
 		function Same(actual, expected)
@@ -127,13 +127,20 @@ namespace
 		return {};
 	}
 
-	std::string RunOptions(const char* test)
+	/// Runs a test against the shipped options script.
+	/// @param test Lua code of the test.
+	/// @param client Lua code that runs before the options script, for what the client answers while it loads.
+	std::string RunOptions(const char* test, const char* client = "")
 	{
 		lua_State* state = luaL_newstate();
 		REQUIRE(state != nullptr);
 		luaL_openlibs(state);
 
 		std::string result = RunChunk(state, g_stubs);
+		if (result.empty())
+		{
+			result = RunChunk(state, client);
+		}
 		lua_pushstring(state, MMO_UI_SCRIPT_DIR "/OptionsHost.lua");
 		lua_setglobal(state, "gameHostPath");
 		const std::string path = std::string(MMO_UI_SCRIPT_DIR) + "/../SharedUI/OptionsFrame.lua";
@@ -248,4 +255,21 @@ TEST_CASE("The target's target is an interface option that is on by default", "[
 		OptionsFrame_Okay(); Same(cvars.ShowTargetOfTarget, "0");
 		OptionsHost.Show(); OptionsFrame_Defaults(); Same(cvars.ShowTargetOfTarget, "1");
 	)lua") == "ok");
+}
+
+TEST_CASE("Defaults leaves the dynamic resolution as the client starts with it", "[options][dynamic_resolution]")
+{
+	// The client says whether it is on by default: on Windows it is, on macOS it is not. An older client says nothing.
+	const char* const test = R"lua(
+		OptionsHost.categories = { "Graphics" };
+		cvars.gxTargetFpsEnabled = saved;
+		Open(); OptionsFrame_Defaults();
+		Same(cvars.gxTargetFpsEnabled, expected);
+		Same(cvars.gxTargetFps, "60");
+	)lua";
+
+	CHECK(RunOptions(test, "dynamicResolution, saved, expected = true, '1', '1';") == "ok");
+	CHECK(RunOptions(test, "dynamicResolution, saved, expected = true, '0', '1';") == "ok");
+	CHECK(RunOptions(test, "dynamicResolution, saved, expected = false, '1', '0';") == "ok");
+	CHECK(RunOptions(test, "dynamicResolution, saved, expected = nil, '1', '0';") == "ok");
 }

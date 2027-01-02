@@ -40,7 +40,7 @@ namespace mmo
 
 	bool SubEntity::IsExcludedFromDepthPrepass() const
 	{
-		return m_parent.HasSkeleton() || GetOpacity() < 1.0f;
+		return m_parent.HasSkeleton() || m_parent.IsLeftOutOfDepthPrepass() || GetOpacity() < 1.0f;
 	}
 
 	const void* SubEntity::GetInstancingGeometry() const
@@ -60,6 +60,11 @@ namespace mmo
 		return &m_subMesh;
 	}
 
+	const IndexData* SubEntity::GetJoinableIndices() const
+	{
+		return m_subMesh.IsSharingBuffers() && GetInstancingGeometry() ? m_subMesh.indexData.get() : nullptr;
+	}
+
 	void SubEntity::AppendInstances(std::vector<MeshInstanceData>& instances) const
 	{
 		instances.emplace_back().worldMatrix = GetWorldTransform();
@@ -67,19 +72,16 @@ namespace mmo
 
 	float SubEntity::GetSquaredViewDepth(const Camera& camera) const
 	{
-        if (m_cachedCamera == &camera)
-        {
-			return m_cachedCameraDist;
-        }
+		const Vector3 position = camera.GetDerivedPosition();
+		if (m_parent.IsRenderingDistanceFromBounds())
+		{
+			return (m_parent.GetWorldBoundingBox(true).GetCenter() - position).GetSquaredLength();
+		}
 
 		const auto* parent = m_parent.GetParentSceneNode();
 		ASSERT(parent);
 
-		// Calculate the squared distance from the camera to the parent node's world position
-		m_cachedCameraDist = (parent->GetDerivedPosition() - camera.GetDerivedPosition()).GetSquaredLength();
-		m_cachedCamera = &camera;
-
-		return m_cachedCameraDist;
+		return (parent->GetDerivedPosition() - position).GetSquaredLength();
 	}
 
 	const Matrix4& SubEntity::GetWorldTransform() const

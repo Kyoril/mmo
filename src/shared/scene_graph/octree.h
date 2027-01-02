@@ -1,6 +1,7 @@
 #pragma once
 
-#include <list>
+#include <memory>
+#include <vector>
 
 #include "base/typedefs.h"
 #include "base/non_copyable.h"
@@ -40,7 +41,7 @@ namespace mmo
         void GetCullBounds(AABB& out) const;
 
 
-        typedef std::list<OctreeNode*> NodeList;
+        typedef std::vector<OctreeNode*> NodeList;
         NodeList m_nodes;
 
     protected:

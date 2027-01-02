@@ -3872,28 +3872,30 @@ namespace mmo
 		// main thread in Debug.
 		constexpr float idleGroundRecheckInterval = 0.5f;
 
-		if (m_idleGroundValid && GetUpdatedNode().GetPosition() == m_idleGroundPosition)
+		// Without ground the unit is where the world has not streamed in yet, which takes many frames.
+		constexpr float missingGroundRecheckInterval = 0.1f;
+
+		const float interval = m_idleGroundValid ? idleGroundRecheckInterval : missingGroundRecheckInterval;
+		if (m_idleGroundChecked && GetUpdatedNode().GetPosition() == m_idleGroundPosition)
 		{
 			m_idleGroundRecheckTimer -= deltaTime;
 			if (m_idleGroundRecheckTimer > 0.0f)
 			{
-				return true;
+				return m_idleGroundValid;
 			}
 
-			m_idleGroundRecheckTimer += idleGroundRecheckInterval;
+			m_idleGroundRecheckTimer = interval;
 		}
 		else
 		{
 			// Spread the re-checks of units that settle in the same frame (a whole camp
 			// streaming in at once) over the interval instead of spiking one frame.
-			m_idleGroundRecheckTimer = idleGroundRecheckInterval * static_cast<float>(m_movedUnit.GetGuid() % 16) / 16.0f;
+			m_idleGroundRecheckTimer = interval * static_cast<float>(m_movedUnit.GetGuid() % 16) / 16.0f;
 		}
 
 		m_idleGroundValid = CorrectGroundHeight(5.0f, referenceHeight);
-		if (m_idleGroundValid)
-		{
-			m_idleGroundPosition = GetUpdatedNode().GetPosition();
-		}
+		m_idleGroundPosition = GetUpdatedNode().GetPosition();
+		m_idleGroundChecked = true;
 
 		return m_idleGroundValid;
 	}

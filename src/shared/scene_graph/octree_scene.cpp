@@ -85,7 +85,8 @@ namespace mmo
 	OctreeScene::OctreeScene()
 	{
 		const AABB bounds({ -17100.0f, -17100.0f, -17100.0f }, { 17100.0f, 17100.0f, 17100.0f });
-		constexpr size_t maxDepth = 8;
+		// The smallest octants are 33 m wide, so a town is made up of many
+		constexpr size_t maxDepth = 10;
 
 		Init(bounds, maxDepth);
 	}
@@ -204,28 +205,11 @@ namespace mmo
 
 		const AABB& bx = node.GetWorldAABB();
 
-		// Check if the entity spans multiple child octants
-		// If so, place it at the current level instead of pushing it down
-		bool spansMultipleOctants = false;
-
+		// The octree is loose: the child that holds the node's centre takes it, even where the node reaches over
+		// to the neighbour, and all walks test the loosened bounds (Octree::GetCullBounds). Nodes on a dividing
+		// plane must not stay up here: the planes of the topmost octants run through the height 0, so everything
+		// built near the sea level ended up in the root, where nothing is ever culled as a whole.
 		if (depth < m_maxDepth && octant.IsTwiceSize(bx))
-		{
-			// Calculate which octants the entity would occupy
-			const Vector3& octantMin = octant.m_box.min;
-			const Vector3& octantMax = octant.m_box.max;
-			const Vector3 octantCenter = (octantMin + octantMax) * 0.5f;
-
-			// Check if entity spans across the center dividing planes
-			const bool spansX = (bx.min.x < octantCenter.x) && (bx.max.x > octantCenter.x);
-			const bool spansY = (bx.min.y < octantCenter.y) && (bx.max.y > octantCenter.y);
-			const bool spansZ = (bx.min.z < octantCenter.z) && (bx.max.z > octantCenter.z);
-
-			spansMultipleOctants = spansX || spansY || spansZ;
-		}
-
-		// If the octree is twice as big as the scene node AND the node doesn't span multiple octants,
-		// add it to a child octant
-		if (depth < m_maxDepth && octant.IsTwiceSize(bx) && !spansMultipleOctants)
 		{
 			int x, y, z;
 			octant.GetChildIndices(bx, &x, &y, &z);
@@ -280,8 +264,7 @@ namespace mmo
 		}
 		else
 		{
-			// Place the entity at this level (either because it's too large for children
-			// or because it spans multiple octants)
+			// Too large for the children
 			octant.AddNode(node);
 		}
 	}
@@ -407,7 +390,7 @@ namespace mmo
 		m_lightRenderStats.lightsRendered = static_cast<uint32>(visibleLights.size());
 	}
 
-	void OctreeScene::FindVisibleObjects(Camera& camera, VisibleObjectsBoundsInfo& visibleObjectBounds, bool onlyShadowCasters)
+	void OctreeScene::FindVisibleObjects(Camera& camera, bool onlyShadowCasters)
 	{
 		PROFILE_SCOPE("FindVisibleObjects");
 
@@ -417,11 +400,10 @@ namespace mmo
 		CachedFrustumPlanes cachedPlanes(camera);
 		
 		// Walk the octree, adding all visible Octree nodes to the render queue
-		WalkOctree(camera, GetRenderQueue(), *m_octree, visibleObjectBounds, false, onlyShadowCasters, cachedPlanes);
+		WalkOctree(camera, GetRenderQueue(), *m_octree, false, onlyShadowCasters, cachedPlanes);
 	}
 
-	void OctreeScene::WalkOctree(Camera& camera, RenderQueue& queue, Octree& octant, 
-		VisibleObjectsBoundsInfo& visibleBounds, const bool foundVisible, 
+	void OctreeScene::WalkOctree(Camera& camera, RenderQueue& queue, Octree& octant, const bool foundVisible,
 		const bool onlyShadowCasters, const CachedFrustumPlanes& cachedPlanes)
 	{
 		if (octant.GetNumNodes() == 0)
@@ -469,10 +451,12 @@ namespace mmo
 		bool vis = true;
 
 		// Process nodes in this octant
-		auto it = octant.m_nodes.begin();
-		while (it != octant.m_nodes.end())
+		for (OctreeNode* sn : octant.m_nodes)
 		{
-			OctreeNode* sn = *it;
+			if (!sn->HasDrawnObjects())
+			{
+				continue;
+			}
 
 			// if this octree is partially visible, manually cull all
 			// scene nodes attached directly to this level.
@@ -483,10 +467,8 @@ namespace mmo
 
 			if (vis)
 			{
-				sn->AddToRenderQueue(camera, queue, visibleBounds, onlyShadowCasters);
+				sn->AddToRenderQueue(camera, queue, onlyShadowCasters, v == aabb_visibility::Full);
 			}
-
-			++it;
 		}
 
 		// Recursively process child octants
@@ -515,7 +497,7 @@ namespace mmo
 					
 					if (Octree* child = octant.m_children[x][y][z].get())
 					{
-						WalkOctree(camera, queue, *child, visibleBounds, childFoundVisible, onlyShadowCasters, cachedPlanes);
+						WalkOctree(camera, queue, *child, childFoundVisible, onlyShadowCasters, cachedPlanes);
 					}
 				}
 			}
@@ -554,6 +536,12 @@ namespace mmo
 		// camera-independent filters (own visibility + casts-shadows + region overlap).
 		for (OctreeNode* sn : octant.m_nodes)
 		{
+			// The box of the node spares a look at each of its objects, which is most of the work in a town
+			if (!worldRegion.Intersects(sn->GetWorldAABB()))
+			{
+				continue;
+			}
+
 			const uint32 numObjects = sn->GetNumAttachedObjects();
 			for (uint32 i = 0; i < numObjects; ++i)
 			{
@@ -782,6 +770,12 @@ namespace mmo
 		// Test all nodes directly attached to this octant
 		for (OctreeNode* node : octant.m_nodes)
 		{
+			// The box of the node spares a look at each of its objects, which is most of the work in a town
+			if (!queryAABB.Intersects(node->GetWorldAABB()))
+			{
+				continue;
+			}
+
 			// Check all MovableObjects attached to this scene node
 			const uint32 numObjects = node->GetNumAttachedObjects();
 			for (uint32 i = 0; i < numObjects; ++i)

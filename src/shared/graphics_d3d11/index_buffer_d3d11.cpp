@@ -122,8 +122,12 @@ namespace mmo
 
 	void IndexBufferD3D11::Set(uint16 slot)
 	{
-		ID3D11DeviceContext& Context = m_device;
-		Context.IASetIndexBuffer(m_buffer.Get(), IndexBufferFormat(IndexSize), 0);
+		if (m_device.m_lastIndexBuffer != m_buffer.Get())
+		{
+			ID3D11DeviceContext& Context = m_device;
+			Context.IASetIndexBuffer(m_buffer.Get(), IndexBufferFormat(IndexSize), 0);
+			m_device.m_lastIndexBuffer = m_buffer.Get();
+		}
 
 		m_device.SetIndexCount(static_cast<UINT>(IndexCount));
 	}

@@ -117,16 +117,86 @@ namespace mmo
 		});
 	}
 
+	namespace
+	{
+		/// @brief Collects the materials that a configuration puts on an avatar.
+		class MaterialFileCollector final : public CustomizationPropertyGroupApplier
+		{
+		public:
+			explicit MaterialFileCollector(std::vector<String>& files)
+				: m_files(files)
+			{
+			}
+
+			void Apply(const VisibilitySetPropertyGroup&, const AvatarConfiguration&) override
+			{
+			}
+
+			void Apply(const MaterialOverridePropertyGroup& group, const AvatarConfiguration& configuration) override
+			{
+				const auto chosen = configuration.chosenOptionPerGroup.find(group.GetId());
+				if (chosen == configuration.chosenOptionPerGroup.end())
+				{
+					return;
+				}
+
+				for (const MaterialOverrideValue& value : group.possibleValues)
+				{
+					if (value.valueId == chosen->second)
+					{
+						for (const auto& [subEntity, material] : value.subEntityToMaterial)
+						{
+							m_files.push_back(material);
+						}
+					}
+				}
+			}
+
+			void Apply(const ScalarParameterPropertyGroup&, const AvatarConfiguration&) override
+			{
+			}
+
+		private:
+			std::vector<String>& m_files;
+		};
+	}
+
 	bool GameUnitC::CollectUnloadedModelFiles(const uint32 displayId, std::vector<String>& outFiles) const
 	{
 		const proto_client::ModelDataEntry* modelEntry = ObjectMgr::GetModelData(displayId);
-		if (!modelEntry || modelEntry->filename().empty() || AssetRegistry::WasOpened(modelEntry->filename()))
+		if (!modelEntry || modelEntry->filename().empty())
 		{
 			return false;
 		}
 
-		// The mesh or avatar definition; reading it ahead follows its materials, textures and skeleton.
-		outFiles.push_back(modelEntry->filename());
+		// The mesh; reading it ahead follows its materials, textures and skeleton. The definition of an avatar is small and
+		// names the materials of every look it can have, hundreds of files, so only those of this one are read.
+		std::shared_ptr<CustomizableAvatarDefinition> definition;
+		if (modelEntry->flags() & model_data_flags::IsCustomizable)
+		{
+			definition = AvatarDefinitionManager::Get().Load(modelEntry->filename());
+		}
+
+		if (definition)
+		{
+			AvatarConfiguration configuration(m_configuration);
+			if (!IsPlayer())
+			{
+				configuration.chosenOptionPerGroup.clear();
+				for (const auto& [group, option] : modelEntry->customizationproperties())
+				{
+					configuration.chosenOptionPerGroup[group] = option;
+				}
+			}
+
+			outFiles.push_back(definition->GetBaseMesh());
+			MaterialFileCollector collector(outFiles);
+			configuration.Apply(collector, *definition);
+		}
+		else
+		{
+			outFiles.push_back(modelEntry->filename());
+		}
 
 		for (const uint32 itemDisplayId : modelEntry->item_displays())
 		{
@@ -136,7 +206,8 @@ namespace mmo
 			}
 		}
 
-		return true;
+		std::erase_if(outFiles, [](const String& file) { return file.empty() || AssetRegistry::WasOpened(file); });
+		return !outFiles.empty();
 	}
 
 	GameUnitC::GameUnitC(Scene &scene, NetClient &netDriver, const proto_client::Project &project, uint32 map) : GameObjectC(scene, project, map), m_netDriver(netDriver), m_unitSpeed{0.0f}, m_creatureInfo()

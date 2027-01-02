@@ -667,8 +667,8 @@ namespace mmo
             // Signals are main-thread-only by contract (see file header).
             ASSERT_MAIN_THREAD();
 
-            // Many signals are emitted per object and frame without anyone listening (for example
-            // MovableObject::objectRendering), so an emission without connections costs no more than this.
+            // Many signals are emitted very often without anyone listening, so an emission without
+            // connections costs no more than this.
             if (head->next == tail) {
                 return ValueCollector{}.result();
             }

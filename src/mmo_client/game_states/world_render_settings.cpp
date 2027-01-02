@@ -61,6 +61,7 @@ namespace mmo
 		Add("gxUpscaleSharpness", "FSR sharpening strength in stops: 0 = strongest, each step of 1 halves it (0 to 2).", "0.2");
 
 		m_depthPrepass = Add("gxDepthPrepass", "Render an opaque depth pre-pass before the G-Buffer pass. Reduces overdraw shading cost in scenes with heavy opaque overdraw (e.g. dense foliage). 1 = on, 0 = off.", "1", &WorldRenderSettings::ApplyDepthPrepass);
+		m_lightTiles = Add("gxLightTiles", "Debug: sort lights into screen tiles, so that a pixel only evaluates those that can reach it. 1 = on (faster, same picture), 0 = off.", "1", &WorldRenderSettings::ApplyLightTiles);
 
 		// Screen-space ambient occlusion (visibility-bitmask / SSILVB occlusion core). All
 		// distances are world units; 1 unit = 1 metre.
@@ -121,6 +122,18 @@ namespace mmo
 		ConsoleVar *figureShadowMergingVar = Add("gxFigureShadowMerging", "Draw the opaque parts of a figure (body, clothes, armour) into shadow maps in one call. 1 = on (faster), 0 = off.", "1");
 		m_connections += figureShadowMergingVar->Changed.connect([](ConsoleVar &var, const std::string &) { Scene::SetFigureShadowMergingEnabled(var.GetBoolValue()); });
 		Scene::SetFigureShadowMergingEnabled(figureShadowMergingVar->GetBoolValue());
+
+		ConsoleVar *prepassDistanceVar = Add("gxDepthPrepassDistance", "Distance up to which the parts of buildings are drawn into the depth pre-pass. Smaller = fewer draws, more pixels drawn over each other. 0 = everything.", "48");
+		m_connections += prepassDistanceVar->Changed.connect([](ConsoleVar &var, const std::string &) { Scene::SetDepthPrepassDistance(var.GetFloatValue()); });
+		Scene::SetDepthPrepassDistance(prepassDistanceVar->GetFloatValue());
+
+		ConsoleVar *occlusionCullingVar = Add("gxOcclusionCulling", "Leave out buildings that are completely hidden behind something else. 1 = on (faster), 0 = off.", "1");
+		m_connections += occlusionCullingVar->Changed.connect([](ConsoleVar &var, const std::string &) { Scene::SetOcclusionCullingEnabled(var.GetBoolValue()); });
+		Scene::SetOcclusionCullingEnabled(occlusionCullingVar->GetBoolValue());
+
+		ConsoleVar *modelShadowMergingVar = Add("gxModelShadowMerging", "Draw the solid parts of a building into shadow maps in one call. 1 = on (faster), 0 = off.", "1");
+		m_connections += modelShadowMergingVar->Changed.connect([](ConsoleVar &var, const std::string &) { Scene::SetModelShadowMergingEnabled(var.GetBoolValue()); });
+		Scene::SetModelShadowMergingEnabled(modelShadowMergingVar->GetBoolValue());
 
 		ConsoleVar *particleComputeVar = Add("gxParticleCompute", "Build the vertices of particles on the graphics card. 1 = on (faster), 0 = on the processor.", "1");
 		m_connections += particleComputeVar->Changed.connect([](ConsoleVar &var, const std::string &) { ParticleGeometry::SetComputeEnabled(var.GetBoolValue()); });
@@ -245,6 +258,11 @@ namespace mmo
 		const bool enabled = m_depthPrepass->GetIntValue() != 0;
 		ILOG("Depth pre-pass " << (enabled ? "enabled" : "disabled"));
 		renderer.SetDepthPrepassEnabled(enabled);
+	}
+
+	void WorldRenderSettings::ApplyLightTiles(DeferredRenderer &renderer) const
+	{
+		renderer.SetLightTilesEnabled(m_lightTiles->GetBoolValue());
 	}
 
 	void WorldRenderSettings::ApplySsaoEnabled(DeferredRenderer &renderer) const

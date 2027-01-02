@@ -1,5 +1,7 @@
 #include "animation_track.h"
 
+#include <algorithm>
+#include <functional>
 #include <ranges>
 
 #include "animation.h"
@@ -64,8 +66,7 @@ namespace mmo
 			}
 			
 			// No global keyframe index, need to search with local keyframes.
-			const auto timeKey = std::make_shared<KeyFrame>(nullptr, timePos);
-			i = std::ranges::lower_bound(m_keyFrames, timeKey, KeyFrameTimeLess());
+			i = std::ranges::lower_bound(m_keyFrames, timePos, std::less(), [](const KeyFramePtr& keyFrame) { return keyFrame->GetTime(); });
 		}
 
 		if (i == m_keyFrames.end())
@@ -273,15 +274,16 @@ namespace mmo
 
 	void NodeAnimationTrack::GetInterpolatedKeyFrame(const TimeIndex& timeIndex, KeyFrame& kf) const
 	{
-		auto* kvRet = dynamic_cast<TransformKeyFrame*>(&kf);
-		ASSERT(kvRet);
+		// Runs for every bone of every figure in view. Node tracks hold nothing but transform key frames.
+		ASSERT(dynamic_cast<TransformKeyFrame*>(&kf));
+		auto* const kvRet = static_cast<TransformKeyFrame*>(&kf);
 
 		KeyFrame* kBase1, * kBase2;
 		uint16 firstKeyIndex;
 
 		const float t = GetKeyFramesAtTime(timeIndex, &kBase1, &kBase2, &firstKeyIndex);
-		const auto k1 = dynamic_cast<TransformKeyFrame*>(kBase1);
-		const auto k2 = dynamic_cast<TransformKeyFrame*>(kBase2);
+		const auto k1 = static_cast<TransformKeyFrame*>(kBase1);
+		const auto k2 = static_cast<TransformKeyFrame*>(kBase2);
 
 		if (t == 0.0f)
 		{

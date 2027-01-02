@@ -4,7 +4,9 @@
 
 #include "movable_object.h"
 #include "camera.h"
+#include "occlusion_culling.h"
 #include "world_model_portal_culling.h"
+#include "graphics/vertex_index_data.h"
 #include "base/profiler.h"
 #include "base/task_system.h"
 #include <algorithm>
@@ -48,12 +50,14 @@ namespace mmo
 		{
 			Renderable* renderable = m_renderables[i];
 			entries[i].material = renderable->GetMaterial().get();
-			entries[i].geometry = renderable->GetInstancingGeometry();
+			const IndexData* joinable = renderable->GetJoinableIndices();
+			entries[i].geometry = joinable ? joinable->indexBuffer.get() : renderable->GetInstancingGeometry();
+			entries[i].order = joinable ? joinable->indexStart : 0;
 			entries[i].renderable = renderable;
 		}
 
 		// Equal materials next to each other save state changes, and equal geometry within a material
-		// lets InstanceBatcher merge the draws. The sort is stable to preserve the original order of
+		// lets InstanceBatcher merge the draws, as do neighbours in shared buffers. The sort is stable to preserve the original order of
 		// everything else, and null materials go to the end.
 		std::stable_sort(entries, entries + count,
 			[](const SortEntry& a, const SortEntry& b) -> bool
@@ -68,7 +72,7 @@ namespace mmo
 					return a.material < b.material;
 				}
 
-				return a.geometry < b.geometry;
+				return a.geometry != b.geometry ? a.geometry < b.geometry : a.order < b.order;
 			});
 
 		for (size_t i = 0; i < count; ++i)
@@ -121,38 +125,6 @@ namespace mmo
 	void RenderPriorityGroup::SortSolidsByDepth(const Camera& camera)
 	{
 		m_solidCollection.SortByDepth(camera);
-	}
-
-	VisibleObjectsBoundsInfo::VisibleObjectsBoundsInfo()
-	{
-		Reset();
-	}
-
-	void VisibleObjectsBoundsInfo::Reset()
-	{
-		aabb.SetNull();
-		minDistance = minDistanceInFrustum = std::numeric_limits<float>::infinity();
-		maxDistance = maxDistanceInFrustum = 0;
-	}
-
-	void VisibleObjectsBoundsInfo::Merge(const AABB& boxBounds, const Sphere& sphereBounds, const Camera& cam)
-	{
-		aabb.Combine(boxBounds);
-		
-		const Vector3 vsSpherePos = cam.GetViewMatrix() * sphereBounds.GetCenter();
-		const float camDistToCenter = vsSpherePos.GetLength();
-		minDistance = std::min(minDistance, std::max(0.0f, camDistToCenter - sphereBounds.GetRadius()));
-		maxDistance = std::max(maxDistance, camDistToCenter + sphereBounds.GetRadius());
-		minDistanceInFrustum = std::min(minDistanceInFrustum, std::max(0.0f, camDistToCenter - sphereBounds.GetRadius()));
-		maxDistanceInFrustum = std::max(maxDistanceInFrustum, camDistToCenter + sphereBounds.GetRadius());
-	}
-
-	void VisibleObjectsBoundsInfo::MergeNonRenderedButInFrustum(const AABB& boxBounds, const Sphere& sphereBounds, const Camera& cam)
-	{
-		const Vector3 vsSpherePos = cam.GetViewMatrix() * sphereBounds.GetCenter();
-		const float camDistToCenter = vsSpherePos.GetLength();
-		minDistanceInFrustum = std::min(minDistanceInFrustum, std::max(0.0f, camDistToCenter - sphereBounds.GetRadius()));
-		maxDistanceInFrustum = std::max(maxDistanceInFrustum, camDistToCenter + sphereBounds.GetRadius());
 	}
 
 	RenderQueueGroup::RenderQueueGroup(RenderQueue& queue, const uint32 groupId)
@@ -214,6 +186,7 @@ namespace mmo
 		{
 			group.second->Clear();
 		}
+		m_samplingSceneColor = false;
 	}
 
 	void RenderQueue::AddRenderable(Renderable& renderable, uint8 groupId, uint16 priority)
@@ -229,13 +202,17 @@ namespace mmo
 
 		// The Transparent group is sorted by depth, with one exception: surfaces that sample the scene colour
 		// copy are drawn before everything else in it.
-		if (groupId == RenderQueueGroupId::Transparent)
+		if (groupId >= RenderQueueGroupId::Transparent)
 		{
 			const MaterialPtr material = renderable.GetMaterial();
 			if (material && material->SamplesSceneColor())
 			{
-				group->AddSceneColorSampler(renderable);
-				return;
+				m_samplingSceneColor = true;
+				if (groupId == RenderQueueGroupId::Transparent)
+				{
+					group->AddSceneColorSampler(renderable);
+					return;
+				}
 			}
 		}
 
@@ -304,8 +281,24 @@ namespace mmo
 		return result;
 	}
 
-	void RenderQueue::ProcessVisibleObject(MovableObject& movableObject, Camera& camera, VisibleObjectsBoundsInfo& visibleBounds, bool onlyShadowCasters)
+	void RenderQueue::ProcessVisibleObject(MovableObject& movableObject, Camera& camera, const bool onlyShadowCasters, const bool isInView)
 	{
+		// The frustum first: it sorts out most objects, and only those with listeners have to hear of a camera
+		// that does not see them (the grid moves itself under it).
+		const AABB& worldBoundingBox = movableObject.GetWorldBoundingBox(true);
+		if (!isInView && !movableObject.HasRenderingSignal() && !camera.IsVisible(worldBoundingBox))
+		{
+			return;
+		}
+
+		// Ahead of everything else that is asked about an object: in a town this applies to most of them
+		OcclusionVolume* const occlusionVolume = m_occlusionCulling ? movableObject.GetOcclusionVolume() : nullptr;
+		if (occlusionVolume && occlusionVolume->IsHidden() && movableObject.ShouldBeVisible())
+		{
+			occlusionVolume->Include(worldBoundingBox);
+			return;
+		}
+
 		movableObject.SetCurrentCamera(camera);
 
 		if (!movableObject.IsVisible() || (onlyShadowCasters && !movableObject.IsCastingShadows()))
@@ -319,16 +312,20 @@ namespace mmo
 			return;
 		}
 
-		const AABB& worldBoundingBox = movableObject.GetWorldBoundingBox(true);
-		if (!camera.IsVisible(worldBoundingBox) || (m_interiorView && !m_interiorView->CanSee(worldBoundingBox)))
+		if ((movableObject.HasRenderingSignal() && !camera.IsVisible(movableObject.GetWorldBoundingBox(true))) ||
+			(m_interiorView && !m_interiorView->CanSee(worldBoundingBox)))
 		{
 			return;
+		}
+
+		if (occlusionVolume)
+		{
+			occlusionVolume->Include(worldBoundingBox);
 		}
 
 		m_queueingShadowCasters = onlyShadowCasters;
 		movableObject.PopulateRenderQueue(*this);
 		m_queueingShadowCasters = false;
-		visibleBounds.Merge(worldBoundingBox, movableObject.GetWorldBoundingSphere(true), camera);
 	}
 
 	void RenderQueue::SortByMaterial(size_t minRenderablesForSorting)
@@ -339,6 +336,7 @@ namespace mmo
 		// the worker pool. The comparator only reads stored material pointers (SubEntity,
 		// terrain tiles, particles all return plain members), which makes it worker-safe.
 		std::vector<RenderPriorityGroup*> priorityGroups;
+		size_t renderableCount = 0;
 		for (const auto& [groupId, group] : m_groups)
 		{
 			if (groupId == RenderQueueGroupId::Transparent)
@@ -349,10 +347,13 @@ namespace mmo
 			for (const auto& [priority, priorityGroup] : *group)
 			{
 				priorityGroups.push_back(priorityGroup.get());
+				renderableCount += priorityGroup->GetSolids().GetRenderableCount();
 			}
 		}
 
-		TaskSystem::Get().ParallelFor(priorityGroups.size(), 1,
+		// Sorting a few thousand takes less time than waking the workers up
+		constexpr size_t minRenderablesForWorkers = 8192;
+		TaskSystem::Get().ParallelFor(priorityGroups.size(), renderableCount < minRenderablesForWorkers ? priorityGroups.size() : 1,
 			[&priorityGroups, minRenderablesForSorting](const size_t begin, const size_t end)
 			{
 				for (size_t i = begin; i < end; ++i)

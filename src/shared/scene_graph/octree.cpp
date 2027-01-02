@@ -3,6 +3,8 @@
 
 #include "octree_node.h"
 
+#include <algorithm>
+
 namespace mmo
 {
 	Octree::Octree(Octree* parent)
@@ -36,7 +38,12 @@ namespace mmo
 
 	void Octree::RemoveNode(OctreeNode& node)
 	{
-		m_nodes.remove(&node);
+		// The order of the nodes does not matter
+		if (const auto it = std::find(m_nodes.begin(), m_nodes.end(), &node); it != m_nodes.end())
+		{
+			*it = m_nodes.back();
+			m_nodes.pop_back();
+		}
 		node.SetOctant(nullptr);
 
 		DeRef();

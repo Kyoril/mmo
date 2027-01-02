@@ -219,7 +219,12 @@ namespace mmo
 
 	void OceanPass::Simulate()
 	{
-		if (!IsActive())
+		if (uint64 visiblePixels = 0; m_visibleQuery && m_visibleQuery->TryGetResult(visiblePixels))
+		{
+			m_hidden = visiblePixels == 0;
+		}
+
+		if (!IsActive() || m_hidden)
 		{
 			m_waves.Pause();
 			return;
@@ -360,7 +365,21 @@ namespace mmo
 
 		m_gridVertices->Set(0);
 		m_gridIndices->Set(0);
+
+		if (!m_visibleQuery)
+		{
+			m_visibleQuery = m_device.CreateOcclusionQuery();
+		}
+		const bool counting = m_visibleQuery && !m_visibleQuery->HasPendingResult();
+		if (counting)
+		{
+			m_visibleQuery->Begin();
+		}
 		m_device.DrawIndexed(0, m_gridIndexCount);
+		if (counting)
+		{
+			m_visibleQuery->End();
+		}
 
 		// The displacement and surface arrays are compute targets next frame.
 		m_waves.GetDisplacement().Unbind(ShaderType::VertexShader, 0);

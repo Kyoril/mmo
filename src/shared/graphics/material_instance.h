@@ -285,7 +285,8 @@ namespace mmo
 		std::vector<ScalarParameterValue> m_scalarParameters;
 		std::vector<VectorParameterValue> m_vectorParameters;
 		std::vector<TextureParameterValue> m_textureParameters;
-		std::unordered_map<String, TexturePtr> m_textureParamTextures;
+		/// The textures of m_textureParameters, in the same order: every draw with another material binds them.
+		std::vector<TexturePtr> m_textureParamTextures;
 
 		/// Instance-level foliage override. Only used when m_overrideFoliage is true; otherwise the
 		/// parent material's foliage entries apply.

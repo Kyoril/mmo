@@ -169,6 +169,68 @@ TEST_CASE("Grass that is still to be created goes with its layer", "[foliage_str
 	CHECK(grass.foliage.GetTotalInstanceCount() == meadow.foliage.GetTotalInstanceCount());
 }
 
+// Every layer has a chunk everywhere in reach. Around a town 7000 of them were looked at in every pass, nearly all empty.
+TEST_CASE("Only ground with grass on it is part of the scene", "[foliage_streaming]")
+{
+	StreamedGrass grass;
+	grass.groundEndX = 0.0f;
+	grass.foliage.AddLayer(MakeGrassLayer("Meadow"));
+	grass.UpdateUntilComplete();
+
+	const uint32 west = grass.foliage.GetRootNode()->GetNumChildren();
+	REQUIRE(west > 0);
+	CHECK(west < grass.foliage.GetActiveChunkCount());
+
+	// Ground that gets its grass later comes in
+	grass.groundEndX = 10000.0f;
+	grass.foliage.RebuildRegion(AABB(Vector3(-500.0f, -100.0f, -500.0f), Vector3(500.0f, 100.0f, 500.0f)));
+	grass.UpdateUntilComplete();
+	CHECK(grass.foliage.GetRootNode()->GetNumChildren() == grass.foliage.GetActiveChunkCount());
+
+	// And ground that loses it leaves
+	grass.groundEndX = 0.0f;
+	grass.foliage.RebuildRegion(AABB(Vector3(-500.0f, -100.0f, -500.0f), Vector3(500.0f, 100.0f, 500.0f)));
+	grass.UpdateUntilComplete();
+	CHECK(grass.foliage.GetRootNode()->GetNumChildren() == west);
+}
+
+// A page that streams out takes its layers along. All their chunks at once held up that frame.
+TEST_CASE("The grass of a removed layer leaves over several updates", "[foliage_streaming]")
+{
+	StreamedGrass grass;
+	grass.foliage.AddLayer(MakeGrassLayer("Meadow"));
+	grass.UpdateUntilComplete();
+	const uint32 meadowNodes = grass.foliage.GetRootNode()->GetNumChildren();
+	const size_t meadowInstances = grass.foliage.GetTotalInstanceCount();
+
+	grass.foliage.AddLayer(MakeGrassLayer("Flowers"));
+	grass.UpdateUntilComplete();
+	REQUIRE(grass.foliage.GetRootNode()->GetNumChildren() == 2 * meadowNodes);
+
+	REQUIRE(grass.foliage.RemoveLayer("Flowers"));
+	CHECK(grass.foliage.GetRootNode()->GetNumChildren() == 2 * meadowNodes);
+
+	SECTION("Until all of it is gone")
+	{
+		for (uint32 i = 0; i < meadowNodes; ++i)
+		{
+			grass.foliage.Update(*grass.camera);
+		}
+		CHECK(grass.foliage.GetRootNode()->GetNumChildren() == meadowNodes);
+	}
+
+	SECTION("The layer comes back before that")
+	{
+		grass.foliage.AddLayer(MakeGrassLayer("Flowers"));
+		for (uint32 i = 0; i < 4 * meadowNodes; ++i)
+		{
+			grass.foliage.Update(*grass.camera);
+		}
+		CHECK(grass.foliage.GetRootNode()->GetNumChildren() == 2 * meadowNodes);
+		CHECK(grass.foliage.GetTotalInstanceCount() == 2 * meadowInstances);
+	}
+}
+
 // Letting go of the chunks left behind is as expensive as creating the new ones.
 TEST_CASE("Grass left behind is unloaded over several updates", "[foliage_streaming]")
 {

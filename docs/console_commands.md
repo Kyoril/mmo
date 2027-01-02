@@ -67,6 +67,8 @@ In addition to commands, the system also uses console variables (CVars) that con
 - `gxResolution` - The resolution of the primary output window (default: 1280x720)
 - `gxWindow` - Whether the application will run in windowed mode (default: 1)
 - `gxVSync` - Whether the application will run with vsync enabled (default: 1)
+- `gxTargetFpsEnabled` - Lowers the 3D render resolution while the graphics card cannot hold `gxTargetFps` (default: 1 on Windows, 0 elsewhere)
+- `gxTargetFps` - Frame rate the dynamic render resolution tries to hold, at most the limit of `gxMaxFps` (default: 60)
 - `perf` - Toggles whether performance counters are visible (default: 0)
 - `gxRenderScale` - 3D render resolution scale, 0.25 to 1.0 (default: 1.0)
 - `gxUpscaleFilter` - Upscale filter when the world renders below native resolution: 0 = Point, 1 = Bilinear, 2 = Bicubic, 3 = FidelityFX Super Resolution 1.0 (default: 3)

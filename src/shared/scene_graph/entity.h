@@ -66,6 +66,9 @@ namespace mmo
 		/// @copydoc MovableObject::SetCurrentCamera
 		virtual void SetCurrentCamera(Camera& cam) override;
 
+		/// @brief Whether the current camera's depth pre-pass goes without this entity, see Scene::SetDepthPrepassDistance.
+		[[nodiscard]] bool IsLeftOutOfDepthPrepass() const { return m_leftOutOfDepthPrepass; }
+
 		/// @copydoc MovableObject::ClearRenderingDistanceCull
 		/// @remark Lifts the cull of single parts (SubMesh::GetMaxViewDistance) as well.
 		void ClearRenderingDistanceCull() override;
@@ -147,12 +150,18 @@ namespace mmo
 		typedef std::vector<std::unique_ptr<SubEntity>> SubEntities;
 		SubEntities m_subEntities{};
 
+		/// @brief Parts that stand in for others in shadow maps (Mesh::GetShadowSubMeshes).
+		SubEntities m_shadowSubEntities{};
+
 		/// @brief Distance to the current camera, divided by its rendering distance scale. Parts with a
 		///        smaller SubMesh::GetMaxViewDistance are not queued.
 		float m_partViewDistance{ 0.0f };
 
 		/// @brief Whether any part has a maximum view distance of its own.
 		bool m_hasPartViewDistances{ false };
+
+		/// @brief Whether the current camera sees the entity from too far away for the depth pre-pass.
+		bool m_leftOutOfDepthPrepass{ false };
 
 		bool m_initialized { false };
 

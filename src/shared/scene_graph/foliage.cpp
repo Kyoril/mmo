@@ -90,13 +90,14 @@ namespace mmo
 		{
 			if ((*it)->GetName() == name)
 			{
-				// Remove all chunks for this layer
+				// Remove all chunks for this layer. They leave the scene in the next updates: a page that streams out takes
+				// several layers along, and all their chunks at once took up to 13 ms.
 				const FoliageLayer* layer = it->get();
 				for (auto chunkIt = m_chunks.begin(); chunkIt != m_chunks.end();)
 				{
 					if (chunkIt->first.first == layer)
 					{
-						DetachChunk(*chunkIt->second);
+						m_retiredChunks.push_back(std::move(chunkIt->second));
 						chunkIt = m_chunks.erase(chunkIt);
 					}
 					else
@@ -132,6 +133,12 @@ namespace mmo
 
 	void Foliage::Clear()
 	{
+		for (const FoliageChunkPtr& chunk : m_retiredChunks)
+		{
+			DetachChunk(*chunk);
+		}
+		m_retiredChunks.clear();
+
 		// Detach all chunks from scene
 		for (auto& [key, chunk] : m_chunks)
 		{
@@ -149,6 +156,24 @@ namespace mmo
 	void Foliage::Update(Camera& camera)
 	{
 		PROFILE_SCOPE("Foliage::Update");
+
+		const auto start = std::chrono::steady_clock::now();
+		const auto isOverBudget = [this, start](const float share)
+		{
+			return !RenderClock::IsFixed() && m_settings.rebuildBudgetMs > 0.0f &&
+				std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count() >= m_settings.rebuildBudgetMs * share;
+		};
+
+		while (!m_retiredChunks.empty())
+		{
+			DetachChunk(*m_retiredChunks.back());
+			m_retiredChunks.pop_back();
+
+			if (isOverBudget(0.5f))
+			{
+				break;
+			}
+		}
 
 		if (!m_visible || m_layers.empty())
 		{
@@ -176,18 +201,12 @@ namespace mmo
 					}
 				}
 				layer->ClearDirty();
+				m_hasPendingRebuilds = true;
 			}
 		}
 
 		// Update active chunks based on camera position
 		UpdateActiveChunks(camera);
-
-		const auto start = std::chrono::steady_clock::now();
-		const auto isOverBudget = [this, start](const float share)
-		{
-			return !RenderClock::IsFixed() && m_settings.rebuildBudgetMs > 0.0f &&
-				std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count() >= m_settings.rebuildBudgetMs * share;
-		};
 
 		// Walking into new ground needs a chunk of every layer there. All of them at once took up to 20 ms.
 		while (!m_missingChunks.empty())
@@ -220,6 +239,11 @@ namespace mmo
 		// Build/rebuild the chunks that need it, nearest first and within the time budget. A page
 		// streaming in marks a whole layer dirty, and regenerating every chunk of it at once stalled
 		// the frame for 70-100 ms; stale chunks keep their old instances until their turn.
+		if (!m_hasPendingRebuilds)
+		{
+			return;
+		}
+
 		m_pendingRebuilds.clear();
 		for (const auto& chunk : m_activeChunks)
 		{
@@ -231,6 +255,7 @@ namespace mmo
 
 		if (m_pendingRebuilds.empty())
 		{
+			m_hasPendingRebuilds = false;
 			return;
 		}
 
@@ -252,6 +277,7 @@ namespace mmo
 			chunk->ClearInstances();
 			GenerateChunkInstances(*chunk, *chunk->GetLayer());
 			chunk->BuildBuffers(m_device);
+			UpdateChunkInScene(*chunk);
 
 			if (isOverBudget(1.0f))
 			{
@@ -302,6 +328,7 @@ namespace mmo
 				chunk->MarkNeedsRebuild();
 			}
 		}
+		m_hasPendingRebuilds = true;
 	}
 
 	size_t Foliage::GetTotalInstanceCount() const
@@ -325,6 +352,10 @@ namespace mmo
 
 		// Update visibility of all chunks
 		for (auto& [key, chunk] : m_chunks)
+		{
+			chunk->SetVisible(visible);
+		}
+		for (const FoliageChunkPtr& chunk : m_retiredChunks)
 		{
 			chunk->SetVisible(visible);
 		}
@@ -524,16 +555,31 @@ namespace mmo
 			m_settings.chunkSize
 		);
 
-		// Create scene node for chunk
-		const String nodeName = "FoliageChunk_" + layer->GetName() + "_" + 
-			std::to_string(chunkX) + "_" + std::to_string(chunkZ);
-		SceneNode& chunkNode = m_scene.CreateSceneNode(nodeName);
-		m_rootNode->AddChild(chunkNode);
-		chunkNode.AttachObject(*chunk);
 		chunk->SetScene(&m_scene);
 
 		m_chunks[LayerChunkKey(layer.get(), ChunkKey{ chunkX, chunkZ })] = chunk;
+		m_hasPendingRebuilds = true;
 		return chunk;
+	}
+
+	void Foliage::UpdateChunkInScene(FoliageChunk& chunk)
+	{
+		if (!chunk.HasInstances())
+		{
+			DetachChunk(chunk);
+			return;
+		}
+
+		if (chunk.GetParentNode())
+		{
+			return;
+		}
+
+		const String nodeName = "FoliageChunk_" + chunk.GetLayer()->GetName() + "_" +
+			std::to_string(chunk.GetChunkX()) + "_" + std::to_string(chunk.GetChunkZ()) + "_" + std::to_string(m_createdNodes++);
+		SceneNode& chunkNode = m_scene.CreateSceneNode(nodeName);
+		m_rootNode->AddChild(chunkNode);
+		chunkNode.AttachObject(chunk);
 	}
 
 	void Foliage::WorldToChunk(const Vector3& worldPos, int32& chunkX, int32& chunkZ) const
@@ -563,6 +609,7 @@ namespace mmo
 
 		m_lastCameraPosition = cameraPos;
 		m_activeCenter = cameraChunk;
+		m_hasPendingRebuilds = true;
 
 		// Clear current active chunks
 		m_activeChunks.clear();

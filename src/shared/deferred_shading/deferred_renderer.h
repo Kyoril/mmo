@@ -12,6 +12,7 @@
 #include "ocean_pass.h"
 #include "bloom_pass.h"
 #include "light_beams.h"
+#include "light_tiles.h"
 #include "frame_ui/geometry_buffer.h"
 #include "graphics/material_compiler.h"
 #include "graphics/g_buffer.h"
@@ -182,6 +183,10 @@ namespace mmo
         ///         in scenes with heavy opaque overdraw (e.g. overlapping alpha-tested foliage).
         void SetDepthPrepassEnabled(bool enabled) { m_depthPrepassEnabled = enabled; }
 
+        /// @brief Switches the sorting of lights into screen tiles off, to measure and check it: the picture
+        ///        is the same, every pixel just evaluates all lights in view.
+        void SetLightTilesEnabled(bool enabled) { m_lightTilesEnabled = enabled; }
+
         /// @brief Draws render queue groups from the given id upwards after bloom instead of in the
         ///        regular forward pass, so they are still tone mapped but never glow. Meant for editor
         ///        tooling (transform gizmo, selection overlays) whose saturated unlit colours would
@@ -332,9 +337,17 @@ namespace mmo
         /// @param camera The camera used for frustum culling.
         void FindLights(Scene& scene, Camera& camera);
 
+        /// @brief Sorts the lights found by FindLights into screen tiles and distance slices (see LightTiles).
+        void UpdateLightTiles(Camera& camera);
+
 		void RenderShadowMap(Scene& scene, Camera& camera);
 
         void RenderCascadedShadowMaps(Scene& scene, Camera& camera);
+
+        /// @brief Fills m_fogShadowCasters with the gathered casters that belong to one slice of a refresh.
+        /// @param slice The slice, below sliceCount.
+        /// @param sliceCount Number of slices. Every caster is in the same slice for as long as it exists.
+        void SelectFogShadowSlice(uint32 slice, uint32 sliceCount);
 
         /// @brief Fills every ShadowBuffer field that does not depend on which shadow path ran.
         /// @remark Called from ALL THREE sites that fill the buffer: the cascaded path, the legacy
@@ -434,6 +447,11 @@ namespace mmo
         /// @brief The structured buffer containing light data.
         StructuredBufferPtr m_lightStructuredBuffer;
 
+        /// @brief Which lights reach which part of the screen, and its copy for the lighting shader.
+        LightTiles m_lightTiles;
+        StructuredBufferPtr m_lightMaskBuffer;
+        bool m_lightTilesEnabled { true };
+
         ConstantBufferPtr m_shadowBuffer;
 
         ShaderPtr m_deferredLightVs;
@@ -449,6 +467,9 @@ namespace mmo
         /// refraction effects. Sampling the live m_renderTexture is impossible while water renders
         /// into it (read/write hazard), hence the dedicated copy.
         RenderTexturePtr m_sceneColorCopy;
+
+        /// @brief Frames since the copy was last made only for the map of the sky that a hidden sea keeps up to date.
+        uint32 m_framesSinceSkyCapture { 0 };
 
         Light* m_shadowCastingDirectionalLight;
 
@@ -469,9 +490,14 @@ namespace mmo
         ///        back and forth while walking however many taps a cell took.
         static constexpr uint16 FogShadowMapSize = 256;
 
-        /// @brief Frames between refreshes of the fog shadow map while it neither snaps nor sees a light step:
-        ///        only moving casters (units) change it then, and their shadows in the fog update at this rate.
-        static constexpr uint32 FogShadowRefreshInterval = 4;
+        /// @brief Frames between refreshes of the fog shadow map while the view stays inside it and the light does not
+        ///        step: about twice a second. Figures are too small for the map, so only what the world streams in
+        ///        and large moving things (airships) change it then.
+        static constexpr uint32 FogShadowRefreshInterval = 32;
+
+        /// @brief Over how many frames one refresh of the fog shadow map is spread. The map reaches over the whole
+        ///        fog range, so in a town it draws nearly every house; in one frame that is a visible hitch.
+        static constexpr uint32 FogShadowRefreshSlices = 6;
 
         /// @brief The volumetric fog's own shadow map: one coarse, texel-snapped map over the whole fog range.
         ///        The cascades resolve single leaves (~2 cm near the camera), far finer than a fog cell's shadow
@@ -484,6 +510,13 @@ namespace mmo
         /// @brief The other half of m_fogShadowMap, same camera and size: canopies (alpha-tested casters). Kept apart
         ///        because light beams (LightBeams) shine where a canopy, and nothing solid, blocks the sun.
         RenderTexturePtr m_fogCanopyShadowMap;
+
+        /// @brief The maps a refresh is drawn into. They trade places with the two above once all slices are in.
+        RenderTexturePtr m_nextFogShadowMap;
+        RenderTexturePtr m_nextFogCanopyShadowMap;
+
+        /// @brief The next slice of the running refresh, FogShadowRefreshSlices while none is running.
+        uint32 m_fogShadowSlice = FogShadowRefreshSlices;
         SceneNode* m_fogShadowCameraNode = nullptr;
         Camera* m_fogShadowCamera = nullptr;
         Matrix4 m_fogShadowViewProj = Matrix4::Identity;
@@ -535,6 +568,9 @@ namespace mmo
         ///        all cascades (see RenderCascadedShadowMaps). Kept as a member so its capacity is
         ///        retained between frames instead of reallocating every frame.
         std::vector<MovableObject*> m_shadowCasterCache;
+
+        /// @brief The casters the fog shadow map draws in this frame, see SelectFogShadowSlice.
+        std::vector<MovableObject*> m_fogShadowCasters;
 
         /// @brief GPU light record mirroring the shader's StructuredBuffer element. Reused across
         ///        frames via m_shaderLights to avoid a per-frame heap allocation.

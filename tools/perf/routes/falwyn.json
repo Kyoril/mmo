@@ -1,0 +1,21 @@
+{
+	"stops": [
+		{"name": "oak_market", "map": 0, "x": 288, "y": 1.2, "z": 588.5, "facing": 0},
+		{"name": "oak_square", "map": 0, "x": 330.9, "y": 12.2, "z": 545.8, "facing": 90},
+		{"name": "oak_west_gate", "map": 0, "x": 101.5, "y": 4.6, "z": 500.5, "facing": 90},
+		{"name": "briar_camp", "map": 0, "x": -62.9, "y": 1.0, "z": 538.2, "facing": 135},
+		{"name": "briar_road", "map": 0, "x": -110, "y": 1.7, "z": 529, "facing": 90},
+		{"name": "haven_bridge", "map": 0, "x": -650, "y": 0.7, "z": 893, "facing": 180},
+		{"name": "haven_north_gate", "map": 0, "x": -689, "y": 0.7, "z": 960, "facing": 180},
+		{"name": "haven_forecourt", "map": 0, "x": -689, "y": 2.6, "z": 1058, "facing": 180},
+		{"name": "haven_gear_square", "map": 0, "x": -632, "y": 14.0, "z": 1160, "facing": 180},
+		{"name": "haven_airship_yard", "map": 0, "x": -574, "y": 26.0, "z": 1223, "facing": 180},
+		{"name": "haven_beacon", "map": 0, "x": -665, "y": 50.0, "z": 1300, "facing": 180},
+		{"name": "haven_cloth_court", "map": 0, "x": -842, "y": 26.0, "z": 1287, "facing": 90},
+		{"name": "haven_bell_square", "map": 0, "x": -553, "y": 26.0, "z": 1359, "facing": 180},
+		{"name": "haven_apple_green", "map": 0, "x": -636, "y": 26.0, "z": 1439, "facing": 180},
+		{"name": "haven_chapel_garden", "map": 0, "x": -821, "y": 2.0, "z": 1485, "facing": 0},
+		{"name": "haven_ropewalk", "map": 0, "x": -800, "y": 2.0, "z": 1022, "facing": 0},
+		{"name": "haven_foreland", "map": 0, "x": -617.7, "y": 0.1, "z": 1700.3, "facing": 0}
+	]
+}

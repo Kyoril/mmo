@@ -74,7 +74,7 @@ namespace mmo
 		for (auto& param : m_parent->GetTextureParameters())
 		{
 			m_textureParameters.push_back(param);
-			m_textureParamTextures[param.name] = TextureManager::Get().CreateOrRetrieve(param.texture);
+			m_textureParamTextures.push_back(TextureManager::Get().CreateOrRetrieve(param.texture));
 			m_bufferDataDirty[2] = true;
 			m_bufferLayoutDirty[2] = true;
 		}
@@ -138,7 +138,7 @@ namespace mmo
 				m_textureParameters.back().texture = it->texture;
 			}
 
-			m_textureParamTextures[param.name] = TextureManager::Get().CreateOrRetrieve(m_textureParameters.back().texture);
+			m_textureParamTextures.push_back(TextureManager::Get().CreateOrRetrieve(m_textureParameters.back().texture));
 		}
 	}
 
@@ -225,9 +225,10 @@ namespace mmo
 		baseMaterial->BindTextures(device);
 		// Bind texture parameter override textures
 		uint32 shaderSlot = baseMaterial->GetTextureFiles().size();
-		for (auto& param : m_textureParameters)
+		ASSERT(m_textureParamTextures.size() == m_textureParameters.size());
+		for (const TexturePtr& texture : m_textureParamTextures)
 		{
-			device.BindTexture(m_textureParamTextures[param.name], ShaderType::PixelShader, shaderSlot++);
+			device.BindTexture(texture, ShaderType::PixelShader, shaderSlot++);
 		}
 
 		if (pixelShaderType == PixelShaderType::Forward && SamplesWaterWaves())
@@ -441,7 +442,7 @@ namespace mmo
 		}
 
 		it->texture = value;
-		m_textureParamTextures[String(name)] = TextureManager::Get().CreateOrRetrieve(value);
+		m_textureParamTextures[std::distance(m_textureParameters.begin(), it)] = TextureManager::Get().CreateOrRetrieve(value);
 	}
 
 	void MaterialInstance::SetTextureParameter(std::string_view name, const TexturePtr& value)
@@ -452,7 +453,7 @@ namespace mmo
 			return;
 		}
 
-		m_textureParamTextures[String(name)] = value;
+		m_textureParamTextures[std::distance(m_textureParameters.begin(), it)] = value;
 	}
 
 	bool MaterialInstance::GetTextureParameter(std::string_view name, String& out_value)

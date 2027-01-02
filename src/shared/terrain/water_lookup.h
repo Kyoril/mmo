@@ -86,6 +86,16 @@ namespace mmo
 				return (mask & (1ULL << (qx + qz * QuadsPerTileSide))) != 0ULL;
 			}
 
+			/// @brief Whether any quad of a tile carries water.
+			/// @param view The page water arrays.
+			/// @param localTileX Tile X within the page, [0, TilesPerPage).
+			/// @param localTileZ Tile Z within the page, [0, TilesPerPage).
+			inline bool HasWaterInTile(const PageWaterView& view, const uint32 localTileX, const uint32 localTileZ)
+			{
+				return view.quadMasks != nullptr && localTileX < constants::TilesPerPage && localTileZ < constants::TilesPerPage
+					&& view.quadMasks[localTileX + localTileZ * constants::TilesPerPage] != 0ULL;
+			}
+
 			/// @brief Gets the liquid type of a tile.
 			/// @param view The page's water arrays.
 			/// @param localTileX Tile X within the page, [0, TilesPerPage).

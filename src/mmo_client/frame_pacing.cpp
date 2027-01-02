@@ -33,9 +33,18 @@ namespace mmo
 
 		FramePacer s_pacer;
 		DynamicResolutionController s_dynamicResolution;
+		double s_lastCpuMilliseconds = 0.0;
 
 		/// Limits below this would make the game unusable rather than save power.
 		constexpr float MinFpsLimit = 8.0f;
+
+		/// The dynamic resolution needs the time the GPU worked, which only the D3D11 device measures. Without it, it
+		/// cannot tell a slow CPU from a slow GPU and would lower the resolution for nothing.
+#ifdef _WIN32
+		constexpr bool TargetFpsEnabledDefault = true;
+#else
+		constexpr bool TargetFpsEnabledDefault = false;
+#endif
 
 		float ReadLimit(const ConsoleVar* enabled, const ConsoleVar* value)
 		{
@@ -49,7 +58,8 @@ namespace mmo
 
 		void ApplyTargetFps()
 		{
-			s_dynamicResolution.SetTargetFps(ReadLimit(s_targetFpsEnabledVar, s_targetFpsVar));
+			s_dynamicResolution.SetTargetFps(GetDynamicResolutionTarget(
+				ReadLimit(s_targetFpsEnabledVar, s_targetFpsVar), ReadLimit(s_maxFpsEnabledVar, s_maxFpsVar)));
 		}
 
 		/// Waits for the given point in time as precisely as the platform allows, without spinning a
@@ -105,9 +115,11 @@ namespace mmo
 		s_maxFpsVar = ConsoleVarMgr::RegisterConsoleVar("gxMaxFps", "Highest frame rate while the game window is in the foreground, if gxMaxFpsEnabled is on.", "144");
 		s_maxFpsBkEnabledVar = ConsoleVarMgr::RegisterConsoleVar("gxMaxFpsBkEnabled", "Limit the frame rate while the game window is in the background or minimized. 1 = on, 0 = unlimited.", "1");
 		s_maxFpsBkVar = ConsoleVarMgr::RegisterConsoleVar("gxMaxFpsBk", "Highest frame rate while the game window is in the background or minimized, if gxMaxFpsBkEnabled is on.", "30");
-		s_targetFpsEnabledVar = ConsoleVarMgr::RegisterConsoleVar("gxTargetFpsEnabled", "Lower the 3D render resolution while the frame rate stays below gxTargetFps. 1 = on, 0 = off.", "0");
+		s_targetFpsEnabledVar = ConsoleVarMgr::RegisterConsoleVar("gxTargetFpsEnabled", "Lower the 3D render resolution while the frame rate stays below gxTargetFps. 1 = on, 0 = off.", TargetFpsEnabledDefault ? "1" : "0");
 		s_targetFpsVar = ConsoleVarMgr::RegisterConsoleVar("gxTargetFps", "Frame rate the dynamic render resolution tries to hold, if gxTargetFpsEnabled is on.", "60");
 
+		s_connections += s_maxFpsEnabledVar->Changed.connect([](ConsoleVar&, const std::string&) { ApplyTargetFps(); });
+		s_connections += s_maxFpsVar->Changed.connect([](ConsoleVar&, const std::string&) { ApplyTargetFps(); });
 		s_connections += s_targetFpsEnabledVar->Changed.connect([](ConsoleVar&, const std::string&) { ApplyTargetFps(); });
 		s_connections += s_targetFpsVar->Changed.connect([](ConsoleVar&, const std::string&) { ApplyTargetFps(); });
 		ApplyTargetFps();
@@ -124,6 +136,11 @@ namespace mmo
 		s_targetFpsVar = nullptr;
 	}
 
+	bool FramePacing::IsTargetFpsEnabledByDefault()
+	{
+		return TargetFpsEnabledDefault;
+	}
+
 	bool FramePacing::NeedsGpuTiming()
 	{
 		return s_dynamicResolution.GetTargetFps() > 0.0f;
@@ -132,6 +149,7 @@ namespace mmo
 	void FramePacing::EndFrame(const RenderWindow& window, const float frameSeconds, const double cpuMilliseconds, const double gpuMilliseconds)
 	{
 		const bool focused = window.HasFocus();
+		s_lastCpuMilliseconds = cpuMilliseconds;
 
 		// Background frames are throttled on purpose, judging the GPU on them would only add noise.
 		if (focused && s_dynamicResolution.Update(frameSeconds, cpuMilliseconds, gpuMilliseconds))
@@ -156,6 +174,11 @@ namespace mmo
 		{
 			WaitUntil(deadline);
 		}
+	}
+
+	double FramePacing::GetLastCpuMilliseconds()
+	{
+		return s_lastCpuMilliseconds;
 	}
 
 	float FramePacing::GetDynamicRenderScale()

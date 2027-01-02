@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <chrono>
 #include <ctime>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -173,6 +174,10 @@ namespace mmo
 
 		std::vector<PendingWorldCommand> s_pendingWorldCommands;
 		GameTime s_worldReadySince = 0;
+
+		/// Commands that run one after the other, each once the previous one is done (see ConsoleCommand_Then).
+		std::deque<PendingWorldCommand> s_commandChain;
+		GameTime s_chainReadySince = 0;
 
 		/// Returns the value at the given percentile (0..100) of an unsorted sample list.
 		double Percentile(std::vector<double> values, const double percentile)
@@ -666,10 +671,36 @@ namespace mmo
 			}
 		}
 
-		/// inworld [delaySeconds] <command>: runs a console command once the world is loaded.
-		void ConsoleCommand_InWorld(const std::string&, const std::string& args)
+		/// Runs the next command of the chain once the world is loaded, no benchmark is running and the
+		/// command's delay has passed since then.
+		void RunCommandChain(const GameTime timestamp)
 		{
-			PendingWorldCommand pending;
+			if (s_benchmark.phase != BenchmarkPhase::Idle || !s_hooks.isWorldReady || !s_hooks.isWorldReady())
+			{
+				s_chainReadySince = 0;
+				return;
+			}
+
+			if (s_chainReadySince == 0)
+			{
+				s_chainReadySince = timestamp;
+			}
+
+			if (static_cast<double>(timestamp - s_chainReadySince) / 1000.0 < s_commandChain.front().delaySeconds)
+			{
+				return;
+			}
+
+			// Copy first: the command may queue further commands.
+			const std::string command = s_commandChain.front().command;
+			s_commandChain.pop_front();
+			s_chainReadySince = 0;
+			Console::ExecuteCommand(command);
+		}
+
+		/// Splits "[delaySeconds] <command>". Returns false if there is no command.
+		bool ParseDelayedCommand(const std::string& args, PendingWorldCommand& pending)
+		{
 			std::istringstream strm(args);
 			std::string first;
 			strm >> first;
@@ -686,13 +717,34 @@ namespace mmo
 				pending.command = args;
 			}
 
-			if (pending.command.empty())
+			return !pending.command.empty();
+		}
+
+		/// inworld [delaySeconds] <command>: runs a console command once the world is loaded.
+		void ConsoleCommand_InWorld(const std::string&, const std::string& args)
+		{
+			PendingWorldCommand pending;
+			if (!ParseDelayedCommand(args, pending))
 			{
 				ELOG("Usage: inworld [delaySeconds] <command>");
 				return;
 			}
 
 			s_pendingWorldCommands.push_back(std::move(pending));
+		}
+
+		/// then [delaySeconds] <command>: appends a command to a chain that runs in order, so that one client
+		/// session can travel from place to place and measure each of them.
+		void ConsoleCommand_Then(const std::string&, const std::string& args)
+		{
+			PendingWorldCommand pending;
+			if (!ParseDelayedCommand(args, pending))
+			{
+				ELOG("Usage: then [delaySeconds] <command>");
+				return;
+			}
+
+			s_commandChain.push_back(std::move(pending));
 		}
 
 		/// Logs the costliest profiler scopes of the last frame if its CPU time exceeded perfHitchMs.
@@ -735,6 +787,11 @@ namespace mmo
 			if (!s_pendingWorldCommands.empty())
 			{
 				RunPendingWorldCommands(timestamp);
+			}
+
+			if (!s_commandChain.empty())
+			{
+				RunCommandChain(timestamp);
 			}
 
 			if (s_benchmark.phase == BenchmarkPhase::Idle)
@@ -893,6 +950,9 @@ namespace mmo
 		Console::RegisterCommand("inworld", ConsoleCommand_InWorld, ConsoleCommandCategory::Debug,
 			"Runs a console command once the world is loaded. Usage: inworld [delaySeconds] <command>");
 
+		Console::RegisterCommand("then", ConsoleCommand_Then, ConsoleCommandCategory::Debug,
+			"Runs a console command after the previous 'then' command and any running benchmark, in the world. Usage: then [delaySeconds] <command>");
+
 		s_hitchVar = ConsoleVarMgr::RegisterConsoleVar("perfHitchMs", "Logs the costliest profiler scopes of every frame whose CPU time exceeds this many milliseconds (needs perf 1). 0 disables.", "0");
 
 		s_idleConnection = EventLoop::Idle.connect(&OnIdle);
@@ -906,6 +966,8 @@ namespace mmo
 		s_benchmark = BenchmarkState{};
 
 		s_pendingWorldCommands.clear();
+		s_commandChain.clear();
+		Console::UnregisterCommand("then");
 		Console::UnregisterCommand("inworld");
 		Console::UnregisterCommand("benchmark");
 		Console::UnregisterCommand("perfdump");

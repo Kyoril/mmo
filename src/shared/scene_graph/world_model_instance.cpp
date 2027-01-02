@@ -585,7 +585,20 @@ namespace mmo
         // as the entities render themselves through the normal octree traversal.
     }
 
-    bool WorldModelInstance::DetectInteriorView(const Camera& camera, PortalInteriorView& outView) const
+    const WorldModelCullBounds& WorldModelInstance::GetCullBounds(const Matrix4& modelToWorld) const
+    {
+        // Merged geometry does not follow changes to the model either. Without merging, an editor may be changing it
+        if (!m_cullBoundsValid || !m_mergingEnabled || !(modelToWorld == m_cullBoundsTransform))
+        {
+            m_cullBounds = GetWorldModelCullBounds(*m_worldModel, modelToWorld);
+            m_cullBoundsTransform = modelToWorld;
+            m_cullBoundsValid = true;
+        }
+
+        return m_cullBounds;
+    }
+
+    bool WorldModelInstance::DetectInteriorView(const PortalFrustum& cameraFrustum, PortalInteriorView& outView) const
     {
         outView.eyeInInterior = false;
         outView.exteriorFrustums.clear();
@@ -596,13 +609,20 @@ namespace mmo
             return false;
         }
 
+        // Asked of every world model around in every frame, and hardly ever is the camera inside one
+        const Matrix4 modelToWorld = m_parentNode ? m_parentNode->GetFullTransform() : Matrix4::Identity;
+        const AABB& rooms = GetCullBounds(modelToWorld).rooms;
+        if (rooms.IsNull() || !rooms.Intersects(cameraFrustum.origin) || !IsInWorldModelRoom(*m_worldModel, modelToWorld, cameraFrustum.origin))
+        {
+            return false;
+        }
+
         std::vector<int32> groups;
-        CollectVisiblePortalGroups(*m_worldModel, m_parentNode ? m_parentNode->GetFullTransform() : Matrix4::Identity,
-            PortalFrustum::FromCamera(camera), groups, &outView);
+        CollectVisiblePortalGroups(*m_worldModel, modelToWorld, cameraFrustum, groups, &outView);
         return outView.eyeInInterior;
     }
 
-    void WorldModelInstance::UpdatePortalCulling(Camera& camera, const PortalInteriorView* outsideView)
+    void WorldModelInstance::UpdatePortalCulling(Camera& camera, const PortalFrustum& cameraFrustum, const PortalInteriorView* outsideView)
     {
         if (!m_worldModel)
         {
@@ -625,9 +645,19 @@ namespace mmo
 
         if (!cullingFrozen)
         {
+            const Matrix4 modelToWorld = m_parentNode ? m_parentNode->GetFullTransform() : Matrix4::Identity;
+
+            // A town has far more houses behind the camera or behind other houses than in front of it
+            const bool isHidden = m_partsOcclusionVolume && m_partsOcclusionVolume->IsHidden();
+            const bool outOfView = !outsideView && (isHidden || !IsWorldModelInView(GetCullBounds(modelToWorld), cameraFrustum));
+            if (outOfView && m_culledOutOfView)
+            {
+                return;
+            }
+            m_culledOutOfView = outOfView;
+
             // Update portal culling visibility
             m_visibleGroups.clear();
-            const Matrix4 modelToWorld = m_parentNode ? m_parentNode->GetFullTransform() : Matrix4::Identity;
 
             if (outsideView)
             {
@@ -657,7 +687,7 @@ namespace mmo
             {
                 m_currentGroup = DetermineCurrentGroup(camera);
                 PortalInteriorView ownView;
-                CollectVisiblePortalGroups(*m_worldModel, modelToWorld, PortalFrustum::FromCamera(camera), m_visibleGroups,
+                CollectVisiblePortalGroups(*m_worldModel, modelToWorld, cameraFrustum, m_visibleGroups,
                     m_clusterRenderables.empty() ? nullptr : &ownView);
 
                 // Standing in one of this model's own rooms hides the outdoor clusters like any other outdoors
@@ -895,6 +925,7 @@ namespace mmo
         if (viz.entity)
         {
             viz.entity->SetQueryFlags(GetQueryFlags());
+            viz.entity->SetOcclusionVolume(GetPartsOcclusionVolume(scene));
             viz.node->AttachObject(*viz.entity);
 
             // Apply material override if specified
@@ -935,6 +966,16 @@ namespace mmo
 
             return &m_meshFactsCache.emplace(meshPath, facts).first->second;
         };
+    }
+
+    const std::shared_ptr<OcclusionVolume>& WorldModelInstance::GetPartsOcclusionVolume(Scene& scene)
+    {
+        if (!m_partsOcclusionVolume)
+        {
+            m_partsOcclusionVolume = scene.GetOcclusionCuller().CreateVolume();
+        }
+
+        return m_partsOcclusionVolume;
     }
 
     void WorldModelInstance::EnsureBatchRootNode(Scene& scene)
@@ -1019,6 +1060,7 @@ namespace mmo
         entry.batch->UploadInstances(GraphicsDevice::Get());
 
         entry.node = m_batchRootNode->CreateChildSceneNode();
+        entry.batch->SetOcclusionVolume(GetPartsOcclusionVolume(scene));
         entry.node->AttachObject(*entry.batch);
         entry.batch->SetScene(&scene);
 
@@ -1757,6 +1799,7 @@ namespace mmo
             if (instance.entity)
             {
                 instance.entity->SetQueryFlags(GetQueryFlags());
+                instance.entity->SetOcclusionVolume(GetPartsOcclusionVolume(scene));
                 instance.node->AttachObject(*instance.entity);
 
                 if (!placement.materialOverride.empty())

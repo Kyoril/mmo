@@ -37,11 +37,22 @@ namespace mmo
 	/// no world geometry on the client yet: dropped there right away, the character falls
 	/// through the world while the pages stream in asynchronously.
 	///
+	/// Inside the square a page can still be streaming in, for example right after the character came into reach of it.
+	///
 	/// @param from Position the character is teleported away from.
 	/// @param to Position the character is teleported to.
+	/// @param isTerrainLoaded Whether the terrain at the destination is complete.
+	/// @param isPlacingObjects Whether buildings or other objects are still to be placed somewhere. Nobody knows where,
+	///        so this only counts for more than a short jump like a blink, which would flash the loading screen.
 	/// @return true if the world around the destination has to be loaded first.
-	inline bool TeleportNeedsWorldLoad(const Vector3& from, const Vector3& to)
+	inline bool TeleportNeedsWorldLoad(const Vector3& from, const Vector3& to, const bool isTerrainLoaded = true, const bool isPlacingObjects = false)
 	{
+		constexpr float shortJumpDistance = 60.0f;
+		if (!isTerrainLoaded || (isPlacingObjects && (to - from).GetLength() > shortJumpDistance))
+		{
+			return true;
+		}
+
 		const int32 pageDistanceX = std::abs(GetTerrainPageIndex(to.x) - GetTerrainPageIndex(from.x));
 		const int32 pageDistanceZ = std::abs(GetTerrainPageIndex(to.z) - GetTerrainPageIndex(from.z));
 

@@ -359,6 +359,10 @@ namespace mmo
 		/// Sets the transform matrix for a certain type of transform.
 		virtual void SetTransformMatrix(TransformType type, Matrix4 const& matrix);
 
+		/// @brief Whether another thread can create textures and load them from files while this one renders, without
+		///        either waiting for the other.
+		[[nodiscard]] virtual bool CanCreateTexturesOnAnyThread() const { return false; }
+
 		/// Create a new texture object.
 		virtual TexturePtr CreateTexture(uint16 width = 0, uint16 height = 0, BufferUsage usage = BufferUsage::Static) = 0;
 

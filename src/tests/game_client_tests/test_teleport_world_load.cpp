@@ -97,3 +97,19 @@ TEST_CASE("A long camera flight has no fixed streaming page", "[fixed_streaming_
 
 	CHECK_FALSE(FindFixedStreamingPage({}, pageX, pageZ));
 }
+
+// A character that had just crossed a page border was teleported onto the next page, which was still streaming in, and
+// fell through the world.
+TEST_CASE("A teleport inside the loaded square waits for what is not there yet", "[teleport_load]")
+{
+	const Vector3 from = PageCenter(32, 32);
+	const Vector3 nextPage = PageCenter(33, 32);
+	const Vector3 blink = from + Vector3(20.0f, 0.0f, 0.0f);
+
+	CHECK_FALSE(TeleportNeedsWorldLoad(from, nextPage, true, false));
+	CHECK(TeleportNeedsWorldLoad(from, nextPage, false, false));
+	CHECK(TeleportNeedsWorldLoad(from, nextPage, true, true));
+
+	CHECK_FALSE(TeleportNeedsWorldLoad(from, blink, true, true));
+	CHECK(TeleportNeedsWorldLoad(from, blink, false, true));
+}

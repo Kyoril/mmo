@@ -130,6 +130,9 @@ namespace mmo
         // Create the structured buffer for lights (can hold many more lights than a constant buffer)
         m_lightStructuredBuffer = m_device.CreateStructuredBuffer(sizeof(ShaderLight), MAX_LIGHTS, nullptr);
         
+        static_assert(MAX_LIGHTS == LightTiles::MaxLights, "Every light needs its bit in the tiles");
+        m_lightMaskBuffer = m_device.CreateStructuredBuffer(sizeof(LightTiles::LightMask), LightTiles::ElementCount, nullptr);
+
         m_shadowBuffer = m_device.CreateConstantBuffer(sizeof(ShadowBuffer), nullptr);
 
         // Create the render texture with 16-bit per channel format to reduce banding
@@ -185,6 +188,10 @@ namespace mmo
         m_fogShadowMap = m_device.CreateRenderTexture("FogShadowMap", FogShadowMapSize, FogShadowMapSize,
             RenderTextureFlags::HasDepthBuffer | RenderTextureFlags::ShaderResourceView);
         m_fogCanopyShadowMap = m_device.CreateRenderTexture("FogCanopyShadowMap", FogShadowMapSize, FogShadowMapSize,
+            RenderTextureFlags::HasDepthBuffer | RenderTextureFlags::ShaderResourceView);
+        m_nextFogShadowMap = m_device.CreateRenderTexture("NextFogShadowMap", FogShadowMapSize, FogShadowMapSize,
+            RenderTextureFlags::HasDepthBuffer | RenderTextureFlags::ShaderResourceView);
+        m_nextFogCanopyShadowMap = m_device.CreateRenderTexture("NextFogCanopyShadowMap", FogShadowMapSize, FogShadowMapSize,
             RenderTextureFlags::HasDepthBuffer | RenderTextureFlags::ShaderResourceView);
 
         // Keep a reference to the first cascade for legacy single-shadow-map code paths
@@ -453,7 +460,11 @@ namespace mmo
 #endif
 
         // Render the geometry pass
+        scene.BeginOcclusionCulling(camera);
         RenderGeometryPass(scene, camera);
+        m_device.BeginGpuScope("GPU: Occlusion tests");
+        scene.EndOcclusionCulling(camera);
+        m_device.EndGpuScope();
 
 #ifdef _WIN32
         if (m_gpuTimingActiveThisFrame) { GpuTimerMark(2); } // after G-Buffer
@@ -541,7 +552,28 @@ namespace mmo
             m_volumetricFogPass->InvalidateHistory();
         }
 
+        // Only water and the sea read the copy. Without them in view, the fogged scene becomes the render target as it
+        // is. The map of the sky that the sea reflects is kept up to date at a slower pace then, so that the sea does not
+        // show up with the sky of another time of day.
+        constexpr uint32 skyCaptureInterval = 8;
+        const bool seaInView = m_oceanPass->IsActive() && !m_oceanPass->IsHidden();
+        const bool captureSky = seaInView || ++m_framesSinceSkyCapture >= skyCaptureInterval;
+        if (captureSky)
+        {
+            m_framesSinceSkyCapture = 0;
+        }
+        const bool copyIsRead = seaInView || scene.GetRenderQueue().IsSamplingSceneColor()
+            || (captureSky && m_oceanPass->IsActive());
+
 #ifdef WIN32
+        if (!copyIsRead)
+        {
+            if (runAtmosphere)
+            {
+                std::swap(m_renderTexture, m_sceneColorCopy);
+            }
+        }
+        else
         {
             GraphicsDeviceD3D11& d3dDev = static_cast<GraphicsDeviceD3D11&>(GraphicsDevice::Get());
             ID3D11DeviceContext& d3dCtx = d3dDev;
@@ -590,7 +622,10 @@ namespace mmo
 
             // Only now: the scene colour copy may still have been a render target above, and D3D11
             // reads an SRV of a bound render target as zeros.
-            m_oceanPass->CaptureSky(camera, *m_sceneColorCopy, m_gBuffer.GetNormalRT());
+            if (captureSky)
+            {
+                m_oceanPass->CaptureSky(camera, *m_sceneColorCopy, m_gBuffer.GetNormalRT());
+            }
 
             // Expose the opaque scene's linear depth to forward/translucent materials so they can
             // sample SceneDepth (depth-based effects like shoreline softening, depth-tinted water).
@@ -851,6 +886,9 @@ namespace mmo
         // Bind the structured buffer for lights (t9 slot in shader)
         m_lightStructuredBuffer->BindToStage(ShaderType::PixelShader, 9);
 
+        // Which of them reach which part of the screen (t14)
+        m_lightMaskBuffer->BindToStage(ShaderType::PixelShader, 14);
+
         m_device.SetFillMode(FillMode::Solid);
         m_device.SetFaceCullMode(FaceCullMode::None);
         m_device.SetTextureAddressMode(TextureAddressMode::Clamp, TextureAddressMode::Clamp, TextureAddressMode::Clamp);
@@ -864,7 +902,7 @@ namespace mmo
         m_fogShadowMap->Bind(ShaderType::PixelShader, 11);
         m_fogCanopyShadowMap->Bind(ShaderType::PixelShader, 12);
         m_lightBeams->Bind(ShaderType::PixelShader, 13);
-        for (const uint32 slot : { 2u, 11u, 12u, 13u })
+        for (const uint32 slot : { 2u, 11u, 12u, 13u, 14u })
         {
             m_device.BindTexture(nullptr, ShaderType::PixelShader, slot);
         }
@@ -942,6 +980,8 @@ namespace mmo
             m_lightStructuredBuffer->Update(m_shaderLights.data(), m_shaderLights.size());
         }
 
+        UpdateLightTiles(camera);
+
         // Register the shadow-casting directional light as the scene's primary light so that
         // forward-rendered translucent objects (water, particles …) use the real sun direction
         // and colour instead of the previously hardcoded fallback values.
@@ -952,6 +992,28 @@ namespace mmo
 
         // The lighting pass loops over every one of these for every pixel.
         Profiler::GetInstance().SetCounter("Lights", static_cast<double>(m_shaderLights.size()));
+    }
+
+    void DeferredRenderer::UpdateLightTiles(Camera& camera)
+    {
+        const Matrix4& projection = camera.GetProjectionMatrix();
+        const Matrix4& view = camera.GetViewMatrix();
+
+        m_lightTiles.Begin(projection[0][0], projection[1][1]);
+        for (size_t i = 0; i < m_visibleLights.size(); ++i)
+        {
+            const Scene::VisibleLightInfo& light = m_visibleLights[i];
+            if (light.type == LightType::Directional || !m_lightTilesEnabled)
+            {
+                m_lightTiles.AddEverywhere(static_cast<uint32>(i));
+            }
+            else
+            {
+                m_lightTiles.AddSphere(static_cast<uint32>(i), view * light.position, light.range);
+            }
+        }
+
+        m_lightMaskBuffer->Update(m_lightTiles.GetMasks().data(), m_lightTiles.GetMasks().size());
     }
 
     void DeferredRenderer::RenderShadowMap(Scene& scene, Camera& camera)
@@ -1009,7 +1071,9 @@ namespace mmo
         // highest detail) always refreshes. Exactly one distant cascade refreshes on every other
         // frame, in a fixed 4-frame cycle (1, 2, 1, 3), so the per-frame shadow cost stays level:
         // the former independent 2- and 3-frame periods coincided every few frames and stacked three
-        // cascades into one frame, which showed up as regular frame time spikes. The first frames
+        // cascades into one frame, which showed up as regular frame time spikes. With two active cascades
+        // the slots of cascade 2 and 3 stay empty: cascade 1 never needs more than every second frame, and
+        // the fog shadow map takes one of the free slots for its refresh. The first frames
         // force a full update so every cascade's map is initialised before it is sampled. On the frame
         // the quantized light direction steps, all cascades refresh together — letting the stagger
         // spread the step across several frames would make near and far shadows jump at different times.
@@ -1018,53 +1082,44 @@ namespace mmo
         if (m_temporalShadows && !lightStepped && m_shadowFrameCounter > NUM_SHADOW_CASCADES)
         {
             static constexpr uint32 distantCascadeCycle[4] = { 1u, 2u, 1u, 3u };
-            uint32 distantCascade = distantCascadeCycle[m_shadowFrameCounter % 4u];
+            const uint32 distantCascade = distantCascadeCycle[m_shadowFrameCounter % 4u];
 
-            // With fewer active cascades, the slots of the missing ones go to the last active cascade.
-            if (distantCascade >= activeCascades)
+            updateMask = 1u << 0;
+            if (distantCascade < activeCascades)
             {
-                distantCascade = activeCascades - 1u;
+                updateMask |= 1u << distantCascade;
             }
-
-            updateMask = (1u << 0) | (1u << distantCascade);
+            else if (activeCascades == 3u)
+            {
+                // Three active cascades: the slot of the fourth goes to the third
+                updateMask |= 1u << 2u;
+            }
         }
 
         // Setup the cascades scheduled to refresh this frame (others keep their cached camera matrix).
         m_cascadedShadowSetup->SetupCascades(scene, camera, *m_shadowCastingDirectionalLight, m_shadowCameras, updateMask);
 
-        // The volumetric fog's coarse shadow map (see m_fogShadowMap) while the fog volume runs. It is texel-snapped,
-        // so for a static world its content only changes when the snap moves it by a whole texel (every ~20 frames
-        // at walking speed with its 1-2 m texels, never while standing) or the quantized light direction steps.
-        // It is re-rendered then and every FogShadowRefreshInterval frames (moving units' shadows); in between the
-        // fog keeps sampling the last map with the matrix it was rendered with, which still match each other.
-        const bool fogShadowWanted = m_fogShadowMap && m_fogCanopyShadowMap && m_fogShadowCamera && m_volumetricFogPass->GetSettings().IsVolumeEnabled();
-        bool renderFogShadow = false;
-        float fogShadowTexelSize = 0.0f;
-        if (fogShadowWanted)
-        {
-            fogShadowTexelSize = m_cascadedShadowSetup->SetupFogShadowCamera(scene, camera, m_volumetricFogPass->GetSettings().range, FogShadowMapSize, *m_fogShadowCamera);
-            const Matrix4 viewProj = m_fogShadowCamera->GetProjectionMatrix() * m_fogShadowCamera->GetViewMatrix();
-
-            // Rows 0 and 1 hold the map's light-space x and y: the rotation and scale (columns 0-2) only change on
-            // a light step or a new window size, the translation (column 3, NDC) on a snap. Row 2 (depth) follows
-            // the camera continuously and does not change which texel holds which caster.
-            bool moved = !m_fogShadowValid || lightStepped;
-            for (int row = 0; row < 2 && !moved; ++row)
-            {
-                for (int column = 0; column < 3 && !moved; ++column)
-                {
-                    moved = std::abs(viewProj[row][column] - m_fogShadowViewProj[row][column]) > 1e-6f * std::max(1.0f, std::abs(viewProj[row][column]));
-                }
-                const float texelShift = std::abs(viewProj[row][3] - m_fogShadowViewProj[row][3]) * 0.5f * static_cast<float>(FogShadowMapSize);
-                moved = moved || texelShift > 0.5f;
-            }
-
-            renderFogShadow = moved || m_shadowFrameCounter % FogShadowRefreshInterval == 0;
-        }
-        else
+        // The volumetric fog's coarse shadow map (see m_fogShadowMap) while the fog volume runs. It has a margin
+        // around the view and is re-rendered when the view leaves it, when the quantized light direction steps and
+        // every FogShadowRefreshInterval frames. A refresh takes several frames (see FogShadowRefreshSlices); until
+        // it is complete the fog keeps sampling the last map with the matrix it was rendered with, which still match
+        // each other.
+        const bool fogShadowWanted = m_fogShadowMap && m_fogCanopyShadowMap && m_nextFogShadowMap && m_nextFogCanopyShadowMap
+            && m_fogShadowCamera && m_volumetricFogPass->GetSettings().IsVolumeEnabled();
+        if (!fogShadowWanted)
         {
             m_fogShadowValid = false;
+            m_fogShadowSlice = FogShadowRefreshSlices;
         }
+        else if (m_fogShadowSlice >= FogShadowRefreshSlices || !m_fogShadowValid)
+        {
+            const bool refresh = !m_fogShadowValid || lightStepped || m_shadowFrameCounter % FogShadowRefreshInterval == 1;
+            if (m_cascadedShadowSetup->UpdateFogShadowCamera(scene, camera, m_volumetricFogPass->GetSettings().range, FogShadowMapSize, refresh, *m_fogShadowCamera))
+            {
+                m_fogShadowSlice = 0;
+            }
+        }
+        const bool renderFogShadow = m_fogShadowSlice < FogShadowRefreshSlices;
 
         // Get cascade data
         const auto& cascades = m_cascadedShadowSetup->GetCascades();
@@ -1146,24 +1201,41 @@ namespace mmo
 
         if (renderFogShadow)
         {
+            // Without a map to go on with, all of it is drawn at once
+            const bool firstSlice = m_fogShadowSlice == 0;
+            const uint32 sliceCount = m_fogShadowValid ? FogShadowRefreshSlices : 1;
+            SelectFogShadowSlice(m_fogShadowSlice, sliceCount);
+
             m_device.BeginGpuScope("GPU: Fog shadow map");
-            m_fogShadowMap->Activate();
-            m_fogShadowMap->Clear(ClearFlags::Depth);
+            m_nextFogShadowMap->Activate();
+            if (firstSlice)
+            {
+                m_nextFogShadowMap->Clear(ClearFlags::Depth);
+            }
 
             // Two texels instead of the cascades' one: the fog samples a blurred shaft of light, in which a caster of
             // two metres or less does not show. It keeps the many parts of every figure out of this map.
-            scene.RenderShadowCasters(*m_fogShadowCamera, m_shadowCasterCache, fogShadowTexelSize, ShadowCasterKind::Solid);
-            m_fogShadowMap->Update();
+            scene.RenderShadowCasters(*m_fogShadowCamera, m_fogShadowCasters, m_cascadedShadowSetup->GetFogShadowTexelSize(), ShadowCasterKind::Solid);
+            m_nextFogShadowMap->Update();
 
             // Every caster goes into exactly one of the two maps, so the split adds no draws.
-            m_fogCanopyShadowMap->Activate();
-            m_fogCanopyShadowMap->Clear(ClearFlags::Depth);
+            m_nextFogCanopyShadowMap->Activate();
+            if (firstSlice)
+            {
+                m_nextFogCanopyShadowMap->Clear(ClearFlags::Depth);
+            }
             scene.RenderQueuedShadowCasters(*m_fogShadowCamera, ShadowCasterKind::Canopy);
-            m_fogCanopyShadowMap->Update();
+            m_nextFogCanopyShadowMap->Update();
             m_device.EndGpuScope();
 
-            m_fogShadowViewProj = m_fogShadowCamera->GetProjectionMatrix() * m_fogShadowCamera->GetViewMatrix();
-            m_fogShadowValid = true;
+            if (++m_fogShadowSlice >= sliceCount)
+            {
+                std::swap(m_fogShadowMap, m_nextFogShadowMap);
+                std::swap(m_fogCanopyShadowMap, m_nextFogCanopyShadowMap);
+                m_fogShadowViewProj = m_fogShadowCamera->GetProjectionMatrix() * m_fogShadowCamera->GetViewMatrix();
+                m_fogShadowValid = true;
+                m_fogShadowSlice = FogShadowRefreshSlices;
+            }
         }
 
         // Update the shadow buffer with cascade data
@@ -1190,6 +1262,20 @@ namespace mmo
         m_device.SetSlopeScaledDepthBias(0);
         m_device.SetDepthBiasClamp(0);
         m_device.SetTextureFilterCap(TextureFilter::Anisotropic);
+    }
+
+    void DeferredRenderer::SelectFogShadowSlice(const uint32 slice, const uint32 sliceCount)
+    {
+        // By the object and not by its place in the list: what the list holds differs from frame to frame
+        m_fogShadowCasters.clear();
+        for (MovableObject* caster : m_shadowCasterCache)
+        {
+            const uint64 mixed = static_cast<uint64>(reinterpret_cast<uintptr_t>(caster)) * 0x9E3779B97F4A7C15ull;
+            if ((mixed >> 32) % sliceCount == slice)
+            {
+                m_fogShadowCasters.push_back(caster);
+            }
+        }
     }
 
     TexturePtr DeferredRenderer::GetFinalRenderTarget() const

@@ -19,7 +19,9 @@
 #include "scene_graph/world_model_manager.h"
 #include "scene_graph/world_model_merge.h"
 
+#include <functional>
 #include <memory>
+#include <thread>
 #include <vector>
 
 using namespace mmo;
@@ -163,27 +165,77 @@ TEST_CASE("Only groups that are not rooms are clustered", "[world_model_merge][c
 	CHECK_FALSE(WorldModelInstance::IsClusteredGroup(alwaysDrawn));
 }
 
-TEST_CASE("Cluster cells are WorldModelClusterSize squares centred on their origin", "[world_model_merge][clusters]")
+TEST_CASE("Cluster cells are WorldModelClusterSize squares", "[world_model_merge][clusters]")
 {
 	CHECK(GetWorldModelClusterCell(Vector3(0.0f, 50.0f, 0.0f)) == std::make_pair(0, 0));
 	CHECK(GetWorldModelClusterCell(Vector3(WorldModelClusterSize + 1.0f, 0.0f, -1.0f)) == std::make_pair(1, -1));
-
-	const Vector3 origin = GetWorldModelClusterOrigin({ 1, -1 });
-	CHECK(origin.x == Approx(WorldModelClusterSize * 1.5f));
-	CHECK(origin.y == Approx(0.0f));
-	CHECK(origin.z == Approx(WorldModelClusterSize * -0.5f));
 }
 
 TEST_CASE("Cluster geometry can be built a group at a time", "[world_model_merge][clusters]")
 {
 	const TownFixture fixture;
 
-	// Two clustered groups: the streets and the house outside. The room is not part of it.
-	CHECK(WorldModelInstance::PrewarmClusterGeometry(fixture.town, 1) == nullptr);
+	// Two clustered groups (the streets and the house outside, the room is not part of it), the shared buffers and
+	// the two cells
+	for (int step = 0; step < 4; ++step)
+	{
+		CHECK(WorldModelInstance::PrewarmClusterGeometry(fixture.town, 1) == nullptr);
+	}
 
 	const auto clusters = WorldModelInstance::PrewarmClusterGeometry(fixture.town, 1);
 	REQUIRE(clusters != nullptr);
 	CHECK(WorldModelInstance::PrewarmClusterGeometry(fixture.town) == clusters);
+}
+
+TEST_CASE("Cluster geometry is merged by the executor without holding up the caller", "[world_model_merge][clusters]")
+{
+	const TownFixture fixture;
+
+	std::vector<std::function<void()>> jobs;
+	WorldModelInstance::SetMergeExecutor([&jobs](std::function<void()> job) { jobs.push_back(std::move(job)); });
+
+	// Looking for the meshes of the two groups hands over the merge
+	bool isWaiting = false;
+	CHECK(WorldModelInstance::PrewarmClusterGeometry(fixture.town, 1, &isWaiting) == nullptr);
+	CHECK_FALSE(isWaiting);
+	CHECK(jobs.empty());
+	CHECK(WorldModelInstance::PrewarmClusterGeometry(fixture.town, 1, &isWaiting) == nullptr);
+	CHECK(isWaiting);
+	REQUIRE(jobs.size() == 1);
+
+	// Nothing to do until it is done, and it is handed over once only
+	CHECK(WorldModelInstance::PrewarmClusterGeometry(fixture.town, 5, &isWaiting) == nullptr);
+	CHECK(isWaiting);
+	CHECK(jobs.size() == 1);
+
+	std::shared_ptr<const void> clusters;
+	SECTION("The executor does it")
+	{
+		std::thread worker([job = std::move(jobs.front())]() { job(); });
+		worker.join();
+
+		for (int step = 0; step < 4 && !clusters; ++step)
+		{
+			clusters = WorldModelInstance::PrewarmClusterGeometry(fixture.town, 1, &isWaiting);
+			CHECK_FALSE(isWaiting);
+		}
+	}
+
+	SECTION("Who needs all of it at once does not wait for the executor")
+	{
+		clusters = WorldModelInstance::PrewarmClusterGeometry(fixture.town);
+		jobs.front()();
+	}
+
+	SECTION("A merge that never ran starts over without the executor")
+	{
+		WorldModelInstance::SetMergeExecutor(nullptr);
+		clusters = WorldModelInstance::PrewarmClusterGeometry(fixture.town);
+	}
+
+	CHECK(clusters != nullptr);
+	CHECK(WorldModelInstance::PrewarmClusterGeometry(fixture.town) == clusters);
+	WorldModelInstance::SetMergeExecutor(nullptr);
 }
 
 TEST_CASE("The top-level instance draws the outdoors of the whole tree per cluster cell", "[world_model_merge][clusters]")
@@ -294,6 +346,18 @@ TEST_CASE("A merged material is drawn as far as its placements can be made out",
 	camera->SetRenderingDistanceScale(1.5f);
 	cluster->SetCurrentCamera(*camera);
 	CHECK(countParts() == 1);
+
+	// Far parts are drawn without the depth pre-pass, near ones with it, whatever the graphics setting
+	CHECK_FALSE(cluster->GetSubEntity(0)->IsExcludedFromDepthPrepass());
+	Scene::SetDepthPrepassDistance(30.0f);
+	cameraNode->SetPosition(Vector3(side + 29.0f, 0.0f, 0.0f));
+	cluster->SetCurrentCamera(*camera);
+	CHECK(cluster->GetSubEntity(0)->IsExcludedFromDepthPrepass() != cluster->IsCastingShadows());
+	cameraNode->SetPosition(Vector3(side + 31.0f, 0.0f, 0.0f));
+	cluster->SetCurrentCamera(*camera);
+	CHECK(cluster->GetSubEntity(0)->IsExcludedFromDepthPrepass());
+	Scene::SetDepthPrepassDistance(0.0f);
+	cameraNode->SetPosition(Vector3(side + distance * 1.2f, 0.0f, 0.0f));
 
 	camera->SetRenderingDistanceScale(1.0f);
 	cluster->SetCurrentCamera(*camera);

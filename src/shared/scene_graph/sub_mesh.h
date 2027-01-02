@@ -82,6 +82,20 @@ namespace mmo
 		/// @brief Sets the distance up to which this part is drawn. @see GetMaxViewDistance
 		void SetMaxViewDistance(const float distance) { m_maxViewDistance = distance; }
 
+		/// @brief Whether the mesh's shadow parts (Mesh::GetShadowSubMeshes) hold the triangles of this part.
+		[[nodiscard]] bool IsInShadowSubMesh() const { return m_inShadowSubMesh; }
+
+		/// @brief Sets whether the mesh's shadow parts hold the triangles of this part.
+		void SetInShadowSubMesh(const bool value) { m_inShadowSubMesh = value; }
+
+		/// @brief Whether the vertices and indices are a part of buffers that other parts use as well.
+		/// @details The indices count from the start of the vertex buffer, so neighbours in the index buffer can be
+		///          drawn in one call. See MergedGeometryPacker.
+		[[nodiscard]] bool IsSharingBuffers() const { return m_sharingBuffers; }
+
+		/// @brief Sets whether the vertices and indices are a part of shared buffers.
+		void SetSharingBuffers(const bool value) { m_sharingBuffers = value; }
+
 	public:
 		Mesh& parent;
 
@@ -101,5 +115,7 @@ namespace mmo
 		std::set<String> m_tags;
 		bool m_visibleByDefault = true;
 		float m_maxViewDistance = 0.0f;
+		bool m_inShadowSubMesh = false;
+		bool m_sharingBuffers = false;
 	};
 }

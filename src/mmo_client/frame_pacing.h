@@ -19,6 +19,11 @@ namespace mmo
 		/// @brief Disconnects from the cvars.
 		static void Destroy();
 
+		/// @brief Returns whether gxTargetFpsEnabled is on by default on this platform.
+		/// @remarks The default of the cvar itself does not answer this: a value from the config file counts
+		///          as the default of a cvar that is registered after the file was executed.
+		[[nodiscard]] static bool IsTargetFpsEnabledByDefault();
+
 		/// @brief Returns whether whole-frame GPU timing has to run, which the threshold needs.
 		[[nodiscard]] static bool NeedsGpuTiming();
 
@@ -29,6 +34,9 @@ namespace mmo
 		/// @param cpuMilliseconds Time the CPU worked on that frame, without waiting for the display.
 		/// @param gpuMilliseconds Time the GPU worked on a recent frame, negative if unknown.
 		static void EndFrame(const RenderWindow& window, float frameSeconds, double cpuMilliseconds, double gpuMilliseconds);
+
+		/// @brief Returns how long the CPU worked on the last frame, without waiting for the display.
+		[[nodiscard]] static double GetLastCpuMilliseconds();
 
 		/// @brief Returns the factor the frame rate threshold applies on top of the player's render
 		///        scale, in [0.5, 1]. Always 1 while the threshold is off.

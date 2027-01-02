@@ -127,6 +127,17 @@ namespace mmo
 		ID3D11Buffer* buffers[1] = { m_buffer.Get() };
 
 		const UINT stride = m_vertexSize;
+		if (slot < GraphicsDeviceD3D11::CachedVertexBufferSlots)
+		{
+			// A buffer that compute shaders write is unbound by the runtime behind our back: bind it every time
+			if (!m_writeView && m_device.m_lastVertexBuffers[slot] == buffers[0] && m_device.m_lastVertexStrides[slot] == stride)
+			{
+				return;
+			}
+			m_device.m_lastVertexBuffers[slot] = buffers[0];
+			m_device.m_lastVertexStrides[slot] = stride;
+		}
+
 		constexpr UINT offset = 0;
 
 		ID3D11DeviceContext& context = m_device;

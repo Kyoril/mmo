@@ -4,7 +4,10 @@
 #include "graphics_device.h"
 
 #include "assets/asset_registry.h"
+#include "assets/shared_memory_stream.h"
 
+#include <algorithm>
+#include <exception>
 #include <stdexcept>
 
 #include "log/default_log_levels.h"
@@ -32,18 +35,22 @@ namespace mmo
 		// If the texture was loaded, this could would be unreachable, so we will simply
 		// load the texture from here on.
 
-		// Try to load the requested file
-		auto file = AssetRegistry::OpenFile(filename);
-		if (!file)
+		TexturePtr texture = TakeAhead(filename);
+		if (!texture)
 		{
-			ELOG("Failed to open file " << filename);
-			return nullptr;
-		}
+			// Try to load the requested file
+			auto file = AssetRegistry::OpenFile(filename);
+			if (!file)
+			{
+				ELOG("Failed to open file " << filename);
+				return nullptr;
+			}
 
-		// Create a new texture object
-		auto texture = GraphicsDevice::Get().CreateTexture();
-		texture->SetDebugName(filename);
-		texture->Load(file);
+			// Create a new texture object
+			texture = GraphicsDevice::Get().CreateTexture();
+			texture->SetDebugName(filename);
+			texture->Load(file);
+		}
 
 		// Add it to the list of textures
 		m_texturesByName[filename] = texture;
@@ -57,6 +64,92 @@ namespace mmo
 		ASSERT(texture.use_count() > 1);
 
 		// Return the loaded texture
+		return texture;
+	}
+
+	bool TextureManager::CreateAhead(const std::string& filename, const std::shared_ptr<const std::string>& content)
+	{
+		constexpr size_t aheadByteLimit = 256 * 1024 * 1024;
+
+		if (!StringEndsWithCaseInsensitive(filename, ".htex"))
+		{
+			return false;
+		}
+
+		{
+			std::scoped_lock lock{ m_aheadMutex };
+
+			const auto now = std::chrono::steady_clock::now();
+			for (auto it = m_ahead.begin(); it != m_ahead.end();)
+			{
+				if (now - it->second.time > AssetRegistry::PrefetchLifetime)
+				{
+					m_aheadBytes -= it->second.texture->GetMemorySize();
+					it = m_ahead.erase(it);
+				}
+				else
+				{
+					++it;
+				}
+			}
+
+			if (m_aheadBytes >= aheadByteLimit || m_ahead.contains(filename))
+			{
+				return false;
+			}
+		}
+
+		PROFILE_SCOPE("Stream: create texture");
+
+		auto texture = GraphicsDevice::Get().CreateTexture();
+		texture->SetDebugName(filename);
+		try
+		{
+			std::unique_ptr<std::istream> stream = std::make_unique<SharedMemoryStream>(content);
+			texture->Load(stream);
+		}
+		catch (const std::exception&)
+		{
+			// Whoever asks for the texture finds out the same way as without reading ahead
+			return false;
+		}
+
+		std::scoped_lock lock{ m_aheadMutex };
+		if (!AssetRegistry::WasOpened(filename))
+		{
+			m_aheadBytes += texture->GetMemorySize();
+			m_ahead.emplace(filename, AheadTexture{ std::move(texture), std::chrono::steady_clock::now() });
+		}
+		return true;
+	}
+
+	void TextureManager::ClearAhead()
+	{
+		std::scoped_lock lock{ m_aheadMutex };
+		m_ahead.clear();
+		m_aheadBytes = 0;
+	}
+
+	TexturePtr TextureManager::TakeAhead(const std::string& filename)
+	{
+		std::string name = filename;
+		std::replace(name.begin(), name.end(), '\\', '/');
+
+		TexturePtr texture;
+		{
+			std::scoped_lock lock{ m_aheadMutex };
+			const auto it = m_ahead.find(name);
+			if (it == m_ahead.end())
+			{
+				return nullptr;
+			}
+
+			texture = std::move(it->second.texture);
+			m_aheadBytes -= texture->GetMemorySize();
+			m_ahead.erase(it);
+		}
+
+		AssetRegistry::MarkOpened(name);
 		return texture;
 	}
 

@@ -161,14 +161,14 @@ namespace mmo
 		void GatherShadowCasters(const AABB& worldRegion, std::vector<MovableObject*>& outCasters) override;
 
 	protected:
-		void FindVisibleObjects(Camera& camera, VisibleObjectsBoundsInfo& visibleObjectBounds, bool onlyShadowCasters) override;
+		void FindVisibleObjects(Camera& camera, bool onlyShadowCasters) override;
 
 		/// Recursive helper for GatherShadowCasters: collects shadow casters in octants that intersect
 		/// the region.
 		void GatherShadowCastersRecursive(Octree& octant, const AABB& worldRegion, std::vector<MovableObject*>& outCasters) const;
 
-		void WalkOctree(Camera& camera, RenderQueue& queue, Octree& octant, VisibleObjectsBoundsInfo& visibleBounds, 
-			bool foundVisible, bool onlyShadowCasters, const CachedFrustumPlanes& cachedPlanes);
+		void WalkOctree(Camera& camera, RenderQueue& queue, Octree& octant, bool foundVisible,
+			bool onlyShadowCasters, const CachedFrustumPlanes& cachedPlanes);
 
 		std::unique_ptr<SceneNode> CreateSceneNodeImpl() override;
 

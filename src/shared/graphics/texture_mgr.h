@@ -7,8 +7,11 @@
 #include "base/non_copyable.h"
 #include "base/utilities.h"
 
-#include <string>
+#include <chrono>
 #include <map>
+#include <memory>
+#include <mutex>
+#include <string>
 
 #include "buffer_base.h"
 
@@ -37,6 +40,16 @@ namespace mmo
 		/// @param filename The filename of the texture.
 		TexturePtr CreateOrRetrieve(const std::string& filename);
 
+		/// @brief Creates the texture of a file that was read ahead, so that CreateOrRetrieve only has to take it.
+		///        Works on any thread if the graphics device can do that (CanCreateTexturesOnAnyThread).
+		/// @details One look of a figure has dozens of textures. Creating them all in the frame in which a group of figures
+		///          comes into view takes a tenth of a second.
+		/// @return False if it is no texture or there is no room for it, so the content is still needed.
+		bool CreateAhead(const std::string& filename, const std::shared_ptr<const std::string>& content);
+
+		/// @brief Drops all textures created ahead that nobody asked for yet.
+		void ClearAhead();
+
 		TexturePtr CreateManual(const std::string& name, uint16 width, uint16 height, PixelFormat format, BufferUsage usage);
 
 		void RemoveAllUnreferenced();
@@ -48,6 +61,9 @@ namespace mmo
 		void ReleaseIfUnreferenced(const std::string& name);
 
 	private:
+		/// Takes a texture that was created ahead, if there is one.
+		TexturePtr TakeAhead(const std::string& filename);
+
 		/// Checks if the memory budget is exceeded and if so, tries to free some memory
 		/// by removing textures that are not referenced anymore.
 		void EnsureMemoryBudget();
@@ -69,5 +85,16 @@ namespace mmo
 		size_t m_memoryBudget;
 		/// The current memory usage in bytes.
 		size_t m_memoryUsage;
+
+		struct AheadTexture
+		{
+			TexturePtr texture;
+			std::chrono::steady_clock::time_point time;
+		};
+
+		/// Guards the textures created ahead, which come from other threads.
+		std::mutex m_aheadMutex;
+		std::map<std::string, AheadTexture, StrCaseIComp> m_ahead;
+		size_t m_aheadBytes { 0 };
 	};
 }

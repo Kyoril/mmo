@@ -13,6 +13,7 @@ namespace mmo
 	class Camera;
 	class Scene;
 	class RenderOperation;
+	class IndexData;
 	struct MeshInstanceData;
 
 	/// Interface for a renderable object in a scene.
@@ -95,6 +96,12 @@ namespace mmo
         ///         need no per-object shader state besides their world transform, and must not rely on
         ///         PreRender or PostRender: neither is called for a merged draw.
         [[nodiscard]] virtual const void* GetInstancingGeometry() const { return nullptr; }
+
+        /// @brief The renderable's part of an index buffer that it shares with others, along with the vertex buffer.
+        /// @details Neighbours in the buffer are drawn in one call if they have the same material and world transform.
+        /// @return The indices, or nullptr if the renderable has buffers of its own. The same rules as for
+        ///         GetInstancingGeometry apply.
+        [[nodiscard]] virtual const IndexData* GetJoinableIndices() const { return nullptr; }
 
         /// @brief Appends the instances this renderable draws in the current pass, in world space.
         /// @remark Only called if GetInstancingGeometry returns a geometry.
