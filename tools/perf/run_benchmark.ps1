@@ -70,7 +70,8 @@ if (Test-Path $backupPath) {
 	Remove-Item $backupPath -Force
 }
 
-$overrideLines = @()
+# A resolution that follows the frame rate would hide what is measured. -Set can switch it on again.
+$overrideLines = @("set gxTargetFpsEnabled 0")
 foreach ($assignment in ($Set | ForEach-Object { $_ -split ',' })) {
 	$parts = $assignment.Trim() -split '=', 2
 	if ($parts.Count -ne 2 -or [string]::IsNullOrWhiteSpace($parts[0])) {

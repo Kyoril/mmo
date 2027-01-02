@@ -115,6 +115,16 @@ namespace mmo
 		return deadline;
 	}
 
+	float GetDynamicResolutionTarget(const float targetFps, const float maxFps)
+	{
+		if (targetFps <= 0.0f)
+		{
+			return 0.0f;
+		}
+
+		return maxFps > 0.0f ? std::min(targetFps, maxFps) : targetFps;
+	}
+
 	void DynamicResolutionController::SetTargetFps(const float fps)
 	{
 		m_targetFps = std::max(0.0f, fps);

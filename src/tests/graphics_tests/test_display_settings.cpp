@@ -108,6 +108,25 @@ TEST_CASE("Frame pacer limits the frame rate", "[display_settings]")
 	}
 }
 
+TEST_CASE("A frame rate limit below the target does not lower the resolution", "[display_settings]")
+{
+	CHECK(GetDynamicResolutionTarget(60.0f, 0.0f) == 60.0f);
+	CHECK(GetDynamicResolutionTarget(60.0f, 144.0f) == 60.0f);
+	CHECK(GetDynamicResolutionTarget(60.0f, 30.0f) == 30.0f);
+
+	// Off stays off, whatever the limit
+	CHECK(GetDynamicResolutionTarget(0.0f, 30.0f) == 0.0f);
+
+	// A GPU that takes its time because it may: 20 ms of work in the 33 ms of a limited frame
+	DynamicResolutionController controller;
+	controller.SetTargetFps(GetDynamicResolutionTarget(60.0f, 30.0f));
+	for (int i = 0; i < 300; ++i)
+	{
+		controller.Update(1.0 / 30.0, 5.0, 20.0);
+	}
+	CHECK(controller.GetScale() == 1.0f);
+}
+
 TEST_CASE("Dynamic resolution holds the target frame rate", "[display_settings]")
 {
 	DynamicResolutionController controller;

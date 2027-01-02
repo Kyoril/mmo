@@ -48,7 +48,7 @@ powershell -File tools/perf/run_route.ps1 -Label occlusion -Only haven_bridge -C
 | **Loading in steps**: terrain, water, merged geometry and objects of a page are set up over many frames. Houses are merged and textures are created on other threads, see [threading.md](threading.md) | `world_deserializer.cpp`, `terrain/page.cpp` | |
 | **Loading takes only the time that is left**: what streams in is finished with up to 4 ms per frame, less if the frame would miss 60 fps, and the full time again after twelve seconds | `SpareTimeBudget` | `StreamingBudgetMs` |
 | **Empty grass stays out of the scene**: every layer has a chunk everywhere in reach, and around a town 7000 of them are empty | `Foliage::UpdateChunkInScene` | |
-| **Dynamic resolution**: lowers the 3D resolution while the graphics card cannot hold the target | `DynamicResolutionController` | `gxTargetFpsEnabled`, `gxTargetFps` |
+| **Dynamic resolution**: lowers the 3D resolution while the graphics card cannot hold the target. On by default on Windows; not on macOS, where the client does not measure the time of the graphics card. Players who saved their settings before keep what they had | `DynamicResolutionController` | `gxTargetFpsEnabled`, `gxTargetFps` |
 
 Rules for new code and content:
 

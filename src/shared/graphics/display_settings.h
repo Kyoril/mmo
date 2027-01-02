@@ -92,6 +92,12 @@ namespace mmo
 		bool m_hasDeadline = false;
 	};
 
+	/// @brief Returns the frame rate the dynamic resolution has to hold.
+	/// @param targetFps The frame rate the player asked for. Zero or less switches the dynamic resolution off.
+	/// @param maxFps The frame rate limit, zero or less for none. Frames that wait for a limit below the target are
+	///        not late, so the limit is all there is to hold then.
+	float GetDynamicResolutionTarget(float targetFps, float maxFps);
+
 	/// @brief Lowers the 3D render resolution while the GPU cannot hold a target frame rate, and raises it
 	///        back once there is headroom again.
 	/// @remarks Fed with the CPU and the GPU time per frame, so a CPU-bound frame (where a lower resolution
