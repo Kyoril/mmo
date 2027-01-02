@@ -32,6 +32,10 @@ log store, a plank shack, the unfinished log house of quest 139, the pigsty and 
 `Models/FalwynPlains/Buildings/Rough`. Wells, buckets and troughs use `Props/Village/Water_Vessel.hmi`, still water
 tuned for a depth of a few centimetres.
 
+- **The gate collides with simple shapes**, not with its logs: a block for each pair of posts, boxes for the palisade, the beams
+  and the board, wedges for the braces and the roof (collision recipe of `Village_Gate_01.hmsh`). Between the single logs a
+  jumping player came to stand on a cross rail and could not get out. Whoever builds the mesh again has to set the shapes again;
+  `movement_tests "[village_gate]"` jumps at the gate from all sides.
 - **Training dummies** are creatures (unit 40, cannot die) and face away from the fence. Five stand in the practice yard, two are free for players.
   Their mesh `Training_Dummy.hmsh` is the mannequin turned a quarter, because a unit looks along another axis than it.
 - **Recruits** (unit 236) strike on a timer: trigger 344 picks one of 340 to 343.
