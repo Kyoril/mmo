@@ -1125,14 +1125,10 @@ namespace mmo
         const auto& cascades = m_cascadedShadowSetup->GetCascades();
         const auto& config = m_cascadedShadowSetup->GetConfig();
 
-        // Cull shadow casters ONCE for the cascades we will render this frame, then reuse the list for
-        // each of them. The gather region is the union of those cascades' frusta in world space, so it
-        // provably contains every caster any of them could draw; each cascade below re-filters this
-        // list with its own (tight) frustum, so the rendered set — and therefore the shadows — are
-        // unchanged. This replaces N full octree walks (one per cascade) with a single walk plus N
-        // cheap linear filters over a much smaller list.
-        AABB gatherRegion;
-        gatherRegion.SetNull();
+        // Find the shadow casters of all maps we will render this frame in one traversal. Each caster knows which
+        // of them see it, so the maps below only pick theirs from the list.
+        m_shadowViews.clear();
+        std::array<size_t, NUM_SHADOW_CASCADES> cascadeViews {};
         for (uint32 i = 0; i < activeCascades; ++i)
         {
             if (!m_shadowCameras[i] || (updateMask & (1u << i)) == 0u)
@@ -1140,24 +1136,27 @@ namespace mmo
                 continue;
             }
 
-            const Vector3* corners = m_shadowCameras[i]->GetWorldSpaceCorners();
-            for (int c = 0; c < 8; ++c)
-            {
-                gatherRegion.Combine(corners[c]);
-            }
+            // Sub-texel small-object culling: a caster whose full world extent is below one shadow
+            // texel casts a shadow under a single texel — blurred away entirely by the 16-tap PCF —
+            // so skipping it has no visible effect. We compare the world half-extent against half a
+            // texel (full extent < 1 texel) to stay strictly on the lossless side. worldTexelSize
+            // grows with cascade distance, so distant cascades naturally skip more tiny casters while
+            // the near cascade keeps virtually everything.
+            cascadeViews[i] = m_shadowViews.size();
+            m_shadowViews.push_back(ShadowView { m_shadowCameras[i], cascades[i].worldTexelSize * 0.5f });
         }
+
+        const size_t fogView = m_shadowViews.size();
         if (renderFogShadow)
         {
-            const Vector3* corners = m_fogShadowCamera->GetWorldSpaceCorners();
-            for (int c = 0; c < 8; ++c)
-            {
-                gatherRegion.Combine(corners[c]);
-            }
+            // Two texels instead of the cascades' one: the fog samples a blurred shaft of light, in which a caster of
+            // two metres or less does not show. It keeps the many parts of every figure out of this map.
+            m_shadowViews.push_back(ShadowView { m_fogShadowCamera, m_cascadedShadowSetup->GetFogShadowTexelSize() });
         }
 
         {
             PROFILE_SCOPE("GatherShadowCasters");
-            scene.GatherShadowCasters(gatherRegion, m_shadowCasterCache);
+            scene.GatherShadowCasters(m_shadowViews, m_shadowCasterCache);
         }
 
         // Setup depth bias
@@ -1169,8 +1168,7 @@ namespace mmo
         // there but costs heavily for the dense alpha-tested canopies that dominate this pass.
         m_device.SetTextureFilterCap(TextureFilter::Bilinear);
 
-        // Render each cascade scheduled this frame by re-filtering the gathered caster list against the
-        // cascade's own frustum. Cascades not scheduled this frame keep last frame's depth map.
+        // Render each cascade scheduled this frame. The others keep last frame's depth map.
         for (uint32 i = 0; i < activeCascades; ++i)
         {
             if (!m_shadowCameras[i] || (updateMask & (1u << i)) == 0u)
@@ -1186,14 +1184,7 @@ namespace mmo
             m_cascadeShadowMaps[i]->Activate();
             m_cascadeShadowMaps[i]->Clear(ClearFlags::Depth);
 
-            // Sub-texel small-object culling: a caster whose full world extent is below one shadow
-            // texel casts a shadow under a single texel — blurred away entirely by the 16-tap PCF —
-            // so skipping it has no visible effect. We compare the world half-extent against half a
-            // texel (full extent < 1 texel) to stay strictly on the lossless side. worldTexelSize
-            // grows with cascade distance, so distant cascades naturally skip more tiny casters while
-            // the near cascade keeps virtually everything.
-            const float minCasterWorldRadius = cascades[i].worldTexelSize * 0.5f;
-            scene.RenderShadowCasters(*m_shadowCameras[i], m_shadowCasterCache, minCasterWorldRadius);
+            scene.RenderShadowCasters(*m_shadowCameras[i], m_shadowCasterCache, cascadeViews[i]);
 
             m_cascadeShadowMaps[i]->Update();
             m_device.EndGpuScope();
@@ -1213,9 +1204,7 @@ namespace mmo
                 m_nextFogShadowMap->Clear(ClearFlags::Depth);
             }
 
-            // Two texels instead of the cascades' one: the fog samples a blurred shaft of light, in which a caster of
-            // two metres or less does not show. It keeps the many parts of every figure out of this map.
-            scene.RenderShadowCasters(*m_fogShadowCamera, m_fogShadowCasters, m_cascadedShadowSetup->GetFogShadowTexelSize(), ShadowCasterKind::Solid);
+            scene.RenderShadowCasters(*m_fogShadowCamera, m_fogShadowCasters, fogView, ShadowCasterKind::Solid);
             m_nextFogShadowMap->Update();
 
             // Every caster goes into exactly one of the two maps, so the split adds no draws.
@@ -1268,9 +1257,9 @@ namespace mmo
     {
         // By the object and not by its place in the list: what the list holds differs from frame to frame
         m_fogShadowCasters.clear();
-        for (MovableObject* caster : m_shadowCasterCache)
+        for (const ShadowCaster& caster : m_shadowCasterCache)
         {
-            const uint64 mixed = static_cast<uint64>(reinterpret_cast<uintptr_t>(caster)) * 0x9E3779B97F4A7C15ull;
+            const uint64 mixed = static_cast<uint64>(reinterpret_cast<uintptr_t>(caster.object)) * 0x9E3779B97F4A7C15ull;
             if ((mixed >> 32) % sliceCount == slice)
             {
                 m_fogShadowCasters.push_back(caster);

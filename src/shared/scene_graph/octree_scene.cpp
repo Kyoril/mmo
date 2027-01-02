@@ -8,79 +8,154 @@
 
 namespace mmo
 {
-	// Implementation of CachedFrustumPlanes
-	CachedFrustumPlanes::CachedFrustumPlanes(const Camera& camera)
-		: farDistance(camera.GetFarClipDistance())
+	class OctreeScene::VisibleObjectSearch final
 	{
-		// Extract all frustum planes at once for caching
-		camera.ExtractFrustumPlanes(&planes[0]);
-	}
-
-	AABBVisibility CachedFrustumPlanes::GetVisibility(const AABB& bound) const
-	{
-		if (bound.IsNull())
+	public:
+		VisibleObjectSearch(const Camera& camera, const PortalInteriorView* interiorView)
+			: m_planes(camera)
+			, m_interiorView(interiorView)
+			, m_cameraPosition(camera.GetDerivedPosition())
 		{
-			return aabb_visibility::None;
 		}
 
-		// Get center of the box
-		const Vector3 center = bound.GetCenter();
+		/// The states are AABBVisibility. The root also holds the nodes outside the octree, so it is never culled.
+		[[nodiscard]] uint32 GetRootState() const { return aabb_visibility::Partial; }
 
-		// Get the half-size of the box
-		const Vector3 halfSize = bound.GetExtents();
-
-		bool allInside = true;
-
-		for (int plane = 0; plane < 6; ++plane)
+		[[nodiscard]] uint32 Enter(const Octree& octant, const uint32 parentState) const
 		{
-			// Skip far plane if infinite view frustum
-			if (plane == FrustumPlaneFar && farDistance == 0)
-				continue;
-				
-			// Check against each frustum plane
-			const Plane::Side side = planes[plane].GetSide(center, halfSize);
-			if (side == Plane::NegativeSide) return aabb_visibility::None;
+			AABB box;
+			octant.GetCullBounds(box);
 
-			// We can't return now as the box could be later on the negative side of a plane.
-			if (side == Plane::BothSides)
+			const uint32 state = parentState == aabb_visibility::Full ? parentState : static_cast<uint32>(m_planes.GetVisibility(box));
+			if (state == aabb_visibility::None)
 			{
-				allInside = false;
+				return state;
+			}
+
+			// From inside enclosed rooms most of the world is out of sight, whatever the frustum says
+			return m_interiorView && !m_interiorView->CanSee(box) ? static_cast<uint32>(aabb_visibility::None) : state;
+		}
+
+		void Collect(const Octree& octant, const uint32 state, std::vector<VisibleObject>& found) const
+		{
+			const bool isInside = state == aabb_visibility::Full;
+			for (const OctreeNode* node : octant.m_nodes)
+			{
+				if (!node->HasDrawnObjects() || (!isInside && !m_planes.IsVisible(node->GetWorldAABB())))
+				{
+					continue;
+				}
+
+				// A single object has the bounds of the node, which are in view
+				const uint32 numObjects = node->GetNumAttachedObjects();
+				const bool isInView = isInside || numObjects == 1;
+				for (uint32 i = 0; i < numObjects; ++i)
+				{
+					MovableObject* object = node->GetAttachedObject(i);
+					if (isInView || object->HasOutdatedWorldBounds() || object->HasRenderingSignal())
+					{
+						// RenderQueue::ProcessVisibleObject decides about the rest
+						found.push_back(VisibleObject { object, isInView });
+					}
+					else if (m_planes.IsVisible(object->GetWorldBoundingBox(false)))
+					{
+						found.push_back(VisibleObject { object, true });
+					}
+				}
 			}
 		}
 
-		if (allInside)
+		/// From front to back
+		template <typename TFunction>
+		void ForEachChild(const Octree& octant, TFunction function) const
 		{
-			return aabb_visibility::Full;
-		}
+			const Vector3 center = (octant.m_box.min + octant.m_box.max) * 0.5f;
+			const bool isInFront[3] = {
+				m_cameraPosition.x <= center.x,
+				m_cameraPosition.y <= center.y,
+				m_cameraPosition.z <= center.z
+			};
 
-		return aabb_visibility::Partial;
-	}
-	
-	bool CachedFrustumPlanes::IsVisible(const AABB& bound) const
-	{
-		// Null boxes always invisible
-		if (bound.IsNull()) return false;
-
-		const Vector3 center = bound.GetCenter();
-		const Vector3 halfSize = bound.GetExtents();
-
-		// For each plane, see if all points are on the negative side
-		// If so, object is not visible
-		for (int plane = 0; plane < 6; ++plane)
-		{
-			// Skip far plane if infinite view frustum
-			if (plane == FrustumPlaneFar && farDistance == 0)
-				continue;
-
-			Plane::Side side = planes[plane].GetSide(center, halfSize);
-			if (side == Plane::NegativeSide)
+			for (int i = 0; i < 2; ++i)
 			{
-				return false;
+				const int x = isInFront[0] ? i : 1 - i;
+				for (int j = 0; j < 2; ++j)
+				{
+					const int y = isInFront[1] ? j : 1 - j;
+					for (int k = 0; k < 2; ++k)
+					{
+						const int z = isInFront[2] ? k : 1 - k;
+						if (const Octree* child = octant.m_children[x][y][z].get())
+						{
+							function(*child);
+						}
+					}
+				}
 			}
 		}
 
-		return true;
-	}
+	private:
+		CachedFrustumPlanes m_planes;
+		const PortalInteriorView* m_interiorView;
+		Vector3 m_cameraPosition;
+	};
+
+	class OctreeScene::ShadowCasterSearch final
+	{
+	public:
+		explicit ShadowCasterSearch(const ShadowCasterFilter& filter)
+			: m_filter(filter)
+		{
+		}
+
+		/// The states are the bits of the shadow maps that see the octant.
+		[[nodiscard]] uint32 GetRootState() const { return m_filter.GetAllViews(); }
+
+		[[nodiscard]] uint32 Enter(const Octree& octant, const uint32 parentState) const
+		{
+			AABB box;
+			octant.GetCullBounds(box);
+			return m_filter.GetViews(box, parentState);
+		}
+
+		void Collect(const Octree& octant, const uint32 state, std::vector<ShadowCaster>& found) const
+		{
+			for (const OctreeNode* node : octant.m_nodes)
+			{
+				// The box of the node spares a look at each of its objects, which is most of the work in a town
+				const uint32 views = node->HasDrawnObjects() ? m_filter.GetViews(node->GetWorldAABB(), state) : 0;
+				if (views == 0)
+				{
+					continue;
+				}
+
+				const uint32 numObjects = node->GetNumAttachedObjects();
+				for (uint32 i = 0; i < numObjects; ++i)
+				{
+					MovableObject* object = node->GetAttachedObject(i);
+					if (const uint32 objectViews = m_filter.Test(*object, views, numObjects == 1))
+					{
+						found.push_back(ShadowCaster { object, objectViews });
+					}
+				}
+			}
+		}
+
+		template <typename TFunction>
+		void ForEachChild(const Octree& octant, TFunction function) const
+		{
+			for (int i = 0; i < 8; ++i)
+			{
+				if (const Octree* child = octant.m_children[i >> 2][(i >> 1) & 1][i & 1].get())
+				{
+					function(*child);
+				}
+			}
+		}
+
+	private:
+		const ShadowCasterFilter& m_filter;
+	};
 
 	OctreeScene::OctreeScene()
 	{
@@ -394,185 +469,26 @@ namespace mmo
 	{
 		PROFILE_SCOPE("FindVisibleObjects");
 
-		GetRenderQueue().Clear();
+		RenderQueue& queue = GetRenderQueue();
+		queue.Clear();
 
-		// Cache the camera frustum planes for this frame to avoid recomputing them
-		CachedFrustumPlanes cachedPlanes(camera);
-		
-		// Walk the octree, adding all visible Octree nodes to the render queue
-		WalkOctree(camera, GetRenderQueue(), *m_octree, false, onlyShadowCasters, cachedPlanes);
-	}
-
-	void OctreeScene::WalkOctree(Camera& camera, RenderQueue& queue, Octree& octant, const bool foundVisible,
-		const bool onlyShadowCasters, const CachedFrustumPlanes& cachedPlanes)
-	{
-		if (octant.GetNumNodes() == 0)
 		{
-			return;
+			PROFILE_SCOPE("FindVisibleObjects: search");
+			m_viewSearch.Run(*m_octree, VisibleObjectSearch(camera, queue.GetInteriorView()), IsParallelCullingEnabled(), m_visibleObjects);
 		}
 
-		// Determine visibility using cached frustum planes
-		AABBVisibility v = aabb_visibility::None;
-		if (foundVisible)
+		// Queueing changes the objects and raises signals, so it stays on the main thread
+		for (const VisibleObject& visible : m_visibleObjects)
 		{
-			v = aabb_visibility::Full;
-		}
-		else if (&octant == m_octree.get())
-		{
-			v = aabb_visibility::Partial;
-		}
-		else
-		{
-			AABB box;
-			octant.GetCullBounds(box);
-			v = cachedPlanes.GetVisibility(box);
-		}
-
-		// Not visible, nothing to do
-		if (v == aabb_visibility::None)
-		{
-			return;
-		}
-
-		// From inside enclosed rooms most of the world is out of sight, whatever the frustum says. The root
-		// also holds the nodes outside the octree, so it is never culled.
-		const PortalInteriorView* interiorView = queue.GetInteriorView();
-		if (interiorView && &octant != m_octree.get())
-		{
-			AABB box;
-			octant.GetCullBounds(box);
-			if (!interiorView->CanSee(box))
-			{
-				return;
-			}
-		}
-
-		// Add stuff to be rendered
-		bool vis = true;
-
-		// Process nodes in this octant
-		for (OctreeNode* sn : octant.m_nodes)
-		{
-			if (!sn->HasDrawnObjects())
-			{
-				continue;
-			}
-
-			// if this octree is partially visible, manually cull all
-			// scene nodes attached directly to this level.
-			if (v == aabb_visibility::Partial)
-			{
-				vis = cachedPlanes.IsVisible(sn->GetWorldAABB());
-			}
-
-			if (vis)
-			{
-				sn->AddToRenderQueue(camera, queue, onlyShadowCasters, v == aabb_visibility::Full);
-			}
-		}
-
-		// Recursively process child octants
-		const bool childFoundVisible = (v == aabb_visibility::Full);
-		
-		// Calculate camera position relative to octant center for front-to-back traversal
-		const Vector3 octantCenter = (octant.m_box.min + octant.m_box.max) * 0.5f;
-		const Vector3 camPos = camera.GetDerivedPosition();
-		const bool camIsInFront[3] = {
-			camPos.x <= octantCenter.x,
-			camPos.y <= octantCenter.y,
-			camPos.z <= octantCenter.z
-		};
-
-		// Visit children in front-to-back order based on camera position
-		// This improves culling efficiency by processing closer nodes first
-		for (int i = 0; i < 2; ++i)
-		{
-			const int x = camIsInFront[0] ? i : 1 - i;
-			for (int j = 0; j < 2; ++j)
-			{
-				const int y = camIsInFront[1] ? j : 1 - j;
-				for (int k = 0; k < 2; ++k)
-				{
-					const int z = camIsInFront[2] ? k : 1 - k;
-					
-					if (Octree* child = octant.m_children[x][y][z].get())
-					{
-						WalkOctree(camera, queue, *child, childFoundVisible, onlyShadowCasters, cachedPlanes);
-					}
-				}
-			}
+			queue.ProcessVisibleObject(*visible.object, camera, onlyShadowCasters, visible.isInView);
 		}
 	}
 
-	void OctreeScene::GatherShadowCasters(const AABB& worldRegion, std::vector<MovableObject*>& outCasters)
+	void OctreeScene::GatherShadowCasters(const std::vector<ShadowView>& views, std::vector<ShadowCaster>& outCasters)
 	{
-		outCasters.clear();
-
-		if (!m_octree || worldRegion.IsNull())
-		{
-			return;
-		}
-
-		GatherShadowCastersRecursive(*m_octree, worldRegion, outCasters);
-	}
-
-	void OctreeScene::GatherShadowCastersRecursive(Octree& octant, const AABB& worldRegion, std::vector<MovableObject*>& outCasters) const
-	{
-		if (octant.GetNumNodes() == 0)
-		{
-			return;
-		}
-
-		// Cull the whole octant against the region (loosened cull bounds, matching WalkOctree).
-		AABB octantBounds;
-		octant.GetCullBounds(octantBounds);
-		if (!worldRegion.Intersects(octantBounds))
-		{
-			return;
-		}
-
-		// Collect shadow casters attached to scene nodes in this octant. Per-cascade frustum culling
-		// and small-object culling happen later in RenderShadowCasters; here we only need the
-		// camera-independent filters (own visibility + casts-shadows + region overlap).
-		for (OctreeNode* sn : octant.m_nodes)
-		{
-			// The box of the node spares a look at each of its objects, which is most of the work in a town
-			if (!worldRegion.Intersects(sn->GetWorldAABB()))
-			{
-				continue;
-			}
-
-			const uint32 numObjects = sn->GetNumAttachedObjects();
-			for (uint32 i = 0; i < numObjects; ++i)
-			{
-				MovableObject* obj = sn->GetAttachedObject(i);
-				if (!obj || !obj->ShouldBeVisible() || !obj->IsCastingShadows())
-				{
-					continue;
-				}
-
-				if (!worldRegion.Intersects(obj->GetWorldBoundingBox(true)))
-				{
-					continue;
-				}
-
-				outCasters.push_back(obj);
-			}
-		}
-
-		for (int x = 0; x < 2; ++x)
-		{
-			for (int y = 0; y < 2; ++y)
-			{
-				for (int z = 0; z < 2; ++z)
-				{
-					if (Octree* child = octant.m_children[x][y][z].get())
-					{
-						GatherShadowCastersRecursive(*child, worldRegion, outCasters);
-					}
-				}
-			}
-		}
+		const ShadowCasterFilter filter(views);
+		m_shadowSearch.Run(*m_octree, ShadowCasterSearch(filter), IsParallelCullingEnabled(), outCasters);
+		filter.Resolve(outCasters);
 	}
 
 	std::unique_ptr<SceneNode> OctreeScene::CreateSceneNodeImpl()

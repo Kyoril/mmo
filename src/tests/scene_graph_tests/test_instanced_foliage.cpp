@@ -210,15 +210,25 @@ TEST_CASE("Only the levels of detail that draw something are part of the scene",
 	foliage.RebuildDirtyCells();
 
 	const Node* const cell = scene.GetRootSceneNode().GetChild(0)->GetChild(0);
+
+	// The shadow map of a sun that stands above everything
+	Camera* const sun = scene.CreateCamera("Sun");
+	sun->SetProjectionType(ProjectionType::Orthographic);
+	sun->SetOrthoWindow(2000.0f, 2000.0f);
+	sun->SetFarClipDistance(2000.0f);
+	SceneNode* const sunNode = scene.GetRootSceneNode().CreateChildSceneNode("Sun", Vector3(0.0f, 1000.0f, 0.0f));
+	sunNode->AttachObject(*sun);
+	sunNode->SetOrientation(Quaternion(Degree(-90.0f), Vector3::UnitX));
+
 	const auto levelsInScene = [&]()
 	{
 		scene.UpdateSceneGraph();
-		std::vector<MovableObject*> casters;
-		scene.GatherShadowCasters(AABB(Vector3(-1000.0f, -1000.0f, -1000.0f), Vector3(1000.0f, 1000.0f, 1000.0f)), casters);
+		std::vector<ShadowCaster> casters;
+		scene.GatherShadowCasters({ ShadowView { sun } }, casters);
 		Levels levels;
-		for (const MovableObject* caster : casters)
+		for (const ShadowCaster& caster : casters)
 		{
-			levels.insert(static_cast<const FoliageChunk*>(caster)->GetLayer()->GetName());
+			levels.insert(static_cast<const FoliageChunk*>(caster.object)->GetLayer()->GetName());
 		}
 		CHECK(cell->GetNumChildren() == levels.size()); // The others are not only hidden
 		return levels;

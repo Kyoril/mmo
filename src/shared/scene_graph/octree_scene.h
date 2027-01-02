@@ -2,8 +2,7 @@
 
 #include "scene.h"
 #include "octree.h"
-#include "math/plane.h"
-#include <array>
+#include "octree_search.h"
 #include <memory>
 
 namespace mmo
@@ -12,22 +11,6 @@ namespace mmo
 	class OctreeNode;
 	class Camera;
 	class Octree;
-
-	// Cache for camera frustum planes to avoid recalculating them for each node
-	struct CachedFrustumPlanes 
-	{
-		std::array<Plane, 6> planes;
-		float farDistance;
-		
-		// Extract and cache the frustum planes from a camera
-		explicit CachedFrustumPlanes(const Camera& camera);
-		
-		// Check if an AABB is visible using the cached planes
-		AABBVisibility GetVisibility(const AABB& bound) const;
-		
-		// Check if an AABB is visible (simple bool version)
-		bool IsVisible(const AABB& bound) const;
-	};
 
 	/// @brief Optimized ray scene query that uses octree spatial acceleration
 	/// 
@@ -158,17 +141,10 @@ namespace mmo
 		// Keep the base by-value convenience overload visible (the override above would otherwise hide it).
 		using Scene::GatherVisibleLights;
 
-		void GatherShadowCasters(const AABB& worldRegion, std::vector<MovableObject*>& outCasters) override;
+		void GatherShadowCasters(const std::vector<ShadowView>& views, std::vector<ShadowCaster>& outCasters) override;
 
 	protected:
 		void FindVisibleObjects(Camera& camera, bool onlyShadowCasters) override;
-
-		/// Recursive helper for GatherShadowCasters: collects shadow casters in octants that intersect
-		/// the region.
-		void GatherShadowCastersRecursive(Octree& octant, const AABB& worldRegion, std::vector<MovableObject*>& outCasters) const;
-
-		void WalkOctree(Camera& camera, RenderQueue& queue, Octree& octant, bool foundVisible,
-			bool onlyShadowCasters, const CachedFrustumPlanes& cachedPlanes);
 
 		std::unique_ptr<SceneNode> CreateSceneNodeImpl() override;
 
@@ -183,5 +159,26 @@ namespace mmo
 
 		/// Size of the octree
 		AABB m_bounds;
+
+	private:
+		/// @brief An object that may be in the picture.
+		struct VisibleObject
+		{
+			MovableObject* object { nullptr };
+			/// Whether its bounds are known to be in the camera's frustum.
+			bool isInView { false };
+		};
+
+		/// @brief Finds the nodes the camera sees, see FindVisibleObjects.
+		class VisibleObjectSearch;
+
+		/// @brief Finds the nodes that are in one of several shadow maps, see GatherShadowCasters.
+		class ShadowCasterSearch;
+
+		OctreeSearch<VisibleObject> m_viewSearch;
+		OctreeSearch<ShadowCaster> m_shadowSearch;
+
+		/// What m_viewSearch found. Kept for its capacity.
+		std::vector<VisibleObject> m_visibleObjects;
 	};
 }

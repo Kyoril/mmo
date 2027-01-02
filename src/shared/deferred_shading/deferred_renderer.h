@@ -567,10 +567,13 @@ namespace mmo
         /// @brief Reusable scratch buffer of shadow casters gathered once per frame and shared across
         ///        all cascades (see RenderCascadedShadowMaps). Kept as a member so its capacity is
         ///        retained between frames instead of reallocating every frame.
-        std::vector<MovableObject*> m_shadowCasterCache;
+        std::vector<ShadowCaster> m_shadowCasterCache;
+
+        /// @brief The shadow maps drawn in this frame, for which m_shadowCasterCache is gathered.
+        std::vector<ShadowView> m_shadowViews;
 
         /// @brief The casters the fog shadow map draws in this frame, see SelectFogShadowSlice.
-        std::vector<MovableObject*> m_fogShadowCasters;
+        std::vector<ShadowCaster> m_fogShadowCasters;
 
         /// @brief GPU light record mirroring the shader's StructuredBuffer element. Reused across
         ///        frames via m_shaderLights to avoid a per-frame heap allocation.

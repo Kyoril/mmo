@@ -36,13 +36,6 @@ namespace mmo
 		/// @brief Whether any attached object can be drawn. @see MovableObject::IsDrawn
 		[[nodiscard]] bool HasDrawnObjects() const { return m_hasDrawnObjects; }
 
-		/// @brief Queues the attached objects that the camera sees.
-		/// @param camera The camera.
-		/// @param renderQueue The queue.
-		/// @param onlyShadowCasters Whether to leave out what casts no shadow.
-		/// @param isInside Whether the node's bounds are completely in the camera's frustum.
-		void AddToRenderQueue(Camera& camera, RenderQueue& renderQueue, bool onlyShadowCasters, bool isInside);
-
 	protected:
 
 		void UpdateBounds() override;
