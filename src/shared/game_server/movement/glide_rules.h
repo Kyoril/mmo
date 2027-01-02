@@ -43,7 +43,7 @@ namespace mmo
 		constexpr GameTime MinCheckIntervalMs = 250;
 
 		/// Gravity of a falling character in units per second squared: 9.8 times the client
-		/// movement's gravity scale of 2 (see RemoteMovementRenderer::kGravity).
+		/// movement's gravity scale of 2 (see Gravity in remote_movement_playback.cpp).
 		constexpr float FallGravity = 19.6f;
 
 		/// Highest speed a falling character reaches, in units per second.

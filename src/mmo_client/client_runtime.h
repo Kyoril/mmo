@@ -29,7 +29,7 @@ namespace mmo
 		/// @brief Shuts down the networking runtime and disconnects connectors.
 		void Shutdown();
 
-		/// @brief Processes a single pending network event (if available).
+		/// @brief Processes the pending network events, for a few milliseconds at most.
 		void PollNetwork();
 
 		/// @brief Returns whether the runtime is initialized and connectors exist.

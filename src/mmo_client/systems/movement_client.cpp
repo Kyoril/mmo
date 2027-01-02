@@ -115,21 +115,7 @@ namespace mmo
 
 		if (ObjectMgr::GetActivePlayerGuid() != characterGuid)
 		{
-			// Route all movement to the dead-reckoning renderer.
-			// MoveSetFacing and MoveStopTurn are treated as facing-only updates
-			// (no position extrapolation reset) — the renderer handles this distinction.
-			const uint16 opcode = packet.GetId();
-			const bool facingOnly =
-			    opcode == game::realm_client_packet::MoveSetFacing;
-
-			if (facingOnly)
-			{
-				unitPtr->ApplyRemoteFacing(movementInfo.facing);
-			}
-			else
-			{
-				unitPtr->EnqueueRemoteMovement(movementInfo);
-			}
+			unitPtr->EnqueueRemoteMovement(movementInfo);
 		}
 
 		return PacketParseResult::Pass;

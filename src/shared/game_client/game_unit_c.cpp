@@ -441,14 +441,11 @@ namespace mmo
 			m_sceneNode->SetDerivedOrientation(Quaternion(m_movementInfo.facing, Vector3::UnitY));
 			m_serverGroundPosition = m_movementInfo.position;
 
-			// Seed the remote movement queue with the spawn snapshot so the queue
-			// always has at least one anchor before the first movement packet arrives.
-			// Without this, Sample() would interpolate from timestamp 0 to the first
-			// packet timestamp, producing a large elapsed-time value that triggers
-			// immediate extrapolation and a visible position spike on first movement.
+			// Until the first movement packet arrives, this is all that is known. Its timestamp is the
+			// server's, unlike that of the packets.
 			if (IsPlayer() && !IsControlledByLocalPlayer())
 			{
-				EnqueueRemoteMovement(m_movementInfo);
+				m_remoteMovement.Start(m_movementInfo);
 			}
 		}
 	}
@@ -905,54 +902,37 @@ namespace mmo
 
 	void GameUnitC::EnqueueRemoteMovement(const MovementInfo &movementInfo)
 	{
-		m_remoteMovementRenderer.OnAuthoritativeUpdate(movementInfo, false);
+		m_remoteMovement.Add(movementInfo);
 	}
 
 	void GameUnitC::UpdateRemoteMovement(const float deltaTime)
 	{
+		RemoteMovementSpeeds speeds;
+		speeds.run = GetSpeed(movement_type::Run);
+		speeds.backwards = GetSpeed(movement_type::Backwards);
+		speeds.walk = GetSpeed(movement_type::Walk);
+		speeds.swim = GetSpeed(movement_type::Swim);
+		speeds.swimBackwards = GetSpeed(movement_type::SwimBackwards);
+		speeds.turn = GetSpeed(movement_type::Turn);
+
 		RemoteMovementState state;
-		if (!m_remoteMovementRenderer.Sample(
-			deltaTime,
-			GetSpeed(movement_type::Run),
-			GetSpeed(movement_type::Backwards),
-			GetSpeed(movement_type::Walk),
-			GetSpeed(movement_type::Turn),
-			state))
+		const bool hasState = m_remoteMovement.Sample(deltaTime, speeds, state);
+		if (IsFollowingPath())
 		{
-			// Not yet initialized, nothing to do
+			// The server moves the player (a charge, fear). What its client reports meanwhile continues
+			// from where that ends.
+			m_remoteMovement.SetShownPosition(GetSceneNode()->GetDerivedPosition());
 			return;
 		}
 
-		// Apply facing
-		GetSceneNode()->SetDerivedOrientation(Quaternion(state.facing, Vector3::UnitY));
-
-		// Move the scene node through a capsule sweep so the remote player respects world
-		// geometry (walls, obstacles, the top of whatever it jumped onto). The renderer's move
-		// for this frame starts at the position the previous sweep resolved to.
-		GetSceneNode()->SetDerivedPosition(state.position);
-		if (!state.desiredDelta.IsZero())
+		if (!hasState)
 		{
-			Vector3 blockingNormals[2];
-			const int32 numBlockingNormals = m_unitMovement->RemotePlayerMoveCollide(state.desiredDelta, blockingNormals);
-
-			// Feed the collision-resolved position back into the renderer's scene-tracking
-			// state so the smooth correction loop stays in sync with the physical capsule.
-			m_remoteMovementRenderer.SetRenderedPos(GetSceneNode()->GetDerivedPosition());
-
-			// The real player is stopped by the same surfaces: keep the dead-reckoning target
-			// on this side of them, or it runs on into the obstacle until the next heartbeat.
-			for (int32 i = 0; i < numBlockingNormals; ++i)
-			{
-				m_remoteMovementRenderer.ClipTargetToSurface(blockingNormals[i]);
-			}
+			return;
 		}
 
-		// Update movement info flags so animation system works correctly
-		m_movementInfo.movementFlags = state.movementFlags;
-		m_movementInfo.position = GetSceneNode()->GetDerivedPosition();  // use resolved position
-		m_movementInfo.facing = state.facing;
+		GetSceneNode()->SetDerivedOrientation(Quaternion(state.facing, Vector3::UnitY));
 
-		// Handle falling/jumping state for animations
+		// The ground search depends on the movement mode, and so do the animations.
 		if (state.isFalling)
 		{
 			m_unitMovement->SetVelocity(state.velocity);
@@ -961,33 +941,45 @@ namespace mmo
 				m_unitMovement->SetMovementMode(MovementMode::Falling);
 			}
 		}
+		else if (!m_unitMovement->IsMovingOnGround())
+		{
+			m_unitMovement->SetMovementMode(MovementMode::Walking);
+		}
+
+		// Nothing changes for somebody who stands, except for the ground itself (a page that streams in, a door).
+		constexpr float groundRecheckSeconds = 0.5f;
+		const bool onGround = !state.isFalling && (state.movementFlags & movement_flags::Swimming) == 0;
+		const bool stands = onGround && !state.isGuess && m_remoteGroundSeconds < groundRecheckSeconds &&
+			state.position == m_remoteGroundTarget && GetSceneNode()->GetDerivedPosition() == m_remoteGroundPosition;
+		m_remoteGroundSeconds += deltaTime;
+		if (stands)
+		{
+			// Keep the height found for this position.
+		}
+		else if (state.isGuess)
+		{
+			// The player's client has not told yet where it went, so the world has to say how far it can get.
+			m_unitMovement->MoveRemotePlayerTowards(state.position, onGround);
+		}
+		else if (onGround)
+		{
+			m_unitMovement->PlaceOnGround(state.position, state.groundRange);
+			m_remoteGroundTarget = state.position;
+			m_remoteGroundPosition = GetSceneNode()->GetDerivedPosition();
+			m_remoteGroundSeconds = 0.0f;
+		}
 		else
 		{
-			// Ensure walking mode is set so animation system knows we're on ground
-			if (!m_unitMovement->IsMovingOnGround())
-			{
-				m_unitMovement->SetMovementMode(MovementMode::Walking);
-			}
-
-			// Snap the scene node to terrain height so remote players don't fall
-			// through the ground when the server navmesh height differs slightly
-			// from the client's collision geometry.
-			// Feed the corrected Y back into the renderer so dead reckoning
-			// continues from the snapped height — otherwise it overwrites the
-			// correction next frame with the original below-ground Y.
-			// The authoritative Y anchors the ground search: since SetRenderedY
-			// overwrites the dead-reckoning target, a snap onto the wrong surface
-			// (terrain running underneath a raised building floor) would otherwise
-			// re-capture the unit below the floor every frame with no way back up.
-			// The correction settles the collision capsule on the floor rather than
-			// dropping the feet onto the surface point below the unit's centre, so
-			// the character stands at the height its own client reports instead of
-			// sinking into slopes, stairs and ledges.
-			if (m_unitMovement->CorrectRemoteGroundHeight(5.0f, m_remoteMovementRenderer.GetAuthoritativeY()))
-			{
-				m_remoteMovementRenderer.SetRenderedY(GetSceneNode()->GetDerivedPosition().y);
-			}
+			GetSceneNode()->SetDerivedPosition(state.position);
 		}
+
+		const Vector3 shownPosition = GetSceneNode()->GetDerivedPosition();
+		m_remoteMovement.SetShownPosition(shownPosition);
+
+		m_movementInfo.movementFlags = state.movementFlags;
+		m_movementInfo.position = shownPosition;
+		m_movementInfo.facing = state.facing;
+		m_movementInfo.pitch = state.pitch;
 
 		// Feed the input vector from interpolated movement flags so the animation
 		// system detects that the remote player is moving (run vs idle).
@@ -1763,22 +1755,6 @@ namespace mmo
 		}
 	}
 
-	void GameUnitC::ApplyRemoteFacing(const Radian &facing)
-	{
-		if (m_sceneNode)
-		{
-			m_sceneNode->SetOrientation(Quaternion(facing, Vector3::UnitY));
-		}
-		m_movementInfo.facing = facing;
-
-		// Build a minimal MovementInfo for a facing-only update
-		MovementInfo info;
-		info.facing = facing;
-		info.position = m_movementInfo.position;
-		info.movementFlags = m_movementInfo.movementFlags;
-		m_remoteMovementRenderer.OnAuthoritativeUpdate(info, true);
-	}
-
 	void GameUnitC::Jump()
 	{
 		m_pressedJump = true;
@@ -1905,6 +1881,9 @@ namespace mmo
 		{
 			return;
 		}
+
+		// What a remote player reported before the server took over does not continue afterwards.
+		m_remoteMovement.Reset();
 
 		// Check if the new path start is close to our current position
 		const Vector3 currentPosition = m_sceneNode->GetDerivedPosition();
@@ -3856,7 +3835,7 @@ namespace mmo
 
 	void GameUnitC::SetUpdraftProvider(std::function<float(const Vector3&)> provider)
 	{
-		m_remoteMovementRenderer.SetUpdraftProvider(provider);
+		m_remoteMovement.SetUpdraftProvider(provider);
 		if (m_unitMovement)
 		{
 			m_unitMovement->SetUpdraftProvider(std::move(provider));
@@ -3866,7 +3845,7 @@ namespace mmo
 	void GameUnitC::SetTraversalSettings(const TraversalSettings& settings)
 	{
 		m_traversalSettings = settings;
-		m_remoteMovementRenderer.SetTraversalSettings(settings);
+		m_remoteMovement.SetTraversalSettings(settings);
 	}
 
 	void GameUnitC::OnStartSwimming()

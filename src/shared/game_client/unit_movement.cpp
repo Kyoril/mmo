@@ -387,11 +387,11 @@ namespace mmo
 		GetUpdatedNode().SetPosition(currentPos);
 	}
 
-	int32 UnitMovement::RemotePlayerMoveCollide(const Vector3& delta, Vector3* outBlockingNormals)
+	void UnitMovement::RemotePlayerMoveCollide(const Vector3& delta)
 	{
 		if (delta.IsZero())
 		{
-			return 0;
+			return;
 		}
 
 		const Quaternion rot = GetUpdatedNode().GetOrientation();
@@ -400,41 +400,21 @@ namespace mmo
 
 		// SafeMoveNode reports success even when it stopped at a blocking hit, so check
 		// the hit result itself.
-		if (hit.IsValidBlockingHit())
+		if (!hit.IsValidBlockingHit())
 		{
-			const float remainingFraction = 1.0f - hit.Time;
-
-			// Stairs: mirror the local player's MoveAlongFloor and try to step over the
-			// barrier first. Without this the capsule jams against every riser and only
-			// advances because the smooth correction drags it through the step, which
-			// reads as stuttering on staircases while the real player climbs fluidly.
-			if (CanStepUp(hit) && StepUp(GetGravityDirection(), delta * remainingFraction, hit, nullptr))
-			{
-				return 0;
-			}
-
-			int32 numNormals = 0;
-			if (outBlockingNormals)
-			{
-				outBlockingNormals[numNormals++] = hit.Normal;
-			}
-
-			// Slide the remaining fraction of the move along the wall so the character
-			// moves parallel to the surface rather than stopping dead — same behaviour
-			// as the local player against the same geometry.
-			const Vector3 firstNormal = hit.Normal;
-			SlideAlongSurface(delta, remainingFraction, hit.Normal, hit, false);
-
-			// The slide reports the surface it ran into last (an inside corner, say).
-			if (outBlockingNormals && hit.IsValidBlockingHit() && !hit.Normal.IsNearlyEqual(firstNormal))
-			{
-				outBlockingNormals[numNormals++] = hit.Normal;
-			}
-
-			return numNormals;
+			return;
 		}
 
-		return 0;
+		// Stairs: mirror the local player's MoveAlongFloor and try to step over the barrier first.
+		// Without this the capsule jams against every riser.
+		const float remainingFraction = 1.0f - hit.Time;
+		if (CanStepUp(hit) && StepUp(GetGravityDirection(), delta * remainingFraction, hit, nullptr))
+		{
+			return;
+		}
+
+		// Slide the rest of the move along the surface, like the local player does.
+		SlideAlongSurface(delta, remainingFraction, hit.Normal, hit, false);
 	}
 
 	Vector3 UnitMovement::ConstrainInputAcceleration(const Vector3& inputAcceleration) const
@@ -3843,26 +3823,110 @@ namespace mmo
 		return true;
 	}
 
-	bool UnitMovement::CorrectRemoteGroundHeight(const float maxCorrectionDistance, const std::optional<float> referenceHeight)
+	bool UnitMovement::PlaceOnGround(const Vector3& position, const float range)
 	{
-		// The capsule is what decides where the owning client stands this character, so it is also
-		// what decides where we have to draw it. Only when there is no floor within the capsule's
-		// reach does the coarse ray search have to pull the unit back to a surface first.
-		if (SettleOnFloor())
-		{
-			return true;
-		}
+		GetUpdatedNode().SetPosition(position);
 
-		if (!CorrectGroundHeight(maxCorrectionDistance, referenceHeight))
+		const float topY = position.y + range;
+		const float bottomY = position.y - range;
+		const auto query = GetUpdatedNode().GetScene().CreateAABBQuery(AABB(
+			Vector3(position.x - 0.5f, bottomY, position.z - 0.5f),
+			Vector3(position.x + 0.5f, topY, position.z + 0.5f)));
+		if (!query)
 		{
 			return false;
 		}
 
-		// The ray search leaves the feet on the surface itself. Settle on it right away so the
-		// recovered unit matches the owning client in this frame rather than in the next one.
-		SettleOnFloor();
+		query->SetQueryMask(0xFFFFFFFF);
+		query->Execute(*query);
+
+		std::optional<float> groundY;
+		for (const auto& movable : query->GetLastResult())
+		{
+			const ICollidable* collidable = movable->GetCollidable();
+			if (!collidable || !collidable->IsCollidable())
+			{
+				continue;
+			}
+
+			// A ray only tells the first surface, so go on below each one.
+			constexpr int maxSurfaces = 8;
+			constexpr float belowSurface = 0.05f;
+			constexpr float walkableNormalY = 0.5f;
+			float startY = topY;
+			for (int i = 0; i < maxSurfaces && startY > bottomY; ++i)
+			{
+				CollisionResult hit;
+				const Ray ray(Vector3(position.x, startY, position.z), Vector3(position.x, bottomY, position.z));
+				if (!collidable->TestRayCollision(ray, hit) || !hit.hasCollision)
+				{
+					break;
+				}
+
+				const float hitY = hit.contactPoint.y;
+				if (hit.contactNormal.y > walkableNormalY &&
+					(!groundY || std::abs(hitY - position.y) < std::abs(*groundY - position.y)))
+				{
+					groundY = hitY;
+				}
+				startY = std::min(startY, hitY) - belowSurface;
+			}
+		}
+
+		constexpr float closeBy = 0.3f;
+		if (!groundY || std::abs(*groundY - position.y) > closeBy)
+		{
+			// On the edge of a step or a ledge the capsule stands on something its centre is not above of.
+			if (SettleOnFloor() && std::abs(GetUpdatedNode().GetPosition().y - position.y) <= closeBy &&
+				!OverlapTest(GetUpdatedNode().GetPosition(), CollisionParams()))
+			{
+				return true;
+			}
+
+			GetUpdatedNode().SetPosition(position);
+			if (!groundY)
+			{
+				return false;
+			}
+		}
+
+		// The surface is where the ray hit it, and the capsule settles on what is around that.
+		constexpr float averageFloorDistance = (MIN_FLOOR_DIST + MAX_FLOOR_DIST) * 0.5f;
+		const Vector3 onSurface(position.x, *groundY + averageFloorDistance, position.z);
+		GetUpdatedNode().SetPosition(onSurface);
+		if (!SettleOnFloor() || std::abs(GetUpdatedNode().GetPosition().y - onSurface.y) > closeBy)
+		{
+			GetUpdatedNode().SetPosition(onSurface);
+		}
 
 		return true;
+	}
+
+	void UnitMovement::MoveRemotePlayerTowards(const Vector3& position, const bool onGround)
+	{
+		Vector3 delta = position - GetUpdatedNode().GetPosition();
+		if (!onGround)
+		{
+			RemotePlayerMoveCollide(delta);
+			return;
+		}
+
+		delta.y = 0.0f;
+		constexpr float longestStep = 0.3f;
+		constexpr int maxSteps = 8;
+		const int numSteps = std::clamp(static_cast<int>(std::ceil(delta.GetLength() / longestStep)), 1, maxSteps);
+		const Vector3 step = delta / static_cast<float>(numSteps);
+		for (int i = 0; i < numSteps; ++i)
+		{
+			// Along the slope, not into it.
+			RemotePlayerMoveCollide(m_currentFloor.IsWalkableFloor()
+				? ComputeGroundMovementDelta(step, m_currentFloor.HitResult, m_currentFloor.bLineTrace)
+				: step);
+			if (!SettleOnFloor())
+			{
+				PlaceOnGround(GetUpdatedNode().GetPosition(), 1.0f);
+			}
+		}
 	}
 
 	bool UnitMovement::CorrectIdleGroundHeight(const float deltaTime, const std::optional<float> referenceHeight)

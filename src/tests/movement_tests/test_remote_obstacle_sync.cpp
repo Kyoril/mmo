@@ -203,7 +203,7 @@ namespace mmo
 			if (frame == 54)
 			{
 				const Vector3 landed(kRunSpeed * 0.66f + 0.3f, boxTop + kFloorGap, 0.0f);
-				remote->EnqueueRemoteMovement(packet(landed, movement_flags::Forward, 1900));
+				remote->EnqueueRemoteMovement(packet(landed, movement_flags::Forward, 1660));
 			}
 
 			remote->UpdateRemoteMovement(kFrame);
@@ -248,12 +248,21 @@ namespace mmo
 		remote->EnqueueRemoteMovement(packet(start, 0, 1000));
 		remote->UpdateRemoteMovement(kFrame);
 
-		// The straight line to the owner's position grazes the wall end.
+		// The straight line to the owner's position grazes the wall end, its turn around it is reported.
 		const Vector3 target(2.0f, kFloorGap, -0.2f);
-		remote->EnqueueRemoteMovement(packet(target, 0, 1100));
+		const auto run = [](const Vector3& position, const Vector3& towards, const GameTime timestamp)
+			{
+				MovementInfo info = packet(position, movement_flags::Forward, timestamp);
+				info.facing = Radian(std::atan2(position.z - towards.z, towards.x - position.x));
+				return info;
+			};
+		const Vector3 corner(wallX, kFloorGap, -0.3f);
+		remote->EnqueueRemoteMovement(run(start, corner, 1400));
+		remote->EnqueueRemoteMovement(run(corner, target, 1550));
+		remote->EnqueueRemoteMovement(packet(target, 0, 1695));
 
 		float closest = 100.0f;
-		for (int frame = 0; frame < 60; ++frame)
+		for (int frame = 0; frame < 90; ++frame)
 		{
 			remote->UpdateRemoteMovement(kFrame);
 
