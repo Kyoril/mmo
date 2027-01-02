@@ -81,4 +81,10 @@ Change the kit file and run `mmo_edit --apply-prop-kit <file>`, not the model. T
 `HouseTest.hwmo`. They are 16 × 10 m with a wing on the door side, larger than they look from their origin: check that
 props stand outside the walls.
 
+**The pigsty collides with simple shapes** (collision recipe of `Buildings/Rough/Pigsty_01.hmsh`, also used in Briarwatch): walls flush with
+the boards, a beam over the pigs' opening and two wedges for the roof. The thatch that sticks out over the walls has no collision: it
+hangs as low as a head, and players got wedged between it and the ground. The body of a player is 1.8 m high
+(`UnitMovement::CreateCapsuleAtPosition`) and its head is round above 1.55 m, so the beam reaches down to 1.5 m. Whoever builds the mesh
+again has to set the shapes again.
+
 After a change of anything with collision: the navigation of the touched pages, and `--bake-minimaps` for the region `30,32,30,33`.
