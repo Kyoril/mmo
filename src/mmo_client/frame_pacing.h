@@ -19,6 +19,11 @@ namespace mmo
 		/// @brief Disconnects from the cvars.
 		static void Destroy();
 
+		/// @brief Returns whether gxTargetFpsEnabled is on by default on this platform.
+		/// @remarks The default of the cvar itself does not answer this: a value from the config file counts
+		///          as the default of a cvar that is registered after the file was executed.
+		[[nodiscard]] static bool IsTargetFpsEnabledByDefault();
+
 		/// @brief Returns whether whole-frame GPU timing has to run, which the threshold needs.
 		[[nodiscard]] static bool NeedsGpuTiming();
 

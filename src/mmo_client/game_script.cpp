@@ -29,6 +29,7 @@
 #include "cursor.h"
 #include "emote_lua.h"
 #include "event_loop.h"
+#include "frame_pacing.h"
 #include "graphics_presets.h"
 #include "game_client/sound_entry_player.h"
 #include "game_client/spell_text_formatter.h"
@@ -1581,7 +1582,8 @@ namespace mmo
 					   }),
 
 					   // Describes the graphics hardware for the options screen: { gpu, videoMemoryMB,
-					   // integrated, recommendedQuality }, the latter being a gxQuality preset index.
+					   // integrated, recommendedQuality, dynamicResolution }. recommendedQuality is a gxQuality
+					   // preset index, dynamicResolution tells whether gxTargetFpsEnabled is on by default here.
 					   luabind::def<std::function<luabind::object()>>("GetGraphicsHardwareInfo", [this]() -> luabind::object
 					   {
 						   const GpuInfo gpu = GraphicsDevice::Get().GetGpuInfo();
@@ -1591,6 +1593,7 @@ namespace mmo
 						   result["videoMemoryMB"] = static_cast<int>(gpu.dedicatedVideoMemory / (1024 * 1024));
 						   result["integrated"] = gpu.integrated;
 						   result["recommendedQuality"] = GraphicsPresets::GetRecommendedPreset();
+						   result["dynamicResolution"] = FramePacing::IsTargetFpsEnabledByDefault();
 						   return result;
 					   }),
 
