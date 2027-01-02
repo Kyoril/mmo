@@ -127,8 +127,9 @@ namespace mmo
 
 		bool BakePage(terrain::Page& page, uint32 x, uint32 z);
 
-		/// @brief Loads the pages around a page one after the other and collects their vertex colours.
-		std::vector<uint32> CollectColorsAround(uint32 x, uint32 z) const;
+		/// @brief Loads the pages at a distance around a page one after the other and collects their vertex colours.
+		/// @param distance In pages: 1 for the eight neighbours, 2 for the sixteen pages around those, and so on.
+		std::vector<uint32> CollectColorsAround(uint32 x, uint32 z, uint32 distance) const;
 
 		bool Render(terrain::Page& page, GBufferCopy& out);
 

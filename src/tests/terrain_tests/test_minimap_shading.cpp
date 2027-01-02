@@ -284,16 +284,37 @@ TEST_CASE("MinimapShading_Page_Fill_Comes_From_The_Pages_Around_When_Paint_Cover
 	}
 
 	const Rgb anyShade{ 0.3f, 0.3f, 0.3f };
-	CHECK(FindPageFill(painted, side, []() { return std::vector<uint32>(100, 0xff888888u); }).At(anyShade).g == Approx(136.0f / 255.0f));
+	CHECK(FindPageFill(painted, side, [](uint32) { return std::vector<uint32>(100, 0xff888888u); }).At(anyShade).g == Approx(136.0f / 255.0f));
 	// Neighbours without a fill of their own, or none at all, change nothing.
-	CHECK(FindPageFill(painted, side, [&painted]() { return painted; }).At(anyShade).g == Approx(1.0f));
-	CHECK(FindPageFill(painted, side, []() { return std::vector<uint32>{}; }).At(anyShade).g == Approx(1.0f));
+	CHECK(FindPageFill(painted, side, [&painted](uint32) { return painted; }).At(anyShade).g == Approx(1.0f));
+	CHECK(FindPageFill(painted, side, [](uint32) { return std::vector<uint32>{}; }).At(anyShade).g == Approx(1.0f));
 
 	// A page with a fill never asks for its neighbours.
 	bool asked = false;
 	const std::vector<uint32> plain(side * side, 0xffc0c0c0u);
-	CHECK(FindPageFill(plain, side, [&asked]() { asked = true; return std::vector<uint32>(100, 0xff888888u); }).At(anyShade).g == Approx(192.0f / 255.0f));
+	CHECK(FindPageFill(plain, side, [&asked](uint32) { asked = true; return std::vector<uint32>(100, 0xff888888u); }).At(anyShade).g == Approx(192.0f / 255.0f));
 	CHECK_FALSE(asked);
+}
+
+TEST_CASE("MinimapShading_Page_Fill_Is_Looked_For_Further_Out_When_The_Neighbours_Are_Painted_As_Well", "[minimap_shading]")
+{
+	// A region several pages wide without a spot of bare ground: the pages in its middle have only painted neighbours.
+	constexpr uint32 side = 33;
+	std::vector<uint32> painted;
+	for (uint32 i = 0; i < side * side; ++i)
+	{
+		const uint32 tone = 0x20 + (i % 20) * 10;
+		painted.push_back(0xff000000u | (tone << 16) | (tone << 8) | tone);
+	}
+
+	std::vector<uint32> distances;
+	const PageFill fill = FindPageFill(painted, side, [&painted, &distances](const uint32 distance)
+	{
+		distances.push_back(distance);
+		return distance < 2 ? painted : std::vector<uint32>(100, 0xff888888u);
+	});
+	CHECK(fill.At(Rgb{ 0.3f, 0.3f, 0.3f }).g == Approx(136.0f / 255.0f));
+	CHECK(distances == std::vector<uint32>{ 1, 2 });
 }
 
 TEST_CASE("MinimapShading_Woodland_Tints_The_Ground_Below_Trees_And_Leaves_The_Rest", "[minimap_shading]")
