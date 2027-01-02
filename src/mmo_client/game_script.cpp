@@ -2155,6 +2155,26 @@ namespace mmo
 					   luabind::def<std::function<void(int32, String &, String &, int32 &)>>("GetLootSlotInfo", [this](int32 slot, String &out_icon, String &out_text, int32 &out_count)
 																							 { return this->GetLootSlotInfo(slot, out_icon, out_text, out_count); }, luabind::joined<luabind::pure_out_value<2>, luabind::pure_out_value<3>, luabind::pure_out_value<4>>()),
 
+					   // Latency and traffic for the performance display. Measured only while it is switched on.
+					   luabind::def<std::function<void(bool)>>("SetNetworkMeasuring", [this](const bool enabled)
+															   { m_realmConnector.SetMeasuring(enabled); }),
+
+					   // realm ms, node ms (both -1 while unknown), route to the node (0 none, 1 direct, 2 through
+					   // the realm), bytes received per second, bytes sent per second
+					   luabind::def<std::function<void(int32 &, int32 &, int32 &, float &, float &)>>("GetNetworkStatistics",
+						   [this](int32 &out_realmLatency, int32 &out_nodeLatency, int32 &out_route, float &out_received, float &out_sent)
+						   {
+							   const auto toLua = [](const std::optional<float> latency)
+							   {
+								   return latency ? static_cast<int32>(std::lround(*latency)) : -1;
+							   };
+							   out_realmLatency = toLua(m_realmConnector.GetRealmLatency());
+							   out_nodeLatency = toLua(m_realmConnector.GetNodeLatency());
+							   out_route = !m_realmConnector.IsDirect() ? 2 : (m_realmConnector.IsNodeConnected() ? 1 : 0);
+							   out_received = m_realmConnector.GetTraffic().GetReceivedPerSecond();
+							   out_sent = m_realmConnector.GetTraffic().GetSentPerSecond();
+						   }, luabind::joined<luabind::pure_out_value<1>, luabind::pure_out_value<2>, luabind::pure_out_value<3>, luabind::pure_out_value<4>, luabind::pure_out_value<5>>()),
+
 					   luabind::def<std::function<void(int32 &, int32 &)>>("GetGameTime", [this](int32 &out_hour, int32 &out_minute)
 																		   {
 																			   // The authoritative time, like GAME_TIME_UPDATED: clocks and chat timestamps

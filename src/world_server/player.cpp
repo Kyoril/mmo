@@ -1,6 +1,7 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "player.h"
+#include "game_protocol/ping.h"
 #include "game_protocol/client_opcodes.h"
 #include "math/math_utils.h"
 
@@ -1282,6 +1283,9 @@ namespace mmo
 			break;
 		case game::client_realm_packet::SetLootToRealmBags:
 			OnSetLootToRealmBags(opCode, buffer.size(), reader);
+			break;
+		case game::client_realm_packet::PingNode:
+			OnPingNode(opCode, buffer.size(), reader);
 			break;
 		case game::client_realm_packet::SendMail:
 			OnSendMail(opCode, buffer.size(), reader);
@@ -5954,6 +5958,21 @@ namespace mmo
 		});
 		
 		DLOG("Sent time played to player: " << timePlayed << " seconds");
+	}
+
+	void Player::OnPingNode(uint16 opCode, uint32 size, io::Reader& contentReader)
+	{
+		uint32 sequence = 0;
+		if (!(contentReader >> io::read<uint32>(sequence)))
+		{
+			ELOG("Failed to read PingNode packet!");
+			return;
+		}
+
+		SendPacket([sequence](game::OutgoingPacket& packet)
+		{
+			game::WritePing(packet, game::realm_client_packet::Pong, sequence);
+		});
 	}
 
 	void Player::SendTimeSyncRequest()

@@ -705,3 +705,18 @@ TEST_CASE("A waiting client that falls silent is given up", "[player_server][sha
 	REQUIRE(f.Pump([&f]() { return !f.host.waitingLost.empty(); }));
 	CHECK(f.host.lost.empty());
 }
+
+TEST_CASE("A ping is answered at once and never reaches the world", "[player_server][latency]")
+{
+	PlayerServerLimits limits;
+	limits.sendInterval = std::chrono::hours(1);
+	Fixture f(limits);
+	const auto client = f.Enter(7);
+	client->Send(game::client_realm_packet::Ping, sizeof(uint32));
+	REQUIRE(f.Pump([&client]() { return !client->received.empty(); }));
+	CHECK(client->received == std::vector<uint16>{ game::realm_client_packet::Pong });
+	CHECK(f.host.packets.empty());
+
+	client->Send(game::client_realm_packet::Ping);
+	CHECK(f.Pump([&client]() { return client->isLost; }));
+}

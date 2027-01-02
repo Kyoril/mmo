@@ -227,6 +227,8 @@ namespace mmo
 				{ "CheatSwimSpeed", PacketTarget::Node, gm_level::Gm },
 				{ "BuyBagSlot", PacketTarget::Node, gm_level::Player },
 				{ "SetLootToRealmBags", PacketTarget::Node, gm_level::Player },
+				{ "Ping", PacketTarget::Connection, gm_level::Player },
+				{ "PingNode", PacketTarget::Node, gm_level::Player },
 			};
 
 			static_assert(std::size(clientOpcodes) == client_realm_packet::Count_, "Every client opcode needs an entry here");

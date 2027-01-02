@@ -345,6 +345,7 @@ character, like godmode)
   `GetRealmPort()` tells the worker a client is on, `SetRealmPort(port)` makes the next login go to that one (0 = the one the login server names).
 - `-- e2e-stack: proxied` runs the scenario on a stack whose node has no public address, so that all packets go
   through the realm. On the normal stack the client connects to the world node itself.
+- `SetMeasuring(enabled)`, `GetRealmLatency()` and `GetNodeLatency()` (ms, -1 while unknown),
 - `IsDirect()`, `IsNodeConnected()`, `CutNodeConnection()`, `CutNodeOnTransfer()` and `AcceptPartyOnTransfer()` (at the next map change),
   `SetNodePort(port)` (0 = the real one), `Relogin([whileEntering])`, `TryReconnect()` (false if the login is
   refused) and `LastEnterWorldFailure()` test the connection to the world node, see the `node_*` scenarios.
