@@ -41,9 +41,9 @@ namespace mmo
 		/// The dynamic resolution needs the time the GPU worked, which only the D3D11 device measures. Without it, it
 		/// cannot tell a slow CPU from a slow GPU and would lower the resolution for nothing.
 #ifdef _WIN32
-		constexpr const char* TargetFpsEnabledDefault = "1";
+		constexpr bool TargetFpsEnabledDefault = true;
 #else
-		constexpr const char* TargetFpsEnabledDefault = "0";
+		constexpr bool TargetFpsEnabledDefault = false;
 #endif
 
 		float ReadLimit(const ConsoleVar* enabled, const ConsoleVar* value)
@@ -115,7 +115,7 @@ namespace mmo
 		s_maxFpsVar = ConsoleVarMgr::RegisterConsoleVar("gxMaxFps", "Highest frame rate while the game window is in the foreground, if gxMaxFpsEnabled is on.", "144");
 		s_maxFpsBkEnabledVar = ConsoleVarMgr::RegisterConsoleVar("gxMaxFpsBkEnabled", "Limit the frame rate while the game window is in the background or minimized. 1 = on, 0 = unlimited.", "1");
 		s_maxFpsBkVar = ConsoleVarMgr::RegisterConsoleVar("gxMaxFpsBk", "Highest frame rate while the game window is in the background or minimized, if gxMaxFpsBkEnabled is on.", "30");
-		s_targetFpsEnabledVar = ConsoleVarMgr::RegisterConsoleVar("gxTargetFpsEnabled", "Lower the 3D render resolution while the frame rate stays below gxTargetFps. 1 = on, 0 = off.", TargetFpsEnabledDefault);
+		s_targetFpsEnabledVar = ConsoleVarMgr::RegisterConsoleVar("gxTargetFpsEnabled", "Lower the 3D render resolution while the frame rate stays below gxTargetFps. 1 = on, 0 = off.", TargetFpsEnabledDefault ? "1" : "0");
 		s_targetFpsVar = ConsoleVarMgr::RegisterConsoleVar("gxTargetFps", "Frame rate the dynamic render resolution tries to hold, if gxTargetFpsEnabled is on.", "60");
 
 		s_connections += s_maxFpsEnabledVar->Changed.connect([](ConsoleVar&, const std::string&) { ApplyTargetFps(); });
@@ -134,6 +134,11 @@ namespace mmo
 		s_maxFpsBkVar = nullptr;
 		s_targetFpsEnabledVar = nullptr;
 		s_targetFpsVar = nullptr;
+	}
+
+	bool FramePacing::IsTargetFpsEnabledByDefault()
+	{
+		return TargetFpsEnabledDefault;
 	}
 
 	bool FramePacing::NeedsGpuTiming()
