@@ -67,6 +67,26 @@ data and a part for the main thread:
 `ASSERT_MAIN_THREAD()` (from `base/thread_checks.h`) enforces contracts 1 and 2 in Debug
 builds. Sprinkle it into any new main-thread-only entry point you add.
 
+## Searching the scene: find on workers, queue on the main thread
+
+What the camera and the shadow maps show is searched by the workers, in two islands per frame:
+
+| Island | Where | What it finds |
+|---|---|---|
+| Shadow casters | `OctreeScene::GatherShadowCasters`, before the first shadow map | For all shadow maps of the frame at once: every caster with one bit per map it belongs in |
+| Visible objects | `OctreeScene::FindVisibleObjects`, after the portal culling | What the camera sees |
+
+Both use `OctreeSearch` (`scene_graph/octree_search.h`). It cuts the octree into parts, gives every part a list of its own
+and joins the lists in the order of the tree. So the result is the same as with one thread, **including the order**, which
+decides between equal materials and between blended surfaces at the same distance.
+
+- **Searching only reads.** Putting an object into the render queue changes the object and emits signals
+  (`RenderQueue::ProcessVisibleObject`), so the main thread does that afterwards, object by object.
+- **Values that are brought up to date on reading are not read.** World bounds are such a value: a worker asks
+  `MovableObject::HasOutdatedWorldBounds` first and leaves the object to the main thread if they are. Camera planes are
+  copied before the island starts (`CachedFrustumPlanes`).
+- `gxParallelCulling 0` runs both searches on the main thread, to compare times and to rule the workers out.
+
 ## Sound files
 
 All looped sounds, streams included, are opened with `FMOD_NONBLOCKING`: FMOD opens the file on its own

@@ -25,6 +25,7 @@
 #include "particle_emitter.h"
 #include "ribbon_trail.h"
 #include "scene_node.h"
+#include "shadow_caster.h"
 #include "math/ray.h"
 #include "world_model_portal_culling.h"
 
@@ -556,26 +557,28 @@ namespace mmo
 		/// @brief Gets the distance set by SetDepthPrepassDistance.
 		[[nodiscard]] static float GetDepthPrepassDistance() { return s_depthPrepassDistance; }
 
-		/// @brief Gathers every shadow-casting movable object whose world bounding box intersects the
-		///        given world-space region, in a single traversal. The cascaded shadow renderer calls
-		///        this once per frame (region = union of all cascade frusta) and then reuses the
-		///        resulting list for every cascade, instead of re-walking the scene once per cascade.
-		/// @param worldRegion World-space region that must contain every cascade volume.
-		/// @param outCasters Receives the gathered casters (cleared first).
-		virtual void GatherShadowCasters(const AABB& worldRegion, std::vector<MovableObject*>& outCasters);
+		/// @brief Lets worker threads help to find what the camera and the shadow maps see.
+		/// @remark On by default, see OctreeSearch. The switch exists for A/B measurements.
+		static void SetParallelCullingEnabled(const bool enabled) { s_parallelCulling = enabled; }
 
-		/// @brief Renders a previously gathered caster list into the currently bound shadow map using
-		///        the given cascade camera. Casters are frustum-culled against the cascade camera and,
-		///        when minCasterWorldRadius > 0, casters whose world half-extent is below that radius
-		///        are skipped (sub-texel small-object culling for distant cascades). Reuses the scene
+		/// @brief Returns whether worker threads help to find what the camera and the shadow maps see.
+		[[nodiscard]] static bool IsParallelCullingEnabled() { return s_parallelCulling; }
+
+		/// @brief Finds the objects that cast a shadow into at least one of several shadow maps, in a single traversal.
+		///        The cascaded shadow renderer calls this once per frame for all maps it is about to draw.
+		/// @param views The shadow maps. Their cameras must not change until the maps are drawn.
+		/// @param outCasters Receives the casters (cleared first).
+		/// @remark Rendering distances (SetRenderingDistance) do not apply to shadow casters.
+		virtual void GatherShadowCasters(const std::vector<ShadowView>& views, std::vector<ShadowCaster>& outCasters);
+
+		/// @brief Renders the casters found for a shadow map into the currently bound map. Reuses the scene
 		///        render queue and the normal RenderVisibleObjects path, so animated casters update
 		///        through the same (frame-cached) animation code as the main view pass.
-		/// @param cascadeCamera The orthographic shadow camera for this cascade.
-		/// @param casters The list produced by GatherShadowCasters.
-		/// @param minCasterWorldRadius Skip casters whose world half-extent is smaller than this (0 = keep all).
+		/// @param cascadeCamera The orthographic shadow camera of this map.
+		/// @param casters Casters found by GatherShadowCasters. Those this map does not see are skipped.
+		/// @param view The index of this map among those given to GatherShadowCasters.
 		/// @param kind Which casters to draw. The others stay queued for RenderQueuedShadowCasters.
-		/// @remark Rendering distances (SetRenderingDistance) do not apply to shadow casters.
-		void RenderShadowCasters(Camera& cascadeCamera, const std::vector<MovableObject*>& casters, float minCasterWorldRadius, ShadowCasterKind kind = ShadowCasterKind::All);
+		void RenderShadowCasters(Camera& cascadeCamera, const std::vector<ShadowCaster>& casters, size_t view, ShadowCasterKind kind = ShadowCasterKind::All);
 
 		/// @brief Draws another kind of the casters queued by the RenderShadowCasters call right before this one, into
 		///        the currently bound shadow map. Saves culling and queueing them a second time.
@@ -876,6 +879,9 @@ namespace mmo
 		ShadowCasterKind m_shadowCasterKind { ShadowCasterKind::All };
 		static bool s_figureShadowMerging;
 		static bool s_modelShadowMerging;
+
+		/// Global switch, see SetParallelCullingEnabled.
+		static bool s_parallelCulling;
 		static float s_depthPrepassDistance;
 
 

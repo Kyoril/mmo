@@ -135,6 +135,10 @@ namespace mmo
 		m_connections += modelShadowMergingVar->Changed.connect([](ConsoleVar &var, const std::string &) { Scene::SetModelShadowMergingEnabled(var.GetBoolValue()); });
 		Scene::SetModelShadowMergingEnabled(modelShadowMergingVar->GetBoolValue());
 
+		ConsoleVar *parallelCullingVar = Add("gxParallelCulling", "Let several processor cores find what the camera and the shadow maps see. 1 = on (faster), 0 = off.", "1");
+		m_connections += parallelCullingVar->Changed.connect([](ConsoleVar &var, const std::string &) { Scene::SetParallelCullingEnabled(var.GetBoolValue()); });
+		Scene::SetParallelCullingEnabled(parallelCullingVar->GetBoolValue());
+
 		ConsoleVar *particleComputeVar = Add("gxParticleCompute", "Build the vertices of particles on the graphics card. 1 = on (faster), 0 = on the processor.", "1");
 		m_connections += particleComputeVar->Changed.connect([](ConsoleVar &var, const std::string &) { ParticleGeometry::SetComputeEnabled(var.GetBoolValue()); });
 		ParticleGeometry::SetComputeEnabled(particleComputeVar->GetBoolValue());

@@ -31,6 +31,7 @@ namespace mmo
 	bool Scene::s_occlusionCulling = false;
 	bool Scene::s_figureShadowMerging = true;
 	bool Scene::s_modelShadowMerging = true;
+	bool Scene::s_parallelCulling = true;
 	float Scene::s_depthPrepassDistance = 0.0f;
 
 	void SceneQueuedRenderableVisitor::Visit(RenderablePass& rp)
@@ -1078,31 +1079,23 @@ namespace mmo
 		}
 	}
 
-	void Scene::GatherShadowCasters(const AABB& worldRegion, std::vector<MovableObject*>& outCasters)
+	void Scene::GatherShadowCasters(const std::vector<ShadowView>& views, std::vector<ShadowCaster>& outCasters)
 	{
 		// Base (non-spatial) fallback: linear scan over entities. OctreeScene overrides this with an
 		// octree traversal. Preview/editor scenes that use this base path have few objects.
+		const ShadowCasterFilter filter(views);
 		outCasters.clear();
-		outCasters.reserve(m_entities.size());
-
 		for (const auto& [name, entity] : m_entities)
 		{
-			MovableObject* obj = entity.get();
-			if (!obj->ShouldBeVisible() || !obj->IsCastingShadows())
+			if (const uint32 entityViews = filter.Test(*entity, filter.GetAllViews(), false))
 			{
-				continue;
+				outCasters.push_back(ShadowCaster { entity.get(), entityViews });
 			}
-
-			if (!worldRegion.Intersects(obj->GetWorldBoundingBox(true)))
-			{
-				continue;
-			}
-
-			outCasters.push_back(obj);
 		}
+		filter.Resolve(outCasters);
 	}
 
-	void Scene::RenderShadowCasters(Camera& cascadeCamera, const std::vector<MovableObject*>& casters, float minCasterWorldRadius, const ShadowCasterKind kind)
+	void Scene::RenderShadowCasters(Camera& cascadeCamera, const std::vector<ShadowCaster>& casters, const size_t view, const ShadowCasterKind kind)
 	{
 		PROFILE_SCOPE("Scene::RenderShadowCasters");
 
@@ -1118,62 +1111,22 @@ namespace mmo
 		{
 			PROFILE_SCOPE("ShadowCasters: queue build");
 
-			// Snapshot the cascade frustum on the main thread: Camera::IsVisible is NOT a
-			// const read (it may rewrite the view and projection matrices first), which makes
-			// it unusable from workers.
-			// CachedFrustumPlanes::IsVisible replicates its semantics against an immutable copy.
-			const CachedFrustumPlanes cachedFrustum(cascadeCamera);
-
-			// Pure-math visibility filter on workers. World bounds were derived during
-			// GatherShadowCasters this frame; the only mid-render movers are tag-point
-			// attachments updated by the serial animation path, whose one-frame-stale bounds
-			// are acceptable for shadow culling. Every caster appears once, so the per-caster
-			// flag writes are disjoint.
-			std::vector<uint8> casterVisible(casters.size(), 0);
-			TaskSystem::Get().ParallelFor(casters.size(), 1024,
-				[&casters, &casterVisible, &cachedFrustum, minCasterWorldRadius](const size_t begin, const size_t end)
-			{
-				for (size_t i = begin; i < end; ++i)
-				{
-					const MovableObject* caster = casters[i];
-
-					const AABB& worldBounds = caster->GetWorldBoundingBox(false);
-
-					// Sub-texel small-object culling: a caster smaller than the cascade's world texel
-					// size produces a shadow under one shadow-map texel, i.e. invisible. Skipping it is free.
-					if (minCasterWorldRadius > 0.0f)
-					{
-						if (caster->GetShadowCasterRadius() < minCasterWorldRadius)
-						{
-							continue;
-						}
-					}
-
-					if (!cachedFrustum.IsVisible(worldBounds))
-					{
-						continue;
-					}
-
-					casterVisible[i] = 1;
-				}
-			});
-
 			// Queue population mutates the shared render queue (and defers skinned entities to
 			// the batched animation pass) — main thread only.
 			const std::vector<String>& hidden = RenderDebugFilter::hiddenInShadows;
 			queue.SetMergingFigureParts(s_figureShadowMerging);
 			queue.SetJoiningModelShadows(s_modelShadowMerging);
 			queue.SetQueueingShadowCasters(true);
-			for (size_t i = 0; i < casters.size(); ++i)
+			for (const ShadowCaster& found : casters)
 			{
-				if (!casterVisible[i])
+				if (!found.IsIn(view))
 				{
 					continue;
 				}
 
 				// The camera as in RenderQueue::ProcessVisibleObject, only for what the cascade sees. On the main
 				// thread, since SetCurrentCamera emits the rendering signal.
-				MovableObject& caster = *casters[i];
+				MovableObject& caster = *found.object;
 				caster.SetCurrentCamera(cascadeCamera);
 
 				// No rendering-distance cut-off for shadow casters: the cascade frustum already bounds what

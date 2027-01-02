@@ -179,6 +179,10 @@ namespace mmo
 		/// @remark Read by worker threads, so it must not derive anything.
 		[[nodiscard]] virtual float GetShadowCasterRadius() const;
 
+		/// @brief Whether the next derive recomputes the world bounding box, which writes to the object. Until then
+		///        worker threads must not ask for the box, see docs/threading.md.
+		[[nodiscard]] bool HasOutdatedWorldBounds() const { return m_worldAABBDirty; }
+
 		/// @brief Discards the cached world bounding box so the next derive recomputes it.
 		///
 		/// The world box is derived once and then cached, and for an object that never moves
