@@ -54,6 +54,7 @@
 #include "scene_graph/bone.h"
 #include "scene_graph/animation.h"
 #include "scene_graph/particle_emitter.h"
+#include "particle_params_cache.h"
 #include "scene_graph/particle_emitter_serializer.h"
 #include "assets/asset_registry.h"
 #include "binary_io/stream_source.h"
@@ -218,6 +219,7 @@ namespace mmo
 
 	GameUnitC::~GameUnitC()
 	{
+		ClearMeshParticles();
 		UpdateSparkEmitter(false);
 
 		// Detaches from the entity, which the base class destroys after this destructor.
@@ -249,6 +251,45 @@ namespace mmo
 									   const MovementInfo &movementInfo)
 	{
 		m_movementEventQueue.emplace(eventType, timestamp, movementInfo);
+	}
+
+	void GameUnitC::AttachMeshParticles()
+	{
+		if (!m_entity || !m_entity->GetMesh() || !m_entity->GetSkeleton())
+		{
+			return;
+		}
+
+		for (const auto& attachment : m_entity->GetMesh()->GetParticleAttachments())
+		{
+			if (!m_entity->GetSkeleton()->HasBone(attachment.bone))
+			{
+				WLOG("Missing bone " << attachment.bone << " for " << attachment.particleSystem);
+				continue;
+			}
+			const auto* parameters = LoadCachedParticleSystem(attachment.particleSystem);
+			if (!parameters)
+			{
+				continue;
+			}
+			const String name = "MeshFX_" + m_entity->GetName() + "_" + std::to_string(m_meshParticles.size());
+			if (auto* system = m_scene.CreateParticleEmitter(name))
+			{
+				system->SetSystemParameters(*parameters);
+				m_entity->AttachObjectToBone(attachment.bone, *system, Quaternion::Identity, attachment.offset);
+				m_meshParticles.push_back(system);
+			}
+		}
+	}
+
+	void GameUnitC::ClearMeshParticles()
+	{
+		for (auto* system : m_meshParticles)
+		{
+			m_entity->DetachObjectFromBone(*system);
+			m_scene.DestroyParticleEmitter(*system);
+		}
+		m_meshParticles.clear();
 	}
 
 	void GameUnitC::UpdateSparkEmitter(const bool active)
@@ -673,6 +714,24 @@ namespace mmo
 
 		UpdateAnimation(deltaTime, isDead);
 		UpdateGliderVisual(deltaTime, isDead);
+		// Local particles sample their tag points before the render queue poses the unit.
+		// Pose once here so even the first burst follows the current wing position.
+		if (!m_meshParticles.empty() && !isDead && m_entity->IsVisible())
+		{
+			m_entity->UpdateAnimations();
+		}
+		for (auto* system : m_meshParticles)
+		{
+			const bool active = !isDead && m_entity->IsVisible();
+			if (active && !system->IsPlaying())
+			{
+				system->Play();
+			}
+			else if (!active && system->IsPlaying())
+			{
+				system->Stop();
+			}
+		}
 
 		if (m_transition == TransitionState::Spawning && UpdateTransitionEffect(deltaTime) >= 1.0f)
 		{
@@ -3063,6 +3122,7 @@ namespace mmo
 		m_customizationDefinition = nullptr;
 
 		// The previous model's outfit meshes hang off bones which do not survive a mesh change.
+		ClearMeshParticles();
 		ClearModelItemAttachments();
 		// So does the glider; it is created again on the new entity while the unit glides.
 		m_gliderVisual.reset();
@@ -3135,6 +3195,7 @@ namespace mmo
 
 		// Dress the model after the customization, so a helmet can hide the chosen hair style.
 		ApplyModelItemDisplays(*modelEntry);
+		AttachMeshParticles();
 
 		// Bind the model's animation profile (0 = built-in default clip names) and
 		// re-resolve all animation clip bindings against the new mesh.
@@ -4131,6 +4192,7 @@ namespace mmo
 			m_questGiverEntity->SetVisible(false);
 		}
 		UpdateSparkEmitter(false);
+		ClearMeshParticles();
 		m_movementInfo.movementFlags = 0;
 		m_movementPath.clear();
 		ConsumeInputVector();

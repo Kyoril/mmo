@@ -39,6 +39,23 @@ string. Legacy v1.0 files are read and upgraded to v2.0 on write.
 (HDR, bloom, trails) next to a character; the keys are listed in `src/mmo_edit/particle_capture_job.h`. It writes its
 log next to the job file, so several captures can run at the same time.
 
+### Effects carried by animated units
+
+The optional `PART` chunk of a 0x302 mesh lists a bone name, particle system path and bone-local
+offset per attachment. A living unit plays these systems continuously. Use local simulation for
+arcs that should move with a feather even after emission. The unit scale affects the offsets and
+velocities, while billboard sizes are in world units.
+
+For Murrow, regenerate the shared sprite with `make_fx_sprites.py T_FX_StormArc` and the material
+instance with `make_fx_material.py --instances` if their definitions changed. Run
+`recipes/murrow_storm.py` after rebuilding Murrow's mesh. It replaces the attachment list and
+writes the four systems. To check the actual sockets in the editor, omit standalone effects and
+include this character in a capture shot:
+
+```json
+{"character":{"mesh":"Models/Creatures/Crow/Murrow.hmsh","animation":"Fly","scale":13,"mesh_particles":true}}
+```
+
 What effects should look like: `docs/particle_style.md`.
 
 See the `particle-author` skill (`.agents/skills/particle-author/`) for the authoring

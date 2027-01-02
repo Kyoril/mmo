@@ -22,6 +22,7 @@
 #include "scene_graph/particle_emitter_serializer.h"
 #include "scene_graph/scene.h"
 #include "scene_graph/scene_node.h"
+#include "scene_graph/skeleton_instance.h"
 #include "scene_graph/sub_entity.h"
 #include "tex/png_writer.h"
 
@@ -125,6 +126,7 @@ namespace mmo
 			// Character
 			Entity* character = nullptr;
 			AnimationState* animation = nullptr;
+			json effectConfigs = shot.value("effects", json::array());
 			if (const json characterConfig = ReadObject(shot, "character"); !characterConfig.empty())
 			{
 				character = scene.CreateEntity("CaptureCharacter", characterConfig.value("mesh", String()));
@@ -136,8 +138,18 @@ namespace mmo
 
 				SceneNode* characterNode = scene.GetRootSceneNode().CreateChildSceneNode("CaptureCharacterNode");
 				characterNode->SetPosition(ReadVector(characterConfig, "position", Vector3::Zero));
+				characterNode->SetScale(Vector3::UnitScale * characterConfig.value("scale", 1.0f));
 				characterNode->SetOrientation(Quaternion(Degree(characterConfig.value("yaw", 0.0f)), Vector3::UnitY));
 				characterNode->AttachObject(*character);
+				if (characterConfig.value("mesh_particles", false))
+				{
+					for (const auto& attachment : character->GetMesh()->GetParticleAttachments())
+					{
+						const auto& offset = attachment.offset;
+						effectConfigs.push_back({ {"file", attachment.particleSystem}, {"bone", attachment.bone},
+							{"offset", {offset.x, offset.y, offset.z}} });
+					}
+				}
 
 				// A character mesh holds every outfit at once.
 				if (const auto parts = characterConfig.value("parts", std::vector<String>()); !parts.empty())
@@ -167,7 +179,7 @@ namespace mmo
 
 			// Effects
 			std::vector<CapturedEffect> effects;
-			for (const json& effectConfig : shot.value("effects", json::array()))
+			for (const json& effectConfig : effectConfigs)
 			{
 				const String fileName = effectConfig.value("file", String());
 				const auto file = AssetRegistry::OpenFile(fileName);
@@ -201,7 +213,13 @@ namespace mmo
 				const String bone = effectConfig.value("bone", String());
 				if (!bone.empty() && character)
 				{
-					character->AttachObjectToBone(bone, *effect.system);
+					if (!character->GetSkeleton() || !character->GetSkeleton()->HasBone(bone))
+					{
+						ELOG("Particle capture: missing bone " << bone);
+						return false;
+					}
+					character->AttachObjectToBone(bone, *effect.system, Quaternion::Identity,
+						ReadVector(effectConfig, "offset", Vector3::Zero));
 				}
 				else
 				{
@@ -238,6 +256,10 @@ namespace mmo
 					if (animation)
 					{
 						animation->AddTime(step);
+						if (character->HasSkeleton())
+						{
+							character->UpdateAnimations();
+						}
 					}
 					for (const CapturedEffect& effect : effects)
 					{

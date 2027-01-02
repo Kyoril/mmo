@@ -133,11 +133,11 @@ namespace mmo
 		///        match bit-for-bit; a mismatch indicates a data race in the parallel path.
 		[[nodiscard]] bool VerifySerialBoneMatrices();
 
-	protected:
 		/// @brief Updates skeletal animations and bone matrices synchronously (prepare +
 		///        compute + upload). Kept for callers outside the scene's batched pass.
 		void UpdateAnimations();
 
+	protected:
 		void AttachObjectImpl(MovableObject& pMovable, TagPoint& pAttachingPoint);
 
 		void DetachObjectImpl(MovableObject& pObject) const;

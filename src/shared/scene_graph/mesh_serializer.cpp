@@ -30,6 +30,7 @@ namespace mmo
 	static const ChunkMagic MeshCollisionChunk = MakeChunkMagic('COLL');
 	static const ChunkMagic MeshCollisionRecipeChunk = MakeChunkMagic('CSRC');
 	static const ChunkMagic MeshSoundEmittersChunk = MakeChunkMagic('SNDS');
+	static const ChunkMagic MeshParticlesChunk = MakeChunkMagic('PART');
 
 	/// Layout version of the SNDS chunk payload, written as its first byte.
 	static constexpr uint8 SoundEmittersChunkVersion = 1;
@@ -270,6 +271,21 @@ namespace mmo
 			recipeChunk.Finish();
 		}
 
+		if (!mesh->GetParticleAttachments().empty() && version >= mesh_version::Version_0_3_2)
+		{
+			ChunkWriter particles{ MeshParticlesChunk, writer };
+			writer << io::write<uint8>(1) << io::write<uint16>(mesh->GetParticleAttachments().size());
+			for (const auto& attachment : mesh->GetParticleAttachments())
+			{
+				writer << io::write_dynamic_range<uint16>(attachment.bone)
+					<< io::write_dynamic_range<uint16>(attachment.particleSystem)
+					<< io::write<float>(attachment.offset.x)
+					<< io::write<float>(attachment.offset.y)
+					<< io::write<float>(attachment.offset.z);
+			}
+			particles.Finish();
+		}
+
 		// Looping positional sounds. Readers from 0x0302 on skip chunks they do not know, so older
 		// clients and the servers load these meshes unchanged.
 		if (!mesh->GetSoundEmitters().empty() && version >= mesh_version::Version_0_3_2)
@@ -430,6 +446,7 @@ namespace mmo
 								return static_cast<bool>(chunkReader);
 							});
 							AddChunkHandler(*MeshSoundEmittersChunk, false, *this, &MeshDeserializer::ReadSoundEmittersChunk);
+							AddChunkHandler(*MeshParticlesChunk, false, *this, &MeshDeserializer::ReadParticleAttachmentsChunk);
 							SetIgnoreUnhandledChunks(true);
 						}
 					}
@@ -870,6 +887,48 @@ namespace mmo
 	{
 		reader >> m_mesh.m_collisionTree;
 		return reader;
+	}
+
+	bool MeshDeserializer::ReadParticleAttachmentsChunk(io::Reader& reader, uint32, const uint32 chunkSize)
+	{
+		if (chunkSize < 1 || !HasBytes(reader, chunkSize))
+		{
+			return false;
+		}
+		const size_t end = reader.getSource()->position() + chunkSize;
+		uint8 layout = 0;
+		reader >> io::read<uint8>(layout);
+		if (layout != 1)
+		{
+			reader >> io::skip(chunkSize - 1);
+			return static_cast<bool>(reader);
+		}
+
+		uint16 count = 0;
+		if (chunkSize < 3 || !(reader >> io::read<uint16>(count)) || count > (chunkSize - 3) / 18)
+		{
+			return false;
+		}
+		std::vector<MeshParticleAttachment> attachments(count);
+		for (auto& attachment : attachments)
+		{
+			if (!(reader >> io::read_container<uint16>(attachment.bone)
+				>> io::read_container<uint16>(attachment.particleSystem)
+				>> io::read<float>(attachment.offset.x)
+				>> io::read<float>(attachment.offset.y)
+				>> io::read<float>(attachment.offset.z)) || reader.getSource()->position() > end
+				|| attachment.bone.empty() || attachment.particleSystem.empty()
+				|| !std::isfinite(attachment.offset.x) || !std::isfinite(attachment.offset.y) || !std::isfinite(attachment.offset.z))
+			{
+				return false;
+			}
+		}
+		if (reader.getSource()->position() != end)
+		{
+			return false;
+		}
+		m_mesh.SetParticleAttachments(std::move(attachments));
+		return true;
 	}
 
 	bool MeshDeserializer::ReadSoundEmittersChunk(io::Reader& reader, uint32 chunkHeader, const uint32 chunkSize)

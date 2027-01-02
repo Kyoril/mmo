@@ -347,6 +347,12 @@ namespace mmo
 		/// @param active If true, creates and plays the emitter; if false, destroys it.
 		void UpdateSparkEmitter(bool active);
 
+		/// @brief Creates the looping effects authored on the current mesh.
+		void AttachMeshParticles();
+
+		/// @brief Releases the effects before replacing the skeleton or removing the unit.
+		void ClearMeshParticles();
+
 		/// @brief Shows, unfolds and folds the glider while the unit glides (see GliderVisual).
 		void UpdateGliderVisual(float deltaTime, bool isDead);
 
@@ -1180,6 +1186,7 @@ namespace mmo
 
 		/// The visible glider while the unit glides or folds it; null otherwise.
 		std::unique_ptr<GliderVisual> m_gliderVisual;
+		std::vector<ParticleSystem*> m_meshParticles;
 
 		/// Look of the equipped glider; without one no glider is drawn (sounds still play).
 		std::optional<GliderAttachment> m_gliderAttachment;
