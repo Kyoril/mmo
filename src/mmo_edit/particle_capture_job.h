@@ -14,8 +14,9 @@ namespace mmo
 	///          every shot that does not set them itself. Keys of a shot:
 	///          "output" (.png path), "width" / "height" of one frame (default 640x640), "columns" (default 4),
 	///          "times" (seconds at which a frame is taken), "step" (simulation step, default 1/60),
-	///          "effects": [{ "file", "position" [x, y, z], "velocity" [x, y, z], "bone" }],
-	///          "character": { "mesh", "parts" (names of the sub-meshes to show), "animation", "position", "yaw" (degrees) },
+	///          "effects": [{ "file", "position" [x, y, z], "velocity" [x, y, z], "bone", "offset" (bone-local) }],
+	///          "character": { "mesh", "parts" (names of the sub-meshes to show), "animation", "position", "yaw" (degrees),
+	///          "scale" (uniform, default 1), "mesh_particles" (include the mesh's bone attachments, default false) },
 	///          "ground": { "material", "size" },
 	///          "camera": { "eye", "target", "fov" (degrees) },
 	///          "sun": { "direction", "color", "intensity" }, "ambient" [r, g, b], "exposure",

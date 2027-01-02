@@ -19,6 +19,11 @@ for models and textures as well as for the ground.
 
 ## Shapes and surfaces
 
+- **Murrow, Queen of the Gale** (review 2027-01-01): a powerful raven with close, swept-back plumage. Keep the
+  chest strong and the neck short. Both a fluffy silhouette and a thin, long-legged one missed the mark. The
+  head, throat and breast flow together. Give the toes joints, scales and curved talons. The storm concept pairs
+  icy luminous eyes with blue wing markings and lightning between the flight feathers during a wingbeat.
+
 - **Wood is warm red-brown**, never grey or beige. *(working value: mean colour of the bark texture about 96, 62, 37)*
 - **Trunks need form.** Deep dark grooves, broad bands of light and dark along the trunk, grooves in the occlusion
   channel. A trunk with an even colour looks flat however good its shape is.

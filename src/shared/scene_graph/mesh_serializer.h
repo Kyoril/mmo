@@ -199,6 +199,7 @@ namespace mmo
 		bool ReadCollisionChunk(io::Reader& reader, uint32 chunkHeader, uint32 chunkSize);
 		bool ReadTagsChunk(io::Reader& reader, uint32 chunkHeader, uint32 chunkSize);
 		bool ReadSoundEmittersChunk(io::Reader& reader, uint32 chunkHeader, uint32 chunkSize);
+		bool ReadParticleAttachmentsChunk(io::Reader& reader, uint32 chunkHeader, uint32 chunkSize);
 
 	protected:
 		void CalculateBinormalsAndTangents();
