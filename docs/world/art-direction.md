@@ -56,6 +56,8 @@ for models and textures as well as for the ground.
 - **Nothing grows upright on a steep bank.** Grass blades standing on a slope look wrong; there it is moss, ivy that lies
   on the ground and small ferns. *(working value: from about 33 degrees)*
 - Flowers grow in patches of one kind, at edges and in clearings.
+- **A new ground never thins out what grew there.** Moss under the trees carries as much grass and as many flowers as the meadow beside
+  it ("very little grass now compared with before"). Count the plants per square metre before and after when a ground is replaced.
 - **No crossed cards for flowers and low plants.** Seen from above they form an X, and players look down on them all the
   time. Build small real shapes: single stalks, leaves and heads turned in all directions. Look at every plant from above.
 
