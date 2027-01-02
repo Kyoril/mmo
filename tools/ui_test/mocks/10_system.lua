@@ -15,6 +15,17 @@ function GetGameTime()
 	return UiTest.data.gameTime.hour, UiTest.data.gameTime.minute
 end
 
+-- Latencies of realm and world node in ms (-1 = unknown), route (0 none, 1 direct, 2 through the
+-- realm), bytes received and sent per second.
+UiTest.data.network = { realm = 24, node = 31, route = 1, received = 14540, sent = 1843 }
+
+function SetNetworkMeasuring(enabled) UiTest.data.network.measuring = enabled end
+
+function GetNetworkStatistics()
+	local network = UiTest.data.network
+	return network.realm, network.node, network.route, network.received, network.sent
+end
+
 -- Console variables: strings, like the client. Scenarios may set more in UiTest.data.cvars.
 UiTest.data.cvars = {
 	locale = UiTest.locale,

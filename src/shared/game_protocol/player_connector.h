@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "connection_meters.h"
 #include "enter_node.h"
 #include "game_connector.h"
 
@@ -13,6 +14,7 @@
 #include <chrono>
 #include <deque>
 #include <memory>
+#include <optional>
 
 namespace mmo
 {
@@ -48,6 +50,23 @@ namespace mmo
 
 			/// Whether the connection to the world node is up and both sides have proven themselves.
 			[[nodiscard]] bool IsNodeConnected() const;
+
+			/// Starts or stops measuring latency and traffic. It costs a small packet to each server every
+			/// other second while the character is in the world, so it is off unless somebody looks.
+			void SetMeasuring(bool enabled);
+
+			/// Distance between two pings. Tests shorten it.
+			void SetPingInterval(const std::chrono::milliseconds interval) { m_pingInterval = interval; }
+
+			/// Round trip to the realm in milliseconds, nothing if it is not known (yet).
+			[[nodiscard]] std::optional<float> GetRealmLatency() const;
+
+			/// Round trip to the world node in milliseconds, through the realm if there is no direct
+			/// connection. Nothing if it is not known (yet).
+			[[nodiscard]] std::optional<float> GetNodeLatency() const;
+
+			/// Traffic of both connections together, averaged over a few seconds.
+			[[nodiscard]] const TrafficMeter& GetTraffic() const { return m_trafficMeter; }
 
 			/// Whether the client waits at a second node its character may go to (see PrepareNode).
 			[[nodiscard]] bool IsWaitingNodeConnected() const;
@@ -184,6 +203,13 @@ namespace mmo
 			void CloseWaitingNode();
 
 			void ScheduleTick();
+
+			void ScheduleMeasuring();
+			void OnMeasure();
+			void ResetMeters();
+
+			/// Reads the answer to a ping.
+			PacketParseResult OnPong(IncomingPacket& packet);
 			void OnTick();
 
 		private:
@@ -220,6 +246,16 @@ namespace mmo
 			/// Ticks left for the servers to say how it goes on after the node connection ended. 0 if
 			/// nobody waits. Counted in ticks, so a client busy loading a map does not give up early.
 			uint32 m_reactionTicksLeft { 0 };
+
+			bool m_isMeasuring { false };
+			asio::steady_timer m_measureTimer;
+			std::chrono::milliseconds m_pingInterval { 2000 };
+			std::chrono::steady_clock::time_point m_lastMeasure;
+			uint32 m_pingSequence { 0 };
+			LatencyMeter m_realmLatency;
+			LatencyMeter m_nodeLatency;
+			std::shared_ptr<TrafficCounter> m_trafficCounter;
+			TrafficMeter m_trafficMeter;
 		};
 	}
 }

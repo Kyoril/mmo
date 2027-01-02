@@ -300,6 +300,21 @@ namespace mmo
 			g_runtime->session->GetRealm().SetRealmPortOverride(static_cast<uint16>(port));
 		}
 
+		void luaSetMeasuring(const bool enabled)
+		{
+			g_runtime->session->GetRealm().SetMeasuring(enabled);
+		}
+
+		double luaGetRealmLatency()
+		{
+			return g_runtime->session->GetRealm().GetRealmLatency().value_or(-1.0f);
+		}
+
+		double luaGetNodeLatency()
+		{
+			return g_runtime->session->GetRealm().GetNodeLatency().value_or(-1.0f);
+		}
+
 		void luaCutNodeConnection()
 		{
 			g_runtime->session->GetRealm().CutNodeConnection();
@@ -3150,6 +3165,9 @@ namespace mmo
 				luabind::def_lambda("IsDirect", &luaIsDirect),
 				luabind::def_lambda("IsNodeConnected", &luaIsNodeConnected),
 				luabind::def_lambda("GetNodePort", &luaGetNodePort),
+				luabind::def_lambda("SetMeasuring", &luaSetMeasuring),
+				luabind::def_lambda("GetRealmLatency", &luaGetRealmLatency),
+				luabind::def_lambda("GetNodeLatency", &luaGetNodeLatency),
 				luabind::def_lambda("GetRealmPort", &luaGetRealmPort),
 				luabind::def_lambda("SetRealmPort", &luaSetRealmPort),
 				luabind::def_lambda("CutNodeConnection", &luaCutNodeConnection),

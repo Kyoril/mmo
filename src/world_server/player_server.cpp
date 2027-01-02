@@ -4,6 +4,7 @@
 #include "base/packet_budget.h"
 
 #include "base/clock.h"
+#include "game_protocol/ping.h"
 #include "game_protocol/client_opcodes.h"
 #include "base/utilities.h"
 #include "log/default_log_levels.h"
@@ -162,6 +163,13 @@ namespace mmo
 			if (opCode == game::client_realm_packet::KeepAlive)
 			{
 				return PacketParseResult::Pass;
+			}
+
+			if (opCode == game::client_realm_packet::Ping)
+			{
+				// Does not wait for the next flush, which would be part of what is measured.
+				return m_connection->GetPendingSendSize() > m_server->m_limits.maxPendingSendSize
+					? PacketParseResult::Pass : game::AnswerPing(*m_connection, packet);
 			}
 
 			if (m_isWaiting)

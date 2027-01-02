@@ -9,6 +9,7 @@
 #include "base/macros.h"
 #include "network/connection.h"
 #include "network/send_sink.h"
+#include "network/traffic_counter.h"
 
 #include "asio.hpp"
 
@@ -214,6 +215,9 @@ namespace mmo
 			/// connection as malformed as soon as its header arrived.
 			void SetMaxPacketSize(const uint32 size) { m_maxPacketSize = size; }
 
+			/// Counts what this connection sends and receives from now on. Several connections may share one.
+			void SetTrafficCounter(std::shared_ptr<TrafficCounter> counter) { m_trafficCounter = std::move(counter); }
+
 			/// Bytes that were queued but not yet handed over to the operating system completely.
 			[[nodiscard]] std::size_t GetPendingSendSize() const { return m_sending.size() + m_sendBuffer.size(); }
 
@@ -270,6 +274,7 @@ namespace mmo
 			/// literal rather than by including the protocol header, matching Connection.
 			std::size_t m_maxReceiveBufferSize = 16 * 1024 * 1024;
 			uint32 m_maxPacketSize = 16 * 1024 * 1024;
+			std::shared_ptr<TrafficCounter> m_trafficCounter;
 
 			asio::strand<asio::any_io_executor> m_strand;
 
@@ -300,6 +305,11 @@ namespace mmo
 					m_sending.clear();
 					Disconnected();
 					return;
+				}
+
+				if (m_trafficCounter)
+				{
+					m_trafficCounter->sent += m_sending.size();
 				}
 
 				// As the plain Connection reports it; the listener's default ignores it.
@@ -346,6 +356,11 @@ namespace mmo
 				{
 					Disconnected();
 					return;
+				}
+
+				if (m_trafficCounter)
+				{
+					m_trafficCounter->received += size;
 				}
 
 				m_received.append(

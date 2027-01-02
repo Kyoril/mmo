@@ -5,7 +5,7 @@ Two constants describe what a binary can say on the wire:
 | Constant | Defined in | Current |
 |---|---|---|
 | `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 28 |
-| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 64 |
+| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 65 |
 
 When they disagree between two peers, the handshake is refused. When they *agree* but the
 formats do not, nothing is refused — the peers authenticate and then misread each other,
@@ -137,6 +137,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 65 | 2027-01-02 | Performance display: client `Ping` (answered by the server the connection ends at) and `PingNode` (passed on by the realm to a node without a direct connection), both with a uint32 sequence; server `Pong` with the same sequence |
 | 64 | 2026-12-31 | Loot into realm bags: player field `LootToRealmBags` (owner only) at the end of the player fields, `client_realm_packet::SetLootToRealmBags` (uint8 enabled; node opcode) appended |
 | 63 | 2026-12-30 | Bag slots: the player fields `ExtraBagSlot_1` and `RealmBagSlot_1` (4 guids each), `ExtraBagSlotCount` and `RealmBagSlotCount` (all owner only) at the end of the player fields. Slots 87 to 90 of bag 255 are the additional bag slots, 91 to 94 the realm bag slots. `player_login_response::CharacterBeingSaved` (4) appended: the character, or the last one of the account, is still being saved. `client_realm_packet::BuyBagSlot` (kind, expected number of slots; node opcode) and `realm_client_packet::BuyBagSlotResult` (kind, result, number of slots) appended |
 | 62 | 2026-12-30 | Breath: player fields `Breath`, `MaxBreath` and `BreathRate` (floats, owner only) at the end of the player fields; GM opcode `CheatSwimSpeed` (float) |

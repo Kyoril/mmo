@@ -31,6 +31,7 @@ The following systems are fully implemented and should not be suggested as futur
 - **Guests of the inns, hearths and chimney smoke** — creatures sit down at waypoints and get up again (facing and stand state per waypoint, chair pose per spawn), conversations by triggers, fires and smoke as prop kits; see [docs/inns.md](docs/inns.md)
 - **Pet system** — temporary swarms and persistent (stored, nameable, class-locked) pets, taming, pet AI, pet frame/bar, GM pet commands; authoring guide in [docs/pets.md](docs/pets.md)
 - **Bag slots and realm bags** — characters buy up to four more bag slots; realm bags (German: Realm-Taschen) are bought slots whose bags and items all characters of an account share on a realm, handed from one to the next once it is saved; see [docs/bag-slots.md](docs/bag-slots.md)
+- **Performance display** — optional line in the corner with frame rate, latency to realm and world node (ping packets) and traffic, tooltip with all values, off by default; see [docs/performance-display.md](docs/performance-display.md)
 
 ## Agentic Workflow
 

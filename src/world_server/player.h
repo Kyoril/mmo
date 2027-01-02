@@ -1593,6 +1593,9 @@ namespace mmo
 		/// @param contentReader Reader object used to read the packets content bytes.
 		void OnTimeSyncResponse(uint16 opCode, uint32 size, io::Reader& contentReader);
 
+		/// Answers the ping of a client that reaches this node through the realm.
+		void OnPingNode(uint16 opCode, uint32 size, io::Reader& contentReader);
+
 		/// @brief Converts a client timestamp to server timestamp.
 		/// @param clientTimestamp The client timestamp to convert.
 		/// @return The equivalent server timestamp.

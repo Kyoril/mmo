@@ -21,6 +21,7 @@ for name, value in pairs({
 	gxVSync = "1", gxMaxFpsEnabled = "0", gxMaxFps = "144", gxMaxFpsBkEnabled = "1", gxMaxFpsBk = "30",
 	gxTargetFpsEnabled = "1", gxTargetFps = "60", gxQuality = "2", SoundEnabled = "1", MasterVolume = "1.0",
 	ShowTargetOfTarget = "1",
+	PerformanceDisplay = "0", PerformanceShowFps = "1", PerformanceShowLatency = "1", PerformanceShowTraffic = "1",
 }) do
 	UiTest.data.cvars[name] = value
 end

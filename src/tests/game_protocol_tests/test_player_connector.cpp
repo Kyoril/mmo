@@ -6,6 +6,7 @@
 #include "catch.hpp"
 
 #include "game_protocol/node_ticket.h"
+#include "game_protocol/ping.h"
 #include "game_protocol/player_connector.h"
 
 #include "asio/ip/tcp.hpp"
@@ -100,6 +101,9 @@ namespace
 		bool isProven { false };
 		bool shouldLie { false };
 
+		/// Whether pings are answered, as a server does.
+		bool isAnswering { false };
+
 		/// Whether the test calls Challenge itself.
 		bool isHesitating { false };
 		uint64 lostTicket { 0 };
@@ -147,6 +151,10 @@ namespace
 			if (packet.GetId() != client_realm_packet::NodeProof)
 			{
 				received.push_back(packet.GetId());
+				if (isAnswering && (packet.GetId() == client_realm_packet::Ping || packet.GetId() == client_realm_packet::PingNode))
+				{
+					return AnswerPing(*connection, packet);
+				}
 				return PacketParseResult::Pass;
 			}
 
@@ -861,4 +869,80 @@ TEST_CASE("A change of the map drops the paced packets", "[player_connector][sha
 	REQUIRE(f.Pump([&f]() { return f.player->handled.size() == 2; }));
 	f.player->ProcessPacedPackets(std::chrono::seconds(1));
 	CHECK(f.player->handled == OpCodes{ SpawnOpCode, realm_client_packet::NewWorld });
+}
+
+TEST_CASE("Pings measure both servers of a direct route", "[player_connector][latency]")
+{
+	Fixture f;
+	Peer node;
+	f.realm.isAnswering = true;
+	node.isAnswering = true;
+	f.player->SetPingInterval(Milliseconds(100));
+	f.player->SetMeasuring(true);
+	f.Enter(node);
+
+	// Nobody is asked before the character is in the world.
+	f.Wait(Milliseconds(250));
+	CHECK(f.realm.received.empty());
+	CHECK_FALSE(f.player->GetRealmLatency());
+
+	node.Send(SpawnOpCode);
+	REQUIRE(f.Pump([&f]() { return f.player->GetRealmLatency() && f.player->GetNodeLatency(); }));
+	CHECK(f.realm.received.front() == client_realm_packet::Ping);
+	CHECK(node.received.front() == client_realm_packet::Ping);
+
+	// The answers are not for the game.
+	CHECK(f.player->handled == OpCodes{ SpawnOpCode });
+	REQUIRE(f.Pump([&f]() { return f.player->GetTraffic().GetSentPerSecond() > 0.0f; }));
+	CHECK(f.player->GetTraffic().GetReceivedPerSecond() > 0.0f);
+
+	f.player->SetMeasuring(false);
+	f.Wait(Milliseconds(50));
+	const size_t count = f.realm.received.size();
+	f.Wait(Milliseconds(300));
+	CHECK(f.realm.received.size() == count);
+	CHECK_FALSE(f.player->GetRealmLatency());
+	CHECK_FALSE(f.player->GetNodeLatency());
+}
+
+TEST_CASE("Without a direct route the node is asked through the realm", "[player_connector][latency]")
+{
+	Fixture f;
+	f.realm.isAnswering = true;
+	f.player->SetMeasuring(true);
+	f.player->hasCharacter = true;
+	REQUIRE(f.Pump([&f]() { return f.player->GetRealmLatency() && f.player->GetNodeLatency(); }));
+	CHECK(f.realm.received == OpCodes{ client_realm_packet::Ping, client_realm_packet::PingNode });
+}
+
+TEST_CASE("Answers to pings are neither held back nor paced", "[player_connector][latency]")
+{
+	Fixture f;
+	Peer node;
+	node.isAnswering = true;
+	f.player->SetPingInterval(Milliseconds(100));
+	f.Enter(node);
+	node.Send(SpawnOpCode);
+	REQUIRE(f.Pump([&f]() { return f.player->hasCharacter; }));
+
+	f.player->SetPacing(true);
+	node.Send(realm_client_packet::SpellGo);
+	f.player->SetMeasuring(true);
+	REQUIRE(f.Pump([&f]() { return f.player->GetNodeLatency().has_value(); }));
+	CHECK(f.player->handled == OpCodes{ SpawnOpCode });
+}
+
+TEST_CASE("The latency of a node is forgotten with its connection", "[player_connector][latency]")
+{
+	Fixture f;
+	Peer node;
+	node.isAnswering = true;
+	f.player->SetMeasuring(true);
+	f.Enter(node);
+	node.Send(SpawnOpCode);
+	REQUIRE(f.Pump([&f]() { return f.player->GetNodeLatency().has_value(); }));
+
+	f.player->CutNodeConnection();
+	REQUIRE(f.Pump([&f]() { return !f.player->IsNodeConnected(); }));
+	CHECK_FALSE(f.player->GetNodeLatency());
 }

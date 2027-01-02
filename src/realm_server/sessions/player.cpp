@@ -2,6 +2,7 @@
 
 #include "player.h"
 #include "binary_io/vector_sink.h"
+#include "game_protocol/ping.h"
 #include "game_protocol/client_opcodes.h"
 #include "game_protocol/node_ticket.h"
 #include "character_name.h"
@@ -249,6 +250,11 @@ namespace mmo
 		if (packetId == game::client_realm_packet::KeepAlive)
 		{
 			return PacketParseResult::Pass;
+		}
+
+		if (packetId == game::client_realm_packet::Ping)
+		{
+			return game::AnswerPing(*m_connection, packet);
 		}
 
 		PacketHandler handler = nullptr;

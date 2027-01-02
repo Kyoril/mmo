@@ -284,7 +284,9 @@ TEST_CASE("pet opcodes are appended at the end of the opcode lists", "[pets][pro
 	CHECK(client_realm_packet::GmNodeRetireCancel == client_realm_packet::GmNodeRetire + 1);
 	CHECK(client_realm_packet::BuyBagSlot == client_realm_packet::CheatSwimSpeed + 1);
 	CHECK(client_realm_packet::SetLootToRealmBags == client_realm_packet::BuyBagSlot + 1);
-	CHECK(client_realm_packet::Count_ == client_realm_packet::SetLootToRealmBags + 1);
+	CHECK(client_realm_packet::Ping == client_realm_packet::SetLootToRealmBags + 1);
+	CHECK(client_realm_packet::PingNode == client_realm_packet::Ping + 1);
+	CHECK(client_realm_packet::Count_ == client_realm_packet::PingNode + 1);
 	CHECK(realm_client_packet::CutsceneStart == realm_client_packet::GuildMemberPositions + 1);
 	CHECK(realm_client_packet::CutsceneEnd == realm_client_packet::CutsceneStart + 1);
 	CHECK(realm_client_packet::MoveStartGlide == realm_client_packet::CutsceneEnd + 1);
@@ -307,7 +309,8 @@ TEST_CASE("pet opcodes are appended at the end of the opcode lists", "[pets][pro
 	CHECK(realm_client_packet::WorldClosing == realm_client_packet::ShardArrived + 1);
 	CHECK(realm_client_packet::GmNodeListResult == realm_client_packet::WorldClosing + 1);
 	CHECK(realm_client_packet::BuyBagSlotResult == realm_client_packet::GmNodeListResult + 1);
-	CHECK(realm_client_packet::Count_ == realm_client_packet::BuyBagSlotResult + 1);
+	CHECK(realm_client_packet::Pong == realm_client_packet::BuyBagSlotResult + 1);
+	CHECK(realm_client_packet::Count_ == realm_client_packet::Pong + 1);
 
 	// The pet opcodes arrived with version 35; later bumps must not fail this test.
 	CHECK(ProtocolVersion >= 0x23);

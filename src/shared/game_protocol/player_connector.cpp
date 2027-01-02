@@ -3,6 +3,7 @@
 #include "player_connector.h"
 #include "client_opcodes.h"
 #include "node_ticket.h"
+#include "ping.h"
 
 #include "log/default_log_levels.h"
 
@@ -17,6 +18,11 @@ namespace mmo
 			/// Both in ticks, which are seconds outside of tests.
 			constexpr uint32 KeepAliveTicks = 30;
 			constexpr uint32 ReactionTicks = 10;
+
+			/// How often the meters are looked after, and from which gap on the client counts as having stood
+			/// still: what arrived meanwhile was not read at once, so it cannot be measured.
+			constexpr std::chrono::milliseconds MeasureInterval { 100 };
+			constexpr std::chrono::milliseconds StallTime { 500 };
 		}
 
 		/// The connection to one world node for one ticket. A new ticket always gets a new link, so
@@ -32,6 +38,7 @@ namespace mmo
 				, m_ticketKey(ticketKey)
 				, m_connection(std::make_shared<Connector>(std::make_unique<asio::ip::tcp::socket>(owner.m_playerIoService), nullptr))
 			{
+				m_connection->SetTrafficCounter(owner.m_trafficCounter);
 			}
 
 			void Connect(asio::io_service& ioService)
@@ -68,6 +75,14 @@ namespace mmo
 				{
 					packet.Start(client_realm_packet::KeepAlive);
 					packet.Finish();
+				});
+			}
+
+			void SendPing(const uint32 sequence) const
+			{
+				m_connection->sendSinglePacket([sequence](OutgoingPacket& packet)
+				{
+					WritePing(packet, client_realm_packet::Ping, sequence);
 				});
 			}
 
@@ -203,7 +218,10 @@ namespace mmo
 			, m_realmDelay(ioService)
 			, m_nodeDelay(ioService)
 			, m_tickTimer(ioService)
+			, m_measureTimer(ioService)
+			, m_trafficCounter(std::make_shared<TrafficCounter>())
 		{
+			SetTrafficCounter(m_trafficCounter);
 		}
 
 		PlayerConnector::~PlayerConnector()
@@ -261,6 +279,12 @@ namespace mmo
 			m_isSessionActive = true;
 			m_ticks = 0;
 			ScheduleTick();
+
+			ResetMeters();
+			if (m_isMeasuring)
+			{
+				ScheduleMeasuring();
+			}
 		}
 
 		void PlayerConnector::EndPlayerSession()
@@ -276,6 +300,8 @@ namespace mmo
 			m_reactionTicksLeft = 0;
 			m_isSessionActive = false;
 			m_tickTimer.cancel();
+			m_measureTimer.cancel();
+			ResetMeters();
 		}
 
 		void PlayerConnector::SendPlayerPacket(const uint16 opCode, const Buffer& buffer)
@@ -313,6 +339,9 @@ namespace mmo
 		{
 			switch (packet.GetId())
 			{
+			case realm_client_packet::Pong:
+				return OnPong(packet);
+
 			case realm_client_packet::EnterNode:
 				return OnEnterNode(packet);
 
@@ -435,6 +464,7 @@ namespace mmo
 			}
 
 			m_node = std::exchange(m_waitingNode, nullptr);
+			m_nodeLatency.Reset();
 			m_isSwitching = true;
 			m_isHolding = true;
 			m_reactionTicksLeft = m_node ? 0 : ReactionTicks;
@@ -443,6 +473,13 @@ namespace mmo
 
 		PacketParseResult PlayerConnector::ReceiveFromNode(IncomingPacket& packet)
 		{
+			if (packet.GetId() == realm_client_packet::Pong)
+			{
+				// Before the pacing, which is not the fault of the server.
+				m_packetLink.reset();
+				return OnPong(packet);
+			}
+
 			if (!IsPacing())
 			{
 				return ProcessNodePacket(packet);
@@ -588,6 +625,7 @@ namespace mmo
 			}
 
 			m_node.reset();
+			m_nodeLatency.Reset();
 			m_reactionTicksLeft = ReactionTicks;
 			if (link.HasSaidFarewell())
 			{
@@ -607,6 +645,7 @@ namespace mmo
 		{
 			m_nodeDelay.packets.clear();
 			m_pacedPackets.clear();
+			m_nodeLatency.Reset();
 			if (const std::shared_ptr<NodeLink> node = std::exchange(m_node, nullptr))
 			{
 				node->Close();
@@ -662,6 +701,119 @@ namespace mmo
 			}
 
 			ScheduleTick();
+		}
+
+		void PlayerConnector::SetMeasuring(const bool enabled)
+		{
+			if (m_isMeasuring == enabled)
+			{
+				return;
+			}
+
+			m_isMeasuring = enabled;
+			m_measureTimer.cancel();
+			ResetMeters();
+			if (enabled && m_isSessionActive)
+			{
+				ScheduleMeasuring();
+			}
+		}
+
+		std::optional<float> PlayerConnector::GetRealmLatency() const
+		{
+			return m_realmLatency.GetLatency(std::chrono::steady_clock::now());
+		}
+
+		std::optional<float> PlayerConnector::GetNodeLatency() const
+		{
+			return m_nodeLatency.GetLatency(std::chrono::steady_clock::now());
+		}
+
+		void PlayerConnector::ResetMeters()
+		{
+			m_realmLatency.Reset();
+			m_nodeLatency.Reset();
+			m_trafficMeter.Reset();
+			m_lastMeasure = std::chrono::steady_clock::now();
+		}
+
+		void PlayerConnector::ScheduleMeasuring()
+		{
+			m_measureTimer.expires_after(MeasureInterval);
+			m_measureTimer.async_wait([weakThis = weak_from_this()](const asio::error_code& error)
+			{
+				const auto strongThis = std::static_pointer_cast<PlayerConnector>(weakThis.lock());
+				if (!error && strongThis && strongThis->m_isSessionActive && strongThis->m_isMeasuring)
+				{
+					strongThis->OnMeasure();
+				}
+			});
+		}
+
+		void PlayerConnector::OnMeasure()
+		{
+			const auto now = std::chrono::steady_clock::now();
+			if (now - m_lastMeasure > StallTime)
+			{
+				m_realmLatency.OnStall(now);
+				m_nodeLatency.OnStall(now);
+			}
+			m_lastMeasure = now;
+			m_trafficMeter.Update(*m_trafficCounter, now);
+
+			if (HasOwnCharacter())
+			{
+				if (m_realmLatency.IsPingDue(now, m_pingInterval))
+				{
+					const uint32 sequence = ++m_pingSequence;
+					m_realmLatency.OnPing(sequence, now);
+					Connector::sendSinglePacket([sequence](OutgoingPacket& packet)
+					{
+						WritePing(packet, client_realm_packet::Ping, sequence);
+					});
+				}
+
+				if ((!m_isDirect || IsNodeConnected()) && m_nodeLatency.IsPingDue(now, m_pingInterval))
+				{
+					const uint32 sequence = ++m_pingSequence;
+					m_nodeLatency.OnPing(sequence, now);
+					if (m_isDirect)
+					{
+						m_node->SendPing(sequence);
+					}
+					else
+					{
+						Connector::sendSinglePacket([sequence](OutgoingPacket& packet)
+						{
+							WritePing(packet, client_realm_packet::PingNode, sequence);
+						});
+					}
+				}
+			}
+
+			ScheduleMeasuring();
+		}
+
+		PacketParseResult PlayerConnector::OnPong(IncomingPacket& packet)
+		{
+			uint32 sequence = 0;
+			if (!(packet >> io::read<uint32>(sequence)))
+			{
+				ELOG("Failed to read Pong packet");
+				return PacketParseResult::Disconnect;
+			}
+
+			const auto now = std::chrono::steady_clock::now();
+			if (now - m_lastMeasure > StallTime)
+			{
+				m_realmLatency.OnStall(now);
+				m_nodeLatency.OnStall(now);
+			}
+
+			// The sequence tells the two servers apart, no number is used twice.
+			m_realmLatency.OnPong(sequence, now);
+			m_nodeLatency.OnPong(sequence, now);
+			return PacketParseResult::Pass;
 		}
 
 		Buffer PlayerConnector::PackPacket(const IncomingPacket& packet)

@@ -133,7 +133,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x00000040;
+		constexpr uint32 ProtocolVersion = 0x00000041;
 
 		/// Largest payload, in bytes, that a single incoming game packet may announce.
 		/// See mmo::auth::MaxIncomingPacketSize — same reasoning, same value.
@@ -673,6 +673,14 @@ namespace mmo
 				/// without a realm bag slot. The answer is the player field LootToRealmBags. Payload: uint8 enabled.
 				SetLootToRealmBags,
 
+				/// Measures the round trip to the server this connection ends at. Handled by the realm and by a
+				/// world node, which answer with Pong at once. Payload: uint32 sequence, chosen by the client.
+				Ping,
+
+				/// The same for a world node the client reaches through the realm only: the realm passes it on.
+				/// Payload: uint32 sequence.
+				PingNode,
+
 				/// Counter constant
 				Count_,
 			};
@@ -1198,6 +1206,9 @@ namespace mmo
 				/// Answer to BuyBagSlot. Payload: uint8 kind (bag_slot_kind), uint8 result (buy_bag_slot_result),
 				/// uint8 number of bought slots of this kind.
 				BuyBagSlotResult,
+
+				/// Answer to Ping and PingNode. Payload: uint32 sequence of the question.
+				Pong,
 
 				/// Counter constant
 				Count_,

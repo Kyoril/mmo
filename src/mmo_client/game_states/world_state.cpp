@@ -2983,6 +2983,12 @@ namespace mmo
 
 		// Fast loot: when opening a loot window, automatically loot every available slot. Off by
 		// default. Read from Lua (LootFrame). Holding Shift while opening inverts this per-loot.
+		// Performance display. Read from Lua (PerformanceDisplay).
+		ConsoleVarMgr::RegisterConsoleVar("PerformanceDisplay", "Show the performance display with frame rate, latency and traffic. 1 enables, 0 disables (default).", "0");
+		ConsoleVarMgr::RegisterConsoleVar("PerformanceShowFps", "Show the frame rate as text in the performance display.", "1");
+		ConsoleVarMgr::RegisterConsoleVar("PerformanceShowLatency", "Show the latency as text in the performance display.", "1");
+		ConsoleVarMgr::RegisterConsoleVar("PerformanceShowTraffic", "Show the traffic as text in the performance display.", "1");
+
 		ConsoleVarMgr::RegisterConsoleVar("FastLoot", "Automatically loot all items when opening a loot window. Hold Shift while looting to invert. 1 enables, 0 disables (default).", "0");
 
 		Console::RegisterCommand(command_names::s_reload, [this](const std::string &, const std::string &)
@@ -3094,6 +3100,10 @@ namespace mmo
 		ConsoleVarMgr::UnregisterConsoleVar("CombatCameraShake");
 		ConsoleVarMgr::UnregisterConsoleVar("CombatVignette");
 		ConsoleVarMgr::UnregisterConsoleVar("FastLoot");
+		ConsoleVarMgr::UnregisterConsoleVar("PerformanceDisplay");
+		ConsoleVarMgr::UnregisterConsoleVar("PerformanceShowFps");
+		ConsoleVarMgr::UnregisterConsoleVar("PerformanceShowLatency");
+		ConsoleVarMgr::UnregisterConsoleVar("PerformanceShowTraffic");
 
 		m_cvarChangedSignals.disconnect();
 
