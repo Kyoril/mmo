@@ -298,11 +298,31 @@ namespace mmo
 					const PageSource* pageRow = pages.data() + static_cast<size_t>(qz / QuadsPerPageSide) * windowPagesX;
 					uint8* row = outRG.data() + static_cast<size_t>(tz) * texelsPerSide * ChannelsPerTexel;
 
-					for (uint32 tx = 0; tx < texelsPerSide; ++tx)
+					// Most of the window is all sea or all dry, which goes by the page or the tile instead of by the quad
+					uint32 tx = 0;
+					while (tx < texelsPerSide)
 					{
 						const uint32 qx = offsetX + tx;
+						const PageSource& page = pageRow[qx / QuadsPerPageSide];
+						const uint32 localQuadX = qx % QuadsPerPageSide;
+						const uint32 localQuadZ = qz % QuadsPerPageSide;
 						uint8* texel = row + static_cast<size_t>(tx) * ChannelsPerTexel;
-						EncodeQuad(pageRow[qx / QuadsPerPageSide], qx % QuadsPerPageSide, qz % QuadsPerPageSide, seaLevel, texel[0], texel[1]);
+
+						const uint32 quadsLeft = page.state != PageState::Prepared ? QuadsPerPageSide - localQuadX
+							: water_lookup::QuadsPerTileSide - localQuadX % water_lookup::QuadsPerTileSide;
+						const uint32 count = std::min(quadsLeft, texelsPerSide - tx);
+						if (page.state == PageState::Prepared && !water_lookup::HasWaterInTile(page.water, localQuadX / water_lookup::QuadsPerTileSide, localQuadZ / water_lookup::QuadsPerTileSide))
+						{
+							std::fill_n(texel, static_cast<size_t>(count) * ChannelsPerTexel, static_cast<uint8>(0));
+						}
+						else
+						{
+							for (uint32 i = 0; i < count; ++i)
+							{
+								EncodeQuad(page, localQuadX + i, localQuadZ, seaLevel, texel[i * ChannelsPerTexel], texel[i * ChannelsPerTexel + 1]);
+							}
+						}
+						tx += count;
 					}
 				}
 

@@ -110,6 +110,92 @@ TEST_CASE("Two InstancedFoliage can share a scene", "[instanced_foliage]")
 	CHECK(sceneRoot.GetNumChildren() == 0);
 }
 
+// A page that streams in changes a few dozen cells. Built in one go, they stop the picture for several frames.
+TEST_CASE("Changed cells are rebuilt in as many steps as the caller wants", "[instanced_foliage]")
+{
+	const TreeFiles files;
+
+	OctreeScene scene;
+	InstancedFoliage foliage(scene, GraphicsDevice::Get(), 100.0f);
+	for (uint64 id = 1; id <= 3; ++id)
+	{
+		REQUIRE(foliage.AddInstance(MakeTree(id, Vector3(static_cast<float>(id) * 100.0f + 50.0f, 0.0f, 50.0f))));
+	}
+
+	const auto cellsInScene = [&scene]()
+	{
+		const Node* const root = scene.GetRootSceneNode().GetChild(0);
+		size_t count = 0;
+		for (uint32 i = 0; i < root->GetNumChildren(); ++i)
+		{
+			count += root->GetChild(i)->GetNumChildren() > 0 ? 1 : 0;
+		}
+		return count;
+	};
+
+	CHECK(foliage.RebuildDirtyCells(1));
+	CHECK(cellsInScene() == 1);
+	CHECK_FALSE(foliage.RebuildDirtyCells(2));
+	CHECK(cellsInScene() == 3);
+	CHECK_FALSE(foliage.RebuildDirtyCells(1));
+
+	// The cells of a page that streams out stay until it is their turn
+	foliage.UnloadPage(MakeTree(1, Vector3()).pageIndex, false);
+	CHECK(cellsInScene() == 3);
+	CHECK(foliage.RebuildDirtyCells(2));
+	CHECK(cellsInScene() == 1);
+	CHECK_FALSE(foliage.RebuildDirtyCells());
+	CHECK(cellsInScene() == 0);
+}
+
+// A page of forest has thousands of trees. Removing them all at once held up the frame in which the player crossed into the
+// next page.
+TEST_CASE("The trees of an unloaded page are removed over several steps", "[instanced_foliage]")
+{
+	const TreeFiles files;
+	OctreeScene scene;
+	InstancedFoliage foliage(scene, GraphicsDevice::Get(), 100.0f);
+
+	constexpr uint64 count = 1200;
+	const auto addPage = [&foliage]()
+	{
+		for (uint64 id = 1; id <= count; ++id)
+		{
+			REQUIRE(foliage.AddInstance(MakeTree(id, Vector3(50.0f, 0.0f, 50.0f))));
+		}
+	};
+	const uint16 page = MakeTree(1, Vector3()).pageIndex;
+
+	InstancedFoliageInstance other = MakeTree(count + 1, Vector3(50.0f, 0.0f, 50.0f));
+	other.pageIndex = static_cast<uint16>(page + 1);
+	REQUIRE(foliage.AddInstance(other));
+
+	addPage();
+	foliage.RebuildDirtyCells();
+	foliage.UnloadPage(page, false);
+
+	SECTION("Until only those of other pages are left")
+	{
+		CHECK(foliage.RebuildDirtyCells(1));
+		CHECK(foliage.GetInstanceCount() > 1);
+
+		int steps = 1;
+		while (foliage.RebuildDirtyCells(1))
+		{
+			REQUIRE(++steps < 10);
+		}
+		CHECK(foliage.GetInstanceCount() == 1);
+	}
+
+	SECTION("A page that comes back before that has all its trees")
+	{
+		CHECK(foliage.RebuildDirtyCells(1));
+		addPage();
+		foliage.RebuildDirtyCells();
+		CHECK(foliage.GetInstanceCount() == count + 1);
+	}
+}
+
 // Every level of every mesh in every cell is an object of the scene. In a wood two thirds of them draw nothing, and
 // visiting them took longer than finding the trees that are drawn.
 TEST_CASE("Only the levels of detail that draw something are part of the scene", "[instanced_foliage]")

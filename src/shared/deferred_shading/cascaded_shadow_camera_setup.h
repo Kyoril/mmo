@@ -3,9 +3,11 @@
 #pragma once
 
 #include "shadow_camera_setup.h"
+#include "shadow_window.h"
 #include "base/typedefs.h"
 #include "math/matrix4.h"
 #include "math/aabb.h"
+#include "math/quaternion.h"
 
 #include <algorithm>
 #include <array>
@@ -156,9 +158,14 @@ namespace mmo
 
 		/// @brief Fits the volumetric fog's own shadow camera around the view frustum from the near plane to
 		///        range, snapped and extended toward the light exactly like a cascade. Call after SetupCascades
-		///        (it uses the light direction quantized there).
-		/// @return World size of one texel of the fog shadow map.
-		float SetupFogShadowCamera(Scene& scene, Camera& camera, float range, uint16 mapSize, Camera& fogShadowCamera);
+		///        (it uses the light direction quantized there). The camera gets a margin around what is
+		///        needed and stays where it is until the view leaves it.
+		/// @param refresh Places the camera in any case. Has to be set when the light direction stepped.
+		/// @return True if the camera was placed anew, so that its map has to be rendered.
+		bool UpdateFogShadowCamera(Scene& scene, Camera& camera, float range, uint16 mapSize, bool refresh, Camera& fogShadowCamera);
+
+		/// @brief World size of one texel of the fog shadow map.
+		[[nodiscard]] float GetFogShadowTexelSize() const { return m_fogShadowTexelSize; }
 
 		/// @brief Gets the cascade data for shader consumption.
 		[[nodiscard]] const std::array<ShadowCascade, NUM_SHADOW_CASCADES>& GetCascades() const { return m_cascades; }
@@ -173,10 +180,14 @@ namespace mmo
 		void SetConfig(const CascadedShadowConfig& config) { m_config = config; }
 
 	private:
-		/// @brief Places an orthographic shadow camera around a frustum section: bounding sphere with a
-		///        quantized radius, texel snap on the grid of a mapSize map, near plane GetLightwardReach toward
-		///        the light. Returns the world texel size.
-		float PlaceShadowCamera(Scene& scene, const std::array<Vector3, 8>& frustumCorners, const Vector3& lightDir, uint16 mapSize, Camera& shadowCam) const;
+		/// @brief Returns what a shadow map has to cover for a frustum section: its bounding sphere with a
+		///        quantized radius and everything within GetLightwardReach toward the light.
+		/// @param outLightRotation Receives the rotation from light space to the world.
+		ShadowWindow GetShadowWindow(Scene& scene, const std::array<Vector3, 8>& frustumCorners, const Vector3& lightDir, Quaternion& outLightRotation) const;
+
+		/// @brief Places an orthographic shadow camera so that it covers a window, snapped to the texels of a
+		///        mapSize map. Returns the world texel size.
+		float PlaceShadowCamera(const ShadowWindow& window, const Quaternion& lightRotation, uint16 mapSize, Camera& shadowCam) const;
 
 		/// @brief Calculates the cascade split distances.
 		void CalculateSplitDistances(float nearClip, float farClip);
@@ -206,6 +217,10 @@ namespace mmo
 			float& outWorldTexelSize) const;
 
 	private:
+		/// @brief Margin of the fog shadow map, as a share of the radius it has to cover. The texels grow by the same
+		///        share. Turning the camera by some 15 degrees or walking a few seconds stays within it.
+		static constexpr float FogShadowMargin = 0.2f;
+
 		CascadedShadowConfig m_config;
 		std::array<ShadowCascade, NUM_SHADOW_CASCADES> m_cascades;
 		std::array<float, NUM_SHADOW_CASCADES + 1> m_splitDistances;
@@ -215,5 +230,11 @@ namespace mmo
 
 		/// @brief Whether m_quantizedLightDir holds a valid direction yet.
 		bool m_hasQuantizedLightDir = false;
+
+		/// @brief What the fog shadow map covers since it was placed last.
+		ShadowWindow m_fogShadowWindow;
+
+		/// @brief World size of one texel of the fog shadow map.
+		float m_fogShadowTexelSize = 0.0f;
 	};
 }

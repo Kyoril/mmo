@@ -8,6 +8,7 @@
 
 #include "material_manager.h"
 #include "mesh.h"
+#include "mesh_merge.h"
 
 #include "binary_io/memory_source.h"
 #include "binary_io/writer.h"
@@ -69,6 +70,56 @@ namespace mmo
 				{
 					return false;
 				}
+			}
+
+			return true;
+		}
+
+		/// File layout per vertex of a sub mesh: position, color, uvw, normal, binormal, tangent.
+		struct FileVertex
+		{
+			float position[3];
+			uint32 color;
+			float uvw[3];
+			float normal[3];
+			float binormal[3];
+			float tangent[3];
+		};
+		static_assert(sizeof(FileVertex) == 64);
+
+		/// Reads the vertices of a sub mesh. Like the float reads this replaces, it rejects NaN and infinity (the
+		/// unused w is skipped unchecked).
+		bool ReadSubMeshVertices(io::Reader& reader, const uint32 vertexCount, std::vector<WorldModelMergeVertex>& vertices)
+		{
+			if (!HasBytes(reader, static_cast<size_t>(vertexCount) * sizeof(FileVertex)))
+			{
+				return false;
+			}
+
+			std::vector<FileVertex> fileVertices(vertexCount);
+			if (!ReadBlock(reader, fileVertices.data(), fileVertices.size() * sizeof(FileVertex)))
+			{
+				return false;
+			}
+
+			vertices.resize(vertexCount);
+			for (uint32 i = 0; i < vertexCount; ++i)
+			{
+				const FileVertex& in = fileVertices[i];
+				if (!AllFinite(in.position, 3) || !AllFinite(in.uvw, 2) || !AllFinite(in.normal, 3) || !AllFinite(in.binormal, 3) || !AllFinite(in.tangent, 3))
+				{
+					reader.setFailure();
+					return false;
+				}
+
+				WorldModelMergeVertex& out = vertices[i];
+				out.pos = Vector3(in.position[0], in.position[1], in.position[2]);
+				out.color = in.color;
+				out.normal = Vector3(in.normal[0], in.normal[1], in.normal[2]);
+				out.binormal = Vector3(in.binormal[0], in.binormal[1], in.binormal[2]);
+				out.tangent = Vector3(in.tangent[0], in.tangent[1], in.tangent[2]);
+				out.uv[0] = in.uvw[0];
+				out.uv[1] = in.uvw[1];
 			}
 
 			return true;
@@ -588,18 +639,6 @@ namespace mmo
 
 	bool MeshDeserializer::ReadSubMeshChunkV3(io::Reader& reader, uint32 chunkHeader, uint32 chunkSize)
 	{
-		// File layout per vertex: position, color, uvw, normal, binormal, tangent.
-		struct FileVertex
-		{
-			float position[3];
-			uint32 color;
-			float uvw[3];
-			float normal[3];
-			float binormal[3];
-			float tangent[3];
-		};
-		static_assert(sizeof(FileVertex) == 64);
-
 		AABB bounds = m_mesh.GetBounds();
 
 		String name;
@@ -652,7 +691,7 @@ namespace mmo
 		SkinnedPartSource source;
 		source.part = static_cast<uint16>(m_mesh.GetSubMeshCount() - 1);
 
-		std::vector<FileVertex> fileVertices;
+		std::vector<WorldModelMergeVertex> vertices;
 		if (!useSharedVertices)
 		{
 			// Read vertex data
@@ -677,51 +716,16 @@ namespace mmo
 			offset += subMesh.vertexData->vertexDeclaration->AddElement(0, offset, VertexElementType::Float3, VertexElementSemantic::Tangent).GetSize();
 			offset += subMesh.vertexData->vertexDeclaration->AddElement(0, offset, VertexElementType::Float2, VertexElementSemantic::TextureCoordinate).GetSize();
 
-			struct VertexStruct
-			{
-				Vector3 position;
-				uint32 color;
-				Vector3 normal;
-				Vector3 binormal;
-				Vector3 tangent;
-				float u, v;
-			};
-
-			if (!HasBytes(reader, static_cast<size_t>(vertexCount) * sizeof(FileVertex)))
+			ASSERT(offset == sizeof(WorldModelMergeVertex));
+			if (!ReadSubMeshVertices(reader, vertexCount, vertices))
 			{
 				ELOG("Failed to read submesh vertex data");
 				return false;
 			}
 
-			fileVertices.resize(vertexCount);
-			if (!ReadBlock(reader, fileVertices.data(), fileVertices.size() * sizeof(FileVertex)))
+			for (const WorldModelMergeVertex& vertex : vertices)
 			{
-				ELOG("Failed to read submesh vertex data");
-				return false;
-			}
-
-			std::vector<VertexStruct> vertices(vertexCount);
-			for (uint32 i = 0; i < vertexCount; ++i)
-			{
-				const FileVertex& in = fileVertices[i];
-				// Like the float reads this replaces, reject NaN and infinity (the unused w is skipped unchecked).
-				if (!AllFinite(in.position, 3) || !AllFinite(in.uvw, 2) || !AllFinite(in.normal, 3) || !AllFinite(in.binormal, 3) || !AllFinite(in.tangent, 3))
-				{
-					reader.setFailure();
-					ELOG("Failed to read submesh vertex data");
-					return false;
-				}
-
-				VertexStruct& out = vertices[i];
-				out.position = Vector3(in.position[0], in.position[1], in.position[2]);
-				out.color = in.color;
-				out.u = in.uvw[0];
-				out.v = in.uvw[1];
-				out.normal = Vector3(in.normal[0], in.normal[1], in.normal[2]);
-				out.binormal = Vector3(in.binormal[0], in.binormal[1], in.binormal[2]);
-				out.tangent = Vector3(in.tangent[0], in.tangent[1], in.tangent[2]);
-
-				bounds.Combine(out.position);
+				bounds.Combine(vertex.pos);
 			}
 
 			VertexBufferPtr bufferPtr = GraphicsDevice::Get().CreateVertexBuffer(vertexCount, subMesh.vertexData->vertexDeclaration->GetVertexSize(0), BufferUsage::StaticWriteOnly, vertices.data());
@@ -817,12 +821,12 @@ namespace mmo
 			subMesh.AddBoneAssignment(assign);
 		}
 
-		if (vertexBoneAssignmentCount > 0 && !fileVertices.empty() && !source.indices.empty())
+		if (vertexBoneAssignmentCount > 0 && !vertices.empty() && !source.indices.empty())
 		{
-			source.positions.reserve(fileVertices.size());
-			for (const FileVertex& vertex : fileVertices)
+			source.positions.reserve(vertices.size());
+			for (const WorldModelMergeVertex& vertex : vertices)
 			{
-				source.positions.emplace_back(vertex.position[0], vertex.position[1], vertex.position[2]);
+				source.positions.push_back(vertex.pos);
 			}
 			m_skinnedParts.push_back(std::move(source));
 		}
@@ -1086,5 +1090,81 @@ namespace mmo
 		}
 
 		return collision_recipe_read::Absent;
+	}
+
+	bool ReadMeshGeometry(io::Reader& reader, std::vector<MeshMergeGeometry>& out_geometry)
+	{
+		out_geometry.clear();
+
+		uint32 chunkId = 0, chunkSize = 0, version = 0;
+		if (!(reader >> io::read<uint32>(chunkId) >> io::read<uint32>(chunkSize) >> io::read<uint32>(version))
+			|| chunkId != *MeshChunkMagic || chunkSize != sizeof(version) || version < mesh_version::Version_0_3)
+		{
+			return false;
+		}
+
+		io::ISource& source = *reader.getSource();
+		while (source.position() < source.size())
+		{
+			if (!(reader >> io::read<uint32>(chunkId) >> io::read<uint32>(chunkSize)) || !HasBytes(reader, chunkSize))
+			{
+				return false;
+			}
+
+			const size_t chunkEnd = source.position() + chunkSize;
+			if (chunkId == *MeshSubMeshChunk)
+			{
+				String name, materialName;
+				bool useSharedVertices = false, visibleByDefault = true, hasIndexData = false;
+				reader >> io::read_container<uint8>(name) >> io::read_container<uint16>(materialName) >> io::read<uint8>(useSharedVertices);
+				if (version >= mesh_version::Version_0_3_1)
+				{
+					reader >> io::read<uint8>(visibleByDefault);
+				}
+
+				uint32 vertexCount = 0, indexCount = 0;
+				IndexBufferSize indexSize = IndexBufferSize::Index_16;
+				MeshMergeGeometry& geometry = out_geometry.emplace_back();
+				if (!reader || useSharedVertices
+					|| !(reader >> io::read<uint32>(vertexCount))
+					|| !ReadSubMeshVertices(reader, vertexCount, geometry.vertices)
+					|| !(reader >> io::read<uint8>(hasIndexData)) || !hasIndexData
+					|| !(reader >> io::read<uint32>(indexCount) >> io::read<uint8>(indexSize)))
+				{
+					return false;
+				}
+
+				if (!HasBytes(reader, static_cast<size_t>(indexCount) * (indexSize == IndexBufferSize::Index_16 ? sizeof(uint16) : sizeof(uint32))))
+				{
+					return false;
+				}
+
+				if (indexSize == IndexBufferSize::Index_16)
+				{
+					std::vector<uint16> indices(indexCount);
+					if (!ReadBlock(reader, indices.data(), indices.size() * sizeof(uint16)))
+					{
+						return false;
+					}
+					geometry.indices.assign(indices.begin(), indices.end());
+				}
+				else
+				{
+					geometry.indices.resize(indexCount);
+					if (!ReadBlock(reader, geometry.indices.data(), geometry.indices.size() * sizeof(uint32)))
+					{
+						return false;
+					}
+				}
+			}
+
+			if (source.position() > chunkEnd)
+			{
+				return false;
+			}
+			reader >> io::skip(chunkEnd - source.position());
+		}
+
+		return static_cast<bool>(reader);
 	}
 }

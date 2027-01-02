@@ -2,9 +2,11 @@
 
 #include "base/chunk_reader.h"
 #include <atomic>
-#include <vector>
-#include <string>
 #include <functional>
+#include <memory>
+#include <string>
+#include <thread>
+#include <vector>
 #include <asio/io_service.hpp>
 
 #include "base/id_generator.h"
@@ -25,6 +27,7 @@ namespace mmo
 	class WorldModelInstance;
 	class InstancedFoliage;
 	class AmbientSoundEmitters;
+	struct FoliageInstance;
 
 	namespace world_version
 	{
@@ -145,15 +148,40 @@ namespace mmo
 
 		void PostPreparationStep(const std::shared_ptr<WorldModelPreparation>& preparation);
 
+		/// @brief Queues the next step of a preparation for when the merge thread is done with what it has now.
+		void PostPreparationStepAfterMerge(const std::shared_ptr<WorldModelPreparation>& preparation);
+
 		/// @brief Loads the instanced foliage (.hfol) file for the given page, if present.
 		void LoadPageFoliage(uint8 x, uint8 y);
 
 		/// @brief Reads a page foliage file on the background thread and queues instance creation.
 		void InternalLoadPageFoliage(uint16 pageIndex, const String& filename);
 
+		/// @brief Queues adding the trees of a page, some per dispatcher step.
+		/// @param first The first tree to add.
+		void PostPageTreesStep(uint16 pageIndex, const std::shared_ptr<const std::vector<FoliageInstance>>& trees, size_t first);
+
+		/// @brief Queues the rebuild of the changed tree cells, one dispatcher step per cell.
+		void PostTreeCellStep();
+
+		/// @brief Queues the removal of the placements in m_removals, one dispatcher step for a few of them.
+		void PostRemovalStep();
+
+		/// @brief Removes placements that are waiting for it.
+		/// @param maxCount The most placements to remove.
+		/// @return True if there are some left.
+		bool RemovePlacements(size_t maxCount);
+
 	private:
 		asio::io_service& m_workQueue;
 		asio::io_service& m_dispatcher;
+
+		/// @brief Merges the geometry of world models (WorldModelInstance::SetMergeExecutor) on a thread of its own, so that
+		///        the files of the pages and figures ahead do not wait for a town to be merged.
+		asio::io_service m_mergeQueue;
+		std::unique_ptr<asio::io_service::work> m_mergeWork;
+		std::thread m_mergeThread;
+
 		String m_name;
 		Scene& m_scene;
 		SceneNode& m_rootNode;
@@ -187,6 +215,20 @@ namespace mmo
 
 		/// @brief Foliage files posted to the work queue whose result has not been handled on the main thread yet.
 		std::atomic<uint32> m_pendingFoliageFiles{ 0 };
+
+		/// @brief Foliage files still counted in m_pendingFoliageFiles whose trees wait for their cells to be rebuilt.
+		uint32 m_foliageFilesInCells = 0;
+
+		/// @brief Whether a step that rebuilds tree cells is queued.
+		bool m_treeCellStepPosted = false;
+
+		/// @brief Entities and world models of unloaded pages that still have to be removed. Removing all of a page
+		///        takes longer than a frame.
+		std::vector<uint64> m_entityRemovals;
+		std::vector<uint64> m_worldModelRemovals;
+
+		/// @brief Whether a step that removes placements is queued.
+		bool m_removalStepPosted = false;
 
 		/// @brief World model preparations that have neither created their instance nor been dropped yet.
 		uint32 m_pendingWorldModels = 0;

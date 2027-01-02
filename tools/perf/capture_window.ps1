@@ -4,6 +4,9 @@
 # measured scene can be looked at afterwards.
 #
 #   powershell -File tools/perf/capture_window.ps1 -OutPrefix tools/perf/results/shot -Count 4 -IntervalSeconds 5
+#
+# Without VSync, a client that is faster than the display gives a black picture now and then. Use gxVSync=1 for
+# pictures that matter.
 
 param(
 	[string]$OutPrefix = "shot",

@@ -10,20 +10,20 @@
 
 namespace mmo
 {
-	void SceneNode::FindVisibleObjects(Camera& camera, RenderQueue& renderQueue, VisibleObjectsBoundsInfo& visibleObjectBounds, bool includeChildren, bool onlyShadowCasters)
+	void SceneNode::FindVisibleObjects(Camera& camera, RenderQueue& renderQueue, bool includeChildren, bool onlyShadowCasters)
 	{
 		// TODO: Check if this object is visible itself
 
 		for (auto& [name, object] : m_objectsByName)
 		{
-			renderQueue.ProcessVisibleObject(*object, camera, visibleObjectBounds, onlyShadowCasters);
+			renderQueue.ProcessVisibleObject(*object, camera, onlyShadowCasters);
 		}
 
 		if (includeChildren)
 		{
 			for (const auto& [name, child] : m_children)
 			{
-				static_cast<SceneNode*>(child)->FindVisibleObjects(camera, renderQueue, visibleObjectBounds, includeChildren, onlyShadowCasters);
+				static_cast<SceneNode*>(child)->FindVisibleObjects(camera, renderQueue, includeChildren, onlyShadowCasters);
 			}
 		}
 	}
@@ -231,12 +231,19 @@ namespace mmo
 	}
 	void SceneNode::DetachObject(MovableObject& object)
 	{
-		// Remove from name-based map
-		std::erase_if(m_objectsByName, [&object](const auto& item)
+		// Remove from name-based map. An object that was renamed since is found by its address.
+		if (const auto nameIt = m_objectsByName.find(object.GetName()); nameIt != m_objectsByName.end() && nameIt->second == &object)
 		{
-			auto const& [key, value] = item;
-			return value == &object;
-		});
+			m_objectsByName.erase(nameIt);
+		}
+		else
+		{
+			std::erase_if(m_objectsByName, [&object](const auto& item)
+			{
+				auto const& [key, value] = item;
+				return value == &object;
+			});
+		}
 
 		// Remove from index-based vector
 		auto it = std::find(m_objectsByIndex.begin(), m_objectsByIndex.end(), &object);

@@ -92,11 +92,19 @@ namespace mmo
 		bool m_hasDeadline = false;
 	};
 
+	/// @brief Returns the frame rate the dynamic resolution has to hold.
+	/// @param targetFps The frame rate the player asked for. Zero or less switches the dynamic resolution off.
+	/// @param maxFps The frame rate limit, zero or less for none. Frames that wait for a limit below the target are
+	///        not late, so the limit is all there is to hold then.
+	float GetDynamicResolutionTarget(float targetFps, float maxFps);
+
 	/// @brief Lowers the 3D render resolution while the GPU cannot hold a target frame rate, and raises it
 	///        back once there is headroom again.
 	/// @remarks Fed with the CPU and the GPU time per frame, so a CPU-bound frame (where a lower resolution
-	///          would not help) never lowers the scale. The scale moves in coarse steps with hysteresis because
-	///          every change reallocates the render targets, which costs a frame of 30 to 45 ms.
+	///          would not help) never lowers the scale. Every change reallocates the render targets, which costs a frame
+	///          of 30 to 45 ms. So the scale moves in coarse steps with hysteresis, goes down at once to where the frame is
+	///          expected to fit, and stays while the target is held, however little time is left. A raise that had to be
+	///          taken back is tried again later and later.
 	class DynamicResolutionController final
 	{
 	public:
@@ -104,8 +112,18 @@ namespace mmo
 		static constexpr float MinScale = 0.5f;
 		/// Scale change per step.
 		static constexpr float Step = 0.1f;
-		/// How much longer than the CPU the GPU has to work before a lower resolution is worth it.
+		/// How much longer than the CPU the GPU has to work before a lower resolution is worth it, unless the CPU is fast
+		/// enough for the target (up to this factor). Then the GPU is what keeps the two from holding it, even more so
+		/// where both share one power budget. A GPU that misses the target by itself always gets a lower resolution: the
+		/// time of the CPU includes waiting for it, so the two can look equally slow.
 		static constexpr double GpuBoundFactor = 1.1;
+		/// Half seconds with headroom after which the scale goes up again. Less than five seconds are no more than a look
+		/// to the side.
+		static constexpr uint32 MinRaiseWindows = 10;
+		/// The same after the last raises had to be taken back.
+		static constexpr uint32 MaxRaiseWindows = 64;
+		/// How long nothing is judged after a change, whose own hitch would otherwise count against the new scale.
+		static constexpr double SettleSeconds = 0.25;
 
 	public:
 		/// @brief Sets the frame rate to hold. Zero or less disables the controller (scale 1).
@@ -132,6 +150,7 @@ namespace mmo
 		float m_targetFps = 0.0f;
 		float m_scale = 1.0f;
 
+		double m_settleSeconds = 0.0;
 		double m_windowSeconds = 0.0;
 		double m_windowCpuMs = 0.0;
 		double m_windowGpuMs = 0.0;
@@ -139,5 +158,8 @@ namespace mmo
 
 		uint32 m_slowWindows = 0;
 		uint32 m_fastWindows = 0;
+		uint32 m_raiseWindows = MinRaiseWindows;
+		uint32 m_windowsSinceRaise = 0;
+		bool m_raised = false;
 	};
 }

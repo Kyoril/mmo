@@ -74,6 +74,7 @@ namespace mmo
 		[[nodiscard]] const AABB& GetBoundingBox() const override { return m_bounds; }
 		[[nodiscard]] float GetBoundingRadius() const override { return m_boundingRadius; }
 		void VisitRenderables(Renderable::Visitor& visitor, bool debugRenderables = false) override {}
+		[[nodiscard]] bool IsDrawn() const override { return false; }
 		void PopulateRenderQueue(RenderQueue& queue) override {}
 
 		ICollidable* GetCollidable() override { return this; }

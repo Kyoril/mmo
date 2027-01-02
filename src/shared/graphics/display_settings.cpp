@@ -115,11 +115,24 @@ namespace mmo
 		return deadline;
 	}
 
+	float GetDynamicResolutionTarget(const float targetFps, const float maxFps)
+	{
+		if (targetFps <= 0.0f)
+		{
+			return 0.0f;
+		}
+
+		return maxFps > 0.0f ? std::min(targetFps, maxFps) : targetFps;
+	}
+
 	void DynamicResolutionController::SetTargetFps(const float fps)
 	{
 		m_targetFps = std::max(0.0f, fps);
 		m_slowWindows = 0;
 		m_fastWindows = 0;
+		m_raiseWindows = MinRaiseWindows;
+		m_raised = false;
+		m_settleSeconds = 0.0;
 		ResetWindow();
 	}
 
@@ -133,6 +146,12 @@ namespace mmo
 				return true;
 			}
 
+			return false;
+		}
+
+		if (m_settleSeconds > 0.0)
+		{
+			m_settleSeconds -= frameSeconds;
 			return false;
 		}
 
@@ -150,10 +169,15 @@ namespace mmo
 
 		const double average = m_windowGpuMs / static_cast<double>(m_windowSamples);
 		const double cpuAverage = m_windowCpuMs / static_cast<double>(m_windowSamples);
+		const double frameAverage = m_windowSeconds * 1000.0 / static_cast<double>(m_windowSamples);
 		ResetWindow();
 
 		const double budget = 1000.0 / static_cast<double>(m_targetFps);
-		if (average > budget * 0.95 && average > cpuAverage * GpuBoundFactor)
+
+		const bool isGpuBound = average > budget || average > cpuAverage * GpuBoundFactor || cpuAverage < budget * GpuBoundFactor;
+
+		// With VSync a single late frame in half a second is a fiftieth already
+		if (frameAverage > budget * 1.02 && average > budget * 0.8 && isGpuBound)
 		{
 			++m_slowWindows;
 			m_fastWindows = 0;
@@ -172,25 +196,42 @@ namespace mmo
 		// Snap to tenths so that repeated steps never accumulate float error.
 		const auto snap = [](const float scale) { return std::round(scale * 10.0f) / 10.0f; };
 
-		// Drop quickly (one second too slow), recover slowly (two seconds of headroom).
+		// A raise that lasted for ten seconds was right
+		if (m_raised && ++m_windowsSinceRaise >= 20)
+		{
+			m_raised = false;
+			m_raiseWindows = MinRaiseWindows;
+		}
+
+		// Drop quickly (one second too slow), recover slowly (five seconds of headroom).
 		if (m_slowWindows >= 2 && m_scale > MinScale)
 		{
-			m_scale = std::max(MinScale, snap(m_scale - Step));
+			// GPU time grows with the pixel count, i.e. with the square of the scale
+			const float fitting = m_scale * static_cast<float>(std::sqrt(budget * 0.9 / average));
+			m_scale = std::max(MinScale, std::min(snap(m_scale - Step), std::floor(fitting * 10.0f) / 10.0f));
 			m_slowWindows = 0;
+			m_settleSeconds = SettleSeconds;
+			if (m_raised)
+			{
+				m_raised = false;
+				m_raiseWindows = std::min(m_raiseWindows * 2, MaxRaiseWindows);
+			}
 			return true;
 		}
 
-		if (m_fastWindows >= 4 && m_scale < 1.0f)
+		if (m_fastWindows >= m_raiseWindows && m_scale < 1.0f)
 		{
 			m_fastWindows = 0;
 
-			// GPU time grows with the pixel count, i.e. with the square of the scale. Only step up if
-			// the larger frame is predicted to fit comfortably, or the scale would bounce.
+			// Only step up if the larger frame is predicted to fit comfortably, or the scale would bounce.
 			const float next = std::min(1.0f, snap(m_scale + Step));
 			const double growth = static_cast<double>(next / m_scale);
-			if (average * growth * growth < budget * 0.9)
+			if (average * growth * growth < budget * 0.85)
 			{
 				m_scale = next;
+				m_settleSeconds = SettleSeconds;
+				m_raised = true;
+				m_windowsSinceRaise = 0;
 				return true;
 			}
 		}

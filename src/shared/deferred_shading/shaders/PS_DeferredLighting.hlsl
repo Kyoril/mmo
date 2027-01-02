@@ -76,6 +76,25 @@ cbuffer LightMetadata : register(b2)
 // Structured buffer containing light data (can hold many more lights than constant buffers)
 StructuredBuffer<Light> Lights : register(t9);
 
+// One bit per light for every screen tile, followed by every distance slice. A light reaches a pixel only if its bit is
+// set in both the pixel's tile and slice. Mirrors LightTiles in light_tiles.h - change both together.
+static const uint LIGHT_TILES_X = 32;
+static const uint LIGHT_TILES_Y = 18;
+static const uint LIGHT_SLICES = 32;
+static const uint LIGHT_MASK_WORDS = 8;
+
+struct LightMask
+{
+    uint Words[LIGHT_MASK_WORDS];
+};
+StructuredBuffer<LightMask> LightMasks : register(t14);
+
+// Mirrors LightTiles::GetSlice.
+uint LightSlice(float distance)
+{
+    return min(LIGHT_SLICES - 1, uint(log2(1.0f + distance) * 3.2f));
+}
+
 cbuffer ShadowBuffer : register(b3)
 {
     // Cascade view-projection matrices
@@ -579,53 +598,69 @@ float4 main(PS_INPUT input) : SV_TARGET
     float3 cascadeDebugColor = float3(1.0, 1.0, 1.0);
 
 
-    // Calculate lighting for each light
-    for (uint i = 0; i < LightCount; i++)
+    // Calculate lighting for each light that can reach this pixel
+    uint2 tile = min(uint2(input.TexCoord * float2(LIGHT_TILES_X, LIGHT_TILES_Y)), uint2(LIGHT_TILES_X - 1, LIGHT_TILES_Y - 1));
+    uint tileIndex = tile.y * LIGHT_TILES_X + tile.x;
+    uint sliceIndex = LIGHT_TILES_X * LIGHT_TILES_Y + LightSlice(viewDepth);
+    uint wordCount = min((LightCount + 31) / 32, LIGHT_MASK_WORDS);
+    for (uint word = 0; word < wordCount; word++)
     {
-        Light light = Lights[i];
+        uint lightBits = LightMasks[tileIndex].Words[word] & LightMasks[sliceIndex].Words[word];
+        while (lightBits != 0)
+        {
+            Light light = Lights[word * 32 + firstbitlow(lightBits)];
+            lightBits &= lightBits - 1;
         
-        if (light.Type == 0) // Point light
-        {
-            lighting += CalculatePointLight(light, viewDir, worldPos, normal, albedo, metallic, roughness, specular);
-        }
-        else if (light.Type == 1) // Directional light
-        {
-            float shadow = 1.0f;
-            if (light.ShadowMap > 0 && CascadeCount > 0)
+            if (light.Type == 0) // Point light
             {
-                uint selectedCascade = 0;
-                shadow = SampleShadowCSM(worldPos, normal, viewDepth, selectedCascade);
-                
-                // Store cascade debug color
-                if (DebugCascades > 0)
-                {
-                    cascadeDebugColor = CASCADE_COLORS[selectedCascade];
-                }
-
+                lighting += CalculatePointLight(light, viewDir, worldPos, normal, albedo, metallic, roughness, specular);
+            }
+            else if (light.Type == 1) // Directional light
+            {
+                // What faces away from the sun gets nothing from it: no need to look into its shadow maps
                 float3 towardSun = -normalize(light.Direction);
                 [branch]
-                if (BeamPatchStrength > 0.0f && shadow < 1.0f && viewDepth < BeamRange && dot(normal, towardSun) > 0.0f)
+                if (dot(normal, towardSun) <= 0.0f && DebugCascades == 0)
                 {
-                    shadow += (1.0f - shadow) * CanopyLightPatch(worldPos, cameraRelativePos, normal, towardSun, viewDepth, rayDx, rayDy);
+                    continue;
                 }
+
+                float shadow = 1.0f;
+                if (light.ShadowMap > 0 && CascadeCount > 0)
+                {
+                    uint selectedCascade = 0;
+                    shadow = SampleShadowCSM(worldPos, normal, viewDepth, selectedCascade);
+                
+                    // Store cascade debug color
+                    if (DebugCascades > 0)
+                    {
+                        cascadeDebugColor = CASCADE_COLORS[selectedCascade];
+                    }
+
+                    [branch]
+                    if (BeamPatchStrength > 0.0f && shadow < 1.0f && viewDepth < BeamRange && dot(normal, towardSun) > 0.0f)
+                    {
+                        shadow += (1.0f - shadow) * CanopyLightPatch(worldPos, cameraRelativePos, normal, towardSun, viewDepth, rayDx, rayDy);
+                    }
+                }
+
+                // Contact shadows are applied OUTSIDE the block above on purpose. They need no shadow
+                // map and no cascades, only the G-Buffer, so a scene with shadow maps off still gets
+                // them. They multiply the CSM term rather than replace it: the CSM resolves the
+                // large-scale occlusion, this fills in the detail it cannot.
+                //
+                // The term is produced full-screen by ContactShadowPass, so its texels map 1:1 to pixels
+                // and the trilinear sampler at s0 is harmless here. A 1x1 white texture is bound when the
+                // effect is off, so there is no branch and no permutation.
+                shadow *= contactShadowTerm;
+
+                lighting += CalculateDirectionalLight(light, viewDir, worldPos, normal, albedo, metallic, roughness, specular, shadow);
             }
-
-            // Contact shadows are applied OUTSIDE the block above on purpose. They need no shadow
-            // map and no cascades, only the G-Buffer, so a scene with shadow maps off still gets
-            // them. They multiply the CSM term rather than replace it: the CSM resolves the
-            // large-scale occlusion, this fills in the detail it cannot.
-            //
-            // The term is produced full-screen by ContactShadowPass, so its texels map 1:1 to pixels
-            // and the trilinear sampler at s0 is harmless here. A 1x1 white texture is bound when the
-            // effect is off, so there is no branch and no permutation.
-            shadow *= contactShadowTerm;
-
-            lighting += CalculateDirectionalLight(light, viewDir, worldPos, normal, albedo, metallic, roughness, specular, shadow);
+            else if (light.Type == 2) // Spot light
+            {
+                lighting += CalculateSpotLight(light, viewDir, worldPos, normal, albedo, metallic, roughness, specular);
+            }   
         }
-        else if (light.Type == 2) // Spot light
-        {
-            lighting += CalculateSpotLight(light, viewDir, worldPos, normal, albedo, metallic, roughness, specular);
-        }   
     }
     
     // Apply cascade debug visualization

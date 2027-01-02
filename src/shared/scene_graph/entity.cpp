@@ -123,6 +123,7 @@ namespace mmo
 		m_boneMatrices.clear();
 		m_shadowCaster.reset();
 		m_subEntities.clear();
+		m_shadowSubEntities.clear();
 		m_hasPartViewDistances = false;
 
 		m_mesh = mesh;
@@ -185,10 +186,24 @@ namespace mmo
 			m_shadowCaster->Begin(*shadowGeometry);
 		}
 
+		const bool useShadowParts = renderQueue.IsJoiningModelShadows() && !m_shadowSubEntities.empty() && m_opacity >= 1.0f;
+		if (useShadowParts)
+		{
+			for (const auto& shadowPart : m_shadowSubEntities)
+			{
+				renderQueue.AddRenderable(*shadowPart, GetRenderQueueGroup());
+			}
+		}
+
 		uint16 part = 0;
 		for (const auto& subEntity : m_subEntities)
 		{
 			const uint16 index = part++;
+			if (useShadowParts && subEntity->GetSubMesh().IsInShadowSubMesh())
+			{
+				continue;
+			}
+
 			if (m_partViewDistance > 0.0f)
 			{
 				const float maxDistance = subEntity->GetSubMesh().GetMaxViewDistance();
@@ -204,7 +219,7 @@ namespace mmo
 			}
 
 			uint8 renderQueueGroup = GetRenderQueueGroup();
-			if (subEntity->GetMaterial() && subEntity->GetMaterial()->IsTranslucent())
+			if (const MaterialPtr& material = subEntity->GetMaterialRef(); material && material->IsTranslucent())
 			{
 				renderQueueGroup += 10;
 			}
@@ -256,6 +271,9 @@ namespace mmo
 		{
 			subEntity->SetMaterial(material);
 		}
+
+		// The joined parts were chosen by the materials of the mesh
+		m_shadowSubEntities.clear();
 	}
 
 	TagPoint* Entity::AttachObjectToBone(const String& boneName, MovableObject& pMovable, const Quaternion& offsetOrientation, const Vector3& offsetPosition)
@@ -438,15 +456,23 @@ namespace mmo
 	{
 		MovableObject::SetCurrentCamera(cam);
 
-		m_partViewDistance = m_hasPartViewDistances
-			? std::sqrt(GetSquaredRenderingDepth(cam)) / std::max(cam.GetRenderingDistanceScale(), 0.01f)
-			: 0.0f;
+		m_partViewDistance = 0.0f;
+		m_leftOutOfDepthPrepass = false;
+		if (m_hasPartViewDistances)
+		{
+			const float distance = std::sqrt(GetSquaredRenderingDepth(cam));
+			m_partViewDistance = distance / std::max(cam.GetRenderingDistanceScale(), 0.01f);
+
+			const float prepassDistance = Scene::GetDepthPrepassDistance();
+			m_leftOutOfDepthPrepass = prepassDistance > 0.0f && (!IsCastingShadows() || distance > prepassDistance);
+		}
 	}
 
 	void Entity::ClearRenderingDistanceCull()
 	{
 		MovableObject::ClearRenderingDistanceCull();
 		m_partViewDistance = 0.0f;
+		m_leftOutOfDepthPrepass = false;
 	}
 
 	void Entity::BuildSubEntityList(const MeshPtr& mesh, SubEntities& subEntities)
@@ -458,6 +484,11 @@ namespace mmo
 			auto& subMesh = m_mesh->GetSubMesh(i);
 			subEntities.emplace_back(std::make_unique<SubEntity>(*this, subMesh));
 			m_hasPartViewDistances |= subMesh.GetMaxViewDistance() > 0.0f;
+		}
+
+		for (const auto& shadowSubMesh : mesh->GetShadowSubMeshes())
+		{
+			m_shadowSubEntities.emplace_back(std::make_unique<SubEntity>(*this, *shadowSubMesh));
 		}
 	}
 

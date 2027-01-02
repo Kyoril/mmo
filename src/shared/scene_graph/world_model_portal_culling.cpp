@@ -242,21 +242,10 @@ namespace mmo
                 , m_exteriorFrustums(exteriorFrustums)
                 , m_visible(model.GetGroupCount(), false)
                 , m_onPath(model.GetGroupCount(), false)
+                , m_modelToWorld(modelToWorld)
+                , m_portalVertices(model.GetPortals().size())
+                , m_portalTransformed(model.GetPortals().size(), false)
             {
-                // Every portal in world space, once per pass
-                const auto& portals = model.GetPortals();
-                m_portalVertices.resize(portals.size());
-                for (size_t i = 0; i < portals.size(); ++i)
-                {
-                    if (portals[i] && portals[i]->IsActive())
-                    {
-                        m_portalVertices[i] = portals[i]->GetWorldVertices();
-                        for (Vector3& vertex : m_portalVertices[i])
-                        {
-                            vertex = modelToWorld * vertex;
-                        }
-                    }
-                }
             }
 
         public:
@@ -274,9 +263,24 @@ namespace mmo
                 return m_visible[groupIndex];
             }
 
-            const std::vector<Vector3>& GetPortalVertices(const size_t portalIndex) const
+            /// A portal in world space (empty while it is closed), transformed once per pass and only if it is looked at.
+            const std::vector<Vector3>& GetPortalVertices(const size_t portalIndex)
             {
-                return m_portalVertices[portalIndex];
+                std::vector<Vector3>& vertices = m_portalVertices[portalIndex];
+                if (!m_portalTransformed[portalIndex])
+                {
+                    m_portalTransformed[portalIndex] = true;
+                    if (const auto& portal = m_model.GetPortals()[portalIndex]; portal && portal->IsActive())
+                    {
+                        vertices = portal->GetWorldVertices();
+                        for (Vector3& vertex : vertices)
+                        {
+                            vertex = m_modelToWorld * vertex;
+                        }
+                    }
+                }
+
+                return vertices;
             }
 
             void Traverse(const int32 groupIndex, const PortalFrustum& frustum, const bool viaPortal = false)
@@ -311,7 +315,7 @@ namespace mmo
                         continue;
                     }
 
-                    const std::vector<Vector3>& vertices = m_portalVertices[portalRef.portalIndex];
+                    const std::vector<Vector3>& vertices = GetPortalVertices(portalRef.portalIndex);
                     if (vertices.empty() || m_traversals >= MaxPortalTraversals)
                     {
                         continue;
@@ -339,9 +343,17 @@ namespace mmo
             std::vector<PortalFrustum>* m_exteriorFrustums;
             std::vector<bool> m_visible;
             std::vector<bool> m_onPath;
+            const Matrix4& m_modelToWorld;
             std::vector<std::vector<Vector3>> m_portalVertices;
+            std::vector<bool> m_portalTransformed;
             uint32 m_traversals = 0;
         };
+
+        /// Whether the eye can be in a group, see CollectVisiblePortalGroups.
+        bool IsRoom(const WorldModelGroup& group)
+        {
+            return group.IsInterior() || !group.GetContainmentVolumes().empty();
+        }
 
         /// Fills in what of the world outside the world models is in view, see PortalInteriorView::CanSee.
         void DescribeEnclosedView(const WorldModel& model, const Matrix4& modelToWorld, const std::vector<int32>& visibleGroups, PortalInteriorView& view)
@@ -377,6 +389,62 @@ namespace mmo
                 view.rooms.emplace_back(room.min - margin, room.max + margin);
             }
         }
+    }
+
+    bool IsInWorldModelRoom(const WorldModel& model, const Matrix4& modelToWorld, const Vector3& point)
+    {
+        const Vector3 localPoint = modelToWorld.Inverse() * point;
+        for (size_t i = 0; i < model.GetGroupCount(); ++i)
+        {
+            if (const WorldModelGroup* group = model.GetGroup(i); group && IsRoom(*group) && group->ContainsPoint(localPoint))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    WorldModelCullBounds GetWorldModelCullBounds(const WorldModel& model, const Matrix4& modelToWorld)
+    {
+        WorldModelCullBounds bounds;
+        bounds.model.SetNull();
+        bounds.rooms.SetNull();
+        for (size_t i = 0; i < model.GetGroupCount(); ++i)
+        {
+            const WorldModelGroup* group = model.GetGroup(i);
+            if (!group)
+            {
+                continue;
+            }
+
+            AABB box = group->GetBoundingBox();
+            for (const ContainmentVolume& volume : group->GetContainmentVolumes())
+            {
+                box.Combine(volume.boundingBox);
+            }
+
+            bounds.model.Combine(box);
+            if (IsRoom(*group))
+            {
+                bounds.rooms.Combine(box);
+            }
+        }
+
+        for (AABB* box : { &bounds.model, &bounds.rooms })
+        {
+            if (!box->IsNull())
+            {
+                box->Transform(modelToWorld);
+            }
+        }
+
+        return bounds;
+    }
+
+    bool IsWorldModelInView(const WorldModelCullBounds& bounds, const PortalFrustum& viewFrustum)
+    {
+        return bounds.model.IsNull() || bounds.model.Intersects(viewFrustum.origin) || viewFrustum.IsVisible(bounds.model);
     }
 
     void CollectVisiblePortalGroups(
@@ -418,7 +486,7 @@ namespace mmo
         for (size_t i = 0; i < groupCount; ++i)
         {
             const WorldModelGroup* group = model.GetGroup(i);
-            if (!group || (!group->IsInterior() && group->GetContainmentVolumes().empty()))
+            if (!group || !IsRoom(*group))
             {
                 continue;
             }

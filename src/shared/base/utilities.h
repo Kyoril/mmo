@@ -18,6 +18,7 @@
 
 #ifndef _MSC_VER
 #	define _stricmp(l,r) strcasecmp(l, r)
+#	define _strnicmp(l,r,n) strncasecmp(l, r, n)
 #endif
 
 namespace mmo

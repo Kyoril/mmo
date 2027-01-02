@@ -27,13 +27,18 @@ namespace mmo
 		virtual void PrepareRenderOperation(RenderOperation& operation) override;
 
 		/// @copydoc Renderable::GetSquaredViewDepth
+		/// @remark Measured to the middle of the bounds for merged world model parts, whose node is the origin of the
+		///         whole model.
 		[[nodiscard]] float GetSquaredViewDepth(const Camera& camera) const override;
 		
 		/// @copydoc Renderable::GetWorldTransform
 		const Matrix4& GetWorldTransform() const override;
 
 		/// @copydoc Renderable::GetMaterial
-		[[nodiscard]] MaterialPtr GetMaterial() const override { return m_material ? m_material : m_subMesh.GetMaterial(); }
+		[[nodiscard]] MaterialPtr GetMaterial() const override { return GetMaterialRef(); }
+
+		/// @brief The same material without counting another reference, for code that runs for every part in view.
+		[[nodiscard]] const MaterialPtr& GetMaterialRef() const { return m_material ? m_material : static_cast<const SubMesh&>(m_subMesh).GetMaterial(); }
 
 		/// @copydoc Renderable::GetCastsShadows
 		/// @remark Forwards to the owning Entity: shadow casting is a property of the whole object,
@@ -42,7 +47,8 @@ namespace mmo
 
 		/// @copydoc Renderable::IsExcludedFromDepthPrepass
 		/// @remark Skinned entities are left out as well: a figure consists of a dozen parts that each cost a
-		///         draw of their own, and it hides far too few pixels to win that back.
+		///         draw of their own, and it hides far too few pixels to win that back. So are the far parts and the
+		///         clutter of world models, see Scene::SetDepthPrepassDistance.
 		[[nodiscard]] bool IsExcludedFromDepthPrepass() const override;
 
 		/// @copydoc Renderable::GetOpacity
@@ -52,6 +58,9 @@ namespace mmo
 		/// @remark Skinned entities need their own bone matrices and translucent ones keep their order,
 		///         so both are always drawn on their own.
 		[[nodiscard]] const void* GetInstancingGeometry() const override;
+
+		/// @copydoc Renderable::GetJoinableIndices
+		[[nodiscard]] const IndexData* GetJoinableIndices() const override;
 
 		/// @copydoc Renderable::AppendInstances
 		void AppendInstances(std::vector<MeshInstanceData>& instances) const override;
@@ -75,8 +84,5 @@ namespace mmo
 		bool m_renderQueuePrioritySet { false };
 
 		MaterialPtr m_material;
-
-		mutable float m_cachedCameraDist { 0.0f };
-		mutable const Camera* m_cachedCamera { nullptr };
 	};
 }

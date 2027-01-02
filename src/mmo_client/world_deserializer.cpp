@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <limits>
 #include <map>
 #include <optional>
 #include <set>
@@ -131,6 +132,11 @@ namespace mmo
 
 	ClientWorldInstance::~ClientWorldInstance()
 	{
+		m_mergeWork.reset();
+		m_mergeQueue.stop();
+		m_mergeThread.join();
+		WorldModelInstance::SetMergeExecutor(nullptr);
+
 		// Ensure all entities are unloaded properly
 		for (auto it = m_entities.begin(); it != m_entities.end(); ++it)
 		{
@@ -172,6 +178,10 @@ namespace mmo
 		// Keep the merged geometry of world models that streamed out, so walking back into a town does
 		// not merge it again (GPU readbacks of every mesh included). The source meshes stay cached anyway.
 		WorldModelInstance::SetMergedGeometryRetention(256 * 1024 * 1024);
+
+		m_mergeWork = std::make_unique<asio::io_service::work>(m_mergeQueue);
+		m_mergeThread = std::thread([this]() { m_mergeQueue.run(); });
+		WorldModelInstance::SetMergeExecutor([this](std::function<void()> job) { m_mergeQueue.post(std::move(job)); });
 
 		LoadPlacementReach();
 	}
@@ -219,7 +229,11 @@ namespace mmo
 
 		PROFILE_SCOPE("Stream: LoadPageEntities");
 
-		auto files = AssetRegistry::ListFiles(baseFileName, ".wobj");
+		// The placements of this page may still be waiting for their removal, and would be taken for the new ones
+		RemovePlacements(std::numeric_limits<size_t>::max());
+
+		// With the slash, since the directory of page 1024 also starts the name of the one of page 10240
+		auto files = AssetRegistry::ListFiles(baseFileName + "/", ".wobj");
 
 		for (const auto& file : files)
 		{
@@ -268,65 +282,153 @@ namespace mmo
 		m_loadedPages.erase(pageIndex);
 		const std::vector<uint64> outOfReach = m_reachingPlacements.OnPageUnloaded(x, y);
 
-		// Unload regular entities
-		for (auto it = m_entities.begin(); it != m_entities.end();)
+		for (const auto& [uniqueId, placement] : m_entities)
 		{
-			if (it->second.pageIndex != pageIndex)
+			if (placement.pageIndex == pageIndex)
 			{
-				++it;
-				continue;
+				m_entityRemovals.push_back(uniqueId);
 			}
-
-			RemoveAmbientSounds(ambient_sound_owner::MapEntity, it->first);
-
-			Entity* entity = it->second.entity;
-			SceneNode* node = it->second.node;
-			entity->DetachFromParent();
-			m_scene.DestroyEntity(*entity);
-			m_scene.DestroySceneNode(*node);
-			it = m_entities.erase(it);
 		}
 
-		// Unload world models
-		for (auto it = m_worldModels.begin(); it != m_worldModels.end();)
+		for (const auto& [uniqueId, placement] : m_worldModels)
 		{
 			// A building that stands on other pages too stays as long as one of them is loaded
-			const bool unload = m_reachingPlacements.IsReaching(it->first, it->second.pageIndex) ?
-				std::find(outOfReach.begin(), outOfReach.end(), it->first) != outOfReach.end() :
-				it->second.pageIndex == pageIndex;
-			if (!unload)
+			const bool unload = m_reachingPlacements.IsReaching(uniqueId, placement.pageIndex) ?
+				std::find(outOfReach.begin(), outOfReach.end(), uniqueId) != outOfReach.end() :
+				placement.pageIndex == pageIndex;
+			if (unload)
 			{
-				++it;
-				continue;
+				m_worldModelRemovals.push_back(uniqueId);
 			}
-
-			if (m_reachingPlacements.IsReaching(it->first, it->second.pageIndex))
-			{
-				DLOG("Removed far-reaching world model " << it->first);
-			}
-
-			RemoveAmbientSounds(ambient_sound_owner::WorldModel, it->first);
-
-			if (it->second.instance)
-			{
-				it->second.instance->Destroy(m_scene);
-				it->second.instance->DetachFromParent();
-			}
-			if (it->second.node)
-			{
-				m_scene.DestroySceneNode(*it->second.node);
-			}
-			it = m_worldModels.erase(it);
 		}
+		PostRemovalStep();
 
 		if (m_foliage)
 		{
-			m_foliage->UnloadPage(pageIndex);
+			m_foliage->UnloadPage(pageIndex, false);
+			PostTreeCellStep();
 		}
+	}
+
+	void ClientWorldInstance::PostRemovalStep()
+	{
+		if (m_removalStepPosted || (m_entityRemovals.empty() && m_worldModelRemovals.empty()))
+		{
+			return;
+		}
+
+		m_removalStepPosted = true;
+		m_dispatcher.post([weak = weak_from_this()]()
+			{
+				const auto strong = weak.lock();
+				if (!strong)
+				{
+					return;
+				}
+
+				PROFILE_SCOPE("Stream: RemovePlacements");
+				constexpr size_t placementsPerStep = 4;
+				strong->m_removalStepPosted = false;
+				strong->RemovePlacements(placementsPerStep);
+				strong->PostRemovalStep();
+			});
+	}
+
+	bool ClientWorldInstance::RemovePlacements(const size_t maxCount)
+	{
+		for (size_t count = 0; count < maxCount; ++count)
+		{
+			if (!m_entityRemovals.empty())
+			{
+				const auto it = m_entities.find(m_entityRemovals.back());
+				m_entityRemovals.pop_back();
+				if (it == m_entities.end())
+				{
+					continue;
+				}
+
+				RemoveAmbientSounds(ambient_sound_owner::MapEntity, it->first);
+
+				Entity* entity = it->second.entity;
+				SceneNode* node = it->second.node;
+				entity->DetachFromParent();
+				m_scene.DestroyEntity(*entity);
+				m_scene.DestroySceneNode(*node);
+				m_entities.erase(it);
+			}
+			else if (!m_worldModelRemovals.empty())
+			{
+				const auto it = m_worldModels.find(m_worldModelRemovals.back());
+				m_worldModelRemovals.pop_back();
+				if (it == m_worldModels.end())
+				{
+					continue;
+				}
+
+				if (m_reachingPlacements.IsReaching(it->first, it->second.pageIndex))
+				{
+					DLOG("Removed far-reaching world model " << it->first);
+				}
+
+				RemoveAmbientSounds(ambient_sound_owner::WorldModel, it->first);
+
+				if (it->second.instance)
+				{
+					it->second.instance->Destroy(m_scene);
+					it->second.instance->DetachFromParent();
+				}
+				if (it->second.node)
+				{
+					m_scene.DestroySceneNode(*it->second.node);
+				}
+				m_worldModels.erase(it);
+
+				// A world model can have hundreds of parts, so it has a step of its own
+				count += 3;
+			}
+			else
+			{
+				break;
+			}
+		}
+
+		return !m_entityRemovals.empty() || !m_worldModelRemovals.empty();
+	}
+
+	void ClientWorldInstance::PostTreeCellStep()
+	{
+		if (m_treeCellStepPosted)
+		{
+			return;
+		}
+
+		m_treeCellStepPosted = true;
+		m_dispatcher.post([weak = weak_from_this()]()
+			{
+				const auto strong = weak.lock();
+				if (!strong)
+				{
+					return;
+				}
+
+				strong->m_treeCellStepPosted = false;
+				if (strong->m_foliage && strong->m_foliage->RebuildDirtyCells(1))
+				{
+					strong->PostTreeCellStep();
+					return;
+				}
+
+				// Only now a page counts as loaded: the loading screen waits for its trees
+				strong->m_pendingFoliageFiles -= strong->m_foliageFilesInCells;
+				strong->m_foliageFilesInCells = 0;
+			});
 	}
 
 	void ClientWorldInstance::UnloadAllEntities()
 	{
+		m_entityRemovals.clear();
+		m_worldModelRemovals.clear();
+
 		// Unload regular entities
 		for (auto it = m_entities.begin(); it != m_entities.end();)
 		{
@@ -645,6 +747,22 @@ namespace mmo
 			});
 	}
 
+	void ClientWorldInstance::PostPreparationStepAfterMerge(const std::shared_ptr<WorldModelPreparation>& preparation)
+	{
+		// The merge thread works in order, so this runs right after the merge. The preparation moves along: it must not
+		// end on that thread.
+		m_mergeQueue.post([weak = weak_from_this(), &dispatcher = m_dispatcher, preparation]() mutable
+			{
+				dispatcher.post([weak = std::move(weak), preparation = std::move(preparation)]()
+					{
+						if (const auto strong = weak.lock())
+						{
+							strong->ContinueWorldModelEntity(preparation);
+						}
+					});
+			});
+	}
+
 	void ClientWorldInstance::ContinueWorldModelEntity(const std::shared_ptr<WorldModelPreparation>& preparation)
 	{
 		PROFILE_SCOPE("Stream: WorldModel step");
@@ -733,10 +851,19 @@ namespace mmo
 			{
 				prep.clustersMerged = true;
 			}
-			else if (auto clusters = WorldModelInstance::PrewarmClusterGeometry(rootIt->second, 1))
+			else
 			{
-				prep.mergedGeometry.push_back(std::move(clusters));
-				prep.clustersMerged = true;
+				bool isWaiting = false;
+				if (auto clusters = WorldModelInstance::PrewarmClusterGeometry(rootIt->second, 1, &isWaiting))
+				{
+					prep.mergedGeometry.push_back(std::move(clusters));
+					prep.clustersMerged = true;
+				}
+				else if (isWaiting)
+				{
+					PostPreparationStepAfterMerge(preparation);
+					return;
+				}
 			}
 		}
 		else
@@ -833,10 +960,13 @@ namespace mmo
 		// The tree meshes, their materials and textures, read ahead of the main thread's cell rebuild.
 		AssetRegistry::PrefetchReferences(filename);
 
-		auto instances = std::make_shared<std::vector<FoliageInstance>>(loader.TakeInstances());
+		PostPageTreesStep(pageIndex, std::make_shared<const std::vector<FoliageInstance>>(loader.TakeInstances()), 0);
+	}
 
+	void ClientWorldInstance::PostPageTreesStep(const uint16 pageIndex, const std::shared_ptr<const std::vector<FoliageInstance>>& trees, const size_t first)
+	{
 		std::weak_ptr weak = weak_from_this();
-		m_dispatcher.post([weak, pageIndex, instances]()
+		m_dispatcher.post([weak, pageIndex, trees, first]()
 			{
 				const auto strong = weak.lock();
 				if (!strong)
@@ -844,17 +974,19 @@ namespace mmo
 					return;
 				}
 
-				--strong->m_pendingFoliageFiles;
-
 				if (!strong->m_foliage || !strong->m_loadedPages.contains(pageIndex))
 				{
+					--strong->m_pendingFoliageFiles;
 					return;
 				}
 
 				PROFILE_SCOPE("Stream: PageTrees");
 
-				for (const auto& source : *instances)
+				constexpr size_t treesPerStep = 256;
+				const size_t end = std::min(first + treesPerStep, trees->size());
+				for (size_t i = first; i < end; ++i)
 				{
+					const FoliageInstance& source = (*trees)[i];
 					InstancedFoliageInstance instance;
 					instance.uniqueId = source.uniqueId;
 					instance.meshName = source.meshName;
@@ -866,8 +998,15 @@ namespace mmo
 					strong->m_foliage->AddInstance(instance);
 				}
 
-				// Build the GPU buffers for the cells touched by this page on the main thread.
-				strong->m_foliage->RebuildDirtyCells();
+				if (end < trees->size())
+				{
+					strong->PostPageTreesStep(pageIndex, trees, end);
+					return;
+				}
+
+				// The GPU buffers of the cells touched by this page are built on the main thread, a cell per step.
+				++strong->m_foliageFilesInCells;
+				strong->PostTreeCellStep();
 			});
 	}
 

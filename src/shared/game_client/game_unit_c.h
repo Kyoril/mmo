@@ -1343,7 +1343,7 @@ namespace mmo
 		uint64 m_pendingDisplayRequest = 0;
 
 		/// @brief Appends the files of a display id's model which were never opened before.
-		/// @return false if the model was loaded before (or is unknown) and can be applied at once.
+		/// @return false if all of it was loaded before (or the model is unknown) and it can be applied at once.
 		bool CollectUnloadedModelFiles(uint32 displayId, std::vector<String>& outFiles) const;
 
 		/// @brief The sparkle of a body that can be looted, or null.

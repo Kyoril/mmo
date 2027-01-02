@@ -6,6 +6,7 @@
 #include "mesh.h"
 #include "world_model_merge.h"
 
+#include "base/non_copyable.h"
 #include "math/matrix4.h"
 
 #include <algorithm>
@@ -13,6 +14,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -81,16 +83,69 @@ namespace mmo
 	/// @return False when a buffer is missing or cannot be mapped.
 	bool ReadSubMeshGeometry(const SubMesh& subMesh, MeshMergeGeometry& out);
 
+	/// @brief Vertices up to which MergedGeometryPacker fills a vertex buffer. Small enough to create one between
+	///        two frames.
+	constexpr size_t MaxSharedBufferVertices = 128 * 1024;
+
+	/// @brief Where a bucket's geometry lies in the buffers it shares with others.
+	struct MergedGeometryRange
+	{
+		VertexBufferPtr vertexBuffer;
+		IndexBufferPtr indexBuffer;
+		uint32 vertexStart = 0;
+		size_t indexStart = 0;
+	};
+
+	/// @brief Puts the geometry of buckets one after another into shared vertex and index buffers.
+	/// @details What is next to each other in the same buffers, has the same material and the same transform is drawn
+	///          in one call (see InstanceBatcher). So buckets have to be added sorted by material, and within a
+	///          material in an order that keeps neighbours in the world together.
+	class MergedGeometryPacker final : public NonCopyable
+	{
+	public:
+		/// @param maxVertices Vertex budget of one buffer. A single bucket larger than it gets its own.
+		explicit MergedGeometryPacker(size_t maxVertices = MaxSharedBufferVertices);
+
+		/// @brief Adds a bucket, which must stay as it is until its buffers are created. Empty ones are left out.
+		void Add(const MeshMergeBucket& bucket);
+
+		/// @brief Creates the next pair of buffers.
+		/// @return False if there was nothing left to create.
+		bool CreateNextBuffers();
+
+		/// @brief Whether all buffers are created.
+		[[nodiscard]] bool IsDone() const { return m_next == m_buckets.size(); }
+
+		/// @brief Finds a bucket's place. Null before its buffers are created.
+		[[nodiscard]] const MergedGeometryRange* Find(const MeshMergeBucket& bucket) const;
+
+	private:
+		size_t m_maxVertices;
+		std::vector<const MeshMergeBucket*> m_buckets;
+		size_t m_next = 0;
+		std::unordered_map<const MeshMergeBucket*, MergedGeometryRange> m_ranges;
+	};
+
 	/// @brief Creates a mesh with one submesh per non-empty bucket, in the static mesh vertex layout.
 	/// @details Submeshes are named "m<index>" so their names are never empty. Index buffers are 16 bit
 	///          when the vertices allow it. The bounds cover every vertex.
 	/// @param name Name of the new (unmanaged) mesh.
 	/// @param buckets The geometry by material. Left unchanged.
 	/// @param viewDistance View distance of the submeshes; without it they are drawn as far as the mesh.
+	/// @param packer Shared buffers that hold the buckets; a bucket it does not know gets buffers of its own.
 	/// @return The mesh, or null when every bucket is empty.
-	MeshPtr CreateMergedMesh(const String& name, MeshMergeBuckets& buckets, const MeshMergeViewDistance& viewDistance = {});
+	MeshPtr CreateMergedMesh(const String& name, MeshMergeBuckets& buckets, const MeshMergeViewDistance& viewDistance = {}, const MergedGeometryPacker* packer = nullptr);
 
-	/// @brief Submesh geometry read back once per distinct submesh, however often it is placed.
+	/// @brief Joins the solid parts of a merged mesh into at most two shadow parts (one-sided and two-sided).
+	/// @details A shadow map needs only the positions, so parts that differ in nothing but the material need no
+	///          draws of their own there: a richly decorated house has hundreds of them. Cut-out and translucent
+	///          parts stay on their own.
+	/// @param mesh The mesh CreateMergedMesh made from the buckets.
+	/// @param buckets The same buckets.
+	void AddShadowSubMeshes(Mesh& mesh, const MeshMergeBuckets& buckets);
+
+	/// @brief Submesh geometry fetched once per distinct submesh, however often it is placed. It comes from the
+	///        mesh's file where there is one, as reading buffers back waits for the graphics device.
 	class MeshReadBackCache final
 	{
 	public:
@@ -99,6 +154,11 @@ namespace mmo
 		///        counts as unreadable. The check runs once, when the submesh is first read.
 		/// @return Null when the submesh cannot be read back (or fails the check).
 		const MeshMergeGeometry* Get(const Mesh& mesh, uint16 subMeshIndex, bool requireFinite = false);
+
+		/// @brief Reads all submeshes of a mesh from its file, unless they are there already. Works on any thread,
+		///        as it leaves the graphics device alone.
+		/// @return False if the mesh has no file that fits it, so Get would have to read its buffers back.
+		bool ReadFile(const Mesh& mesh);
 
 		/// @brief Drops every cached copy.
 		void Clear() { m_entries.clear(); }
@@ -112,6 +172,9 @@ namespace mmo
 			/// Every position is finite and every index refers to a vertex.
 			bool finite = false;
 		};
+
+		/// @brief Checks the geometry and files it.
+		const Entry& Store(const Mesh& mesh, uint16 subMeshIndex, std::unique_ptr<MeshMergeGeometry> geometry);
 
 		std::map<std::pair<const Mesh*, uint16>, Entry> m_entries;
 	};
@@ -147,6 +210,10 @@ namespace mmo
 		/// @return False when the transform is not finite or a submesh could not be read back (submeshes
 		///         merged before that stay merged).
 		bool Add(const Mesh& mesh, const Matrix4& transform, const std::vector<String>& materialOverrides = {});
+
+		/// @brief Like Add, with materials that are loaded already. Works on any thread if the cache has the mesh.
+		/// @param materialOverrides Material per submesh (by index); a missing or null entry keeps the submesh's own.
+		bool AddWithMaterials(const Mesh& mesh, const Matrix4& transform, const std::vector<MaterialPtr>& materialOverrides);
 
 		/// @brief The merged parts.
 		[[nodiscard]] std::vector<MeshMergeBuckets>& GetParts() { return m_parts; }

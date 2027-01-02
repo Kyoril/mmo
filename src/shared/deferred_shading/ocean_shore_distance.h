@@ -52,49 +52,58 @@ namespace mmo
 				distance[i] = shore ? 0.0f : infinity;
 			}
 
-			const int32 side = static_cast<int32>(texelsPerSide);
-			const auto at = [&](const int32 x, const int32 z) -> float&
+			// The mask is rebuilt whenever terrain streams in around the player, half a million texels at a time.
+			// So the rows go through without a check per texel: what comes from the row next to it can be
+			// done for many texels at once, and only what comes from the texel beside it goes step by step.
+			const size_t side = texelsPerSide;
+			const auto relaxFromRow = [&](float* row, const float* next)
 			{
-				return distance[static_cast<size_t>(z) * texelsPerSide + static_cast<size_t>(x)];
-			};
-			const auto relax = [&](float& target, const int32 x, const int32 z, const float cost)
-			{
-				if (x >= 0 && z >= 0 && x < side && z < side)
+				if (side == 1)
 				{
-					target = std::min(target, at(x, z) + cost);
+					row[0] = std::min(row[0], next[0] + straight);
+					return;
 				}
+
+				row[0] = std::min(row[0], std::min(next[0] + straight, next[1] + diagonal));
+				for (size_t x = 1; x + 1 < side; ++x)
+				{
+					row[x] = std::min(row[x], std::min(next[x] + straight, std::min(next[x - 1], next[x + 1]) + diagonal));
+				}
+				row[side - 1] = std::min(row[side - 1], std::min(next[side - 1] + straight, next[side - 2] + diagonal));
 			};
 
-			for (int32 z = 0; z < side; ++z)
+			for (size_t z = 0; z < side; ++z)
 			{
-				for (int32 x = 0; x < side; ++x)
+				float* row = &distance[z * side];
+				if (z > 0)
 				{
-					float& d = at(x, z);
-					relax(d, x - 1, z, straight);
-					relax(d, x, z - 1, straight);
-					relax(d, x - 1, z - 1, diagonal);
-					relax(d, x + 1, z - 1, diagonal);
+					relaxFromRow(row, row - side);
+				}
+				for (size_t x = 1; x < side; ++x)
+				{
+					row[x] = std::min(row[x], row[x - 1] + straight);
 				}
 			}
 
-			for (int32 z = side - 1; z >= 0; --z)
+			for (size_t z = side; z-- > 0;)
 			{
-				for (int32 x = side - 1; x >= 0; --x)
+				float* row = &distance[z * side];
+				if (z + 1 < side)
 				{
-					float& d = at(x, z);
-					relax(d, x + 1, z, straight);
-					relax(d, x, z + 1, straight);
-					relax(d, x + 1, z + 1, diagonal);
-					relax(d, x - 1, z + 1, diagonal);
+					relaxFromRow(row, row + side);
+				}
+				for (size_t x = side - 1; x-- > 0;)
+				{
+					row[x] = std::min(row[x], row[x + 1] + straight);
 				}
 			}
 
+			const float scale = texelSize / DistanceRange * 255.0f;
 			for (size_t i = 0; i < count; ++i)
 			{
-				const float metres = distance[i] * texelSize;
 				outRgba[i * 4] = rg[i * 2];
 				outRgba[i * 4 + 1] = rg[i * 2 + 1];
-				outRgba[i * 4 + 2] = static_cast<uint8>(std::lround(std::clamp(metres / DistanceRange, 0.0f, 1.0f) * 255.0f));
+				outRgba[i * 4 + 2] = static_cast<uint8>(static_cast<int32>(std::min(distance[i] * scale, 255.0f) + 0.5f));
 				outRgba[i * 4 + 3] = 255;
 			}
 		}

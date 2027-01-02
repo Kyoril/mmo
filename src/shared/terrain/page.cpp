@@ -442,8 +442,14 @@ namespace mmo
 			String pageBaseName = "Page_" + std::to_string(m_x) + "_" + std::to_string(m_z);
 			if (m_Tiles.empty())
 			{
+				// The names of the old tiles' textures are needed again
+				while (!ContinueUnload())
+				{
+				}
+
 				m_Tiles = TileGrid(constants::TilesPerPage, constants::TilesPerPage);
 				m_loadCursor = 0;
+				m_batchCursor = 0;
 
 				// Initialise the page bounding box to the full horizontal page extent so that each
 				// tile created below can be combined into it incrementally (instead of recombining the
@@ -456,6 +462,16 @@ namespace mmo
 			}
 
 			constexpr uint32 tileCount = constants::TilesPerPage * constants::TilesPerPage;
+
+			// Merge the tiles into quarter-page render batches when batch rendering is enabled (client), again one
+			// step per call. The tiles stay alive for collision/picking but stop rendering themselves.
+			constexpr uint32 quarterCount = 4;
+			if (m_loadCursor >= tileCount && m_terrain.IsBatchRenderingEnabled() && m_batchCursor < quarterCount)
+			{
+				CreateTerrainBatches(m_batchCursor % 2, m_batchCursor / 2);
+				++m_batchCursor;
+				return false;
+			}
 
 			// Create at most one tile per call (spreading the cost across frames), resuming from the
 			// cursor so we never rescan already-loaded tiles.
@@ -500,9 +516,9 @@ namespace mmo
 				break;
 			}
 
-			const bool allTilesLoaded = (m_loadCursor >= tileCount);
+			const bool isComplete = m_loadCursor >= tileCount && (!m_terrain.IsBatchRenderingEnabled() || m_batchCursor >= quarterCount);
 
-			if (allTilesLoaded)
+			if (isComplete)
 			{
 				m_loaded = true;
 
@@ -532,105 +548,103 @@ namespace mmo
 				// box is grown incrementally per tile (above), so no per-step full recombine is needed.
 				UpdateBoundingBox();
 
-				// Merge the tiles into quarter-page render batches when batch rendering is enabled
-				// (client). The tiles stay alive for collision/picking but stop rendering themselves.
-				if (m_terrain.IsBatchRenderingEnabled())
+				for (const auto& batch : m_batches)
 				{
-					CreateTerrainBatches();
+					m_pageNode->AttachObject(*batch);
 				}
 			}
 
 			return m_loaded;
 		}
 
-		void Page::CreateTerrainBatches()
+		void Page::CreateTerrainBatches(const uint32 quadX, const uint32 quadY)
 		{
 			PROFILE_SCOPE("Stream: CreateTerrainBatches");
-			ASSERT(m_loaded);
-			ASSERT(m_batches.empty());
+			ASSERT(!m_loaded);
 
 			constexpr uint32 tilesPerBatch = TerrainBatch::TilesPerBatchSide;
 			constexpr uint32 batchPixels = TerrainBatch::PixelsPerBatchSide;
 
 			const String pageBaseName = "PageBatch_" + std::to_string(m_x) + "_" + std::to_string(m_z);
 
-			for (uint32 quadY = 0; quadY < 2; ++quadY)
+			// Build the quadrant-wide coverage/splat texture from the page layer data. This
+			// replaces the member tiles' individual coverage textures for rendering purposes
+			// and mirrors their pixel-window layout (adjacent windows share a border pixel).
+			const String quadName = pageBaseName + "_" + std::to_string(quadX) + "_" + std::to_string(quadY);
+			ASSERT(quadName + "_Coverage" == GetBatchCoverageTextureName(quadX, quadY));
+
+			std::vector<uint32> buffer(batchPixels * batchPixels);
+
+			const size_t pixelStartX = static_cast<size_t>(quadX) * tilesPerBatch * (constants::PixelsPerTile - 1);
+			const size_t pixelStartY = static_cast<size_t>(quadY) * tilesPerBatch * (constants::PixelsPerTile - 1);
+
+			for (size_t x = 0; x < batchPixels; ++x)
 			{
-				for (uint32 quadX = 0; quadX < 2; ++quadX)
+				for (size_t y = 0; y < batchPixels; ++y)
 				{
-					// Build the quadrant-wide coverage/splat texture from the page layer data. This
-					// replaces the member tiles' individual coverage textures for rendering purposes
-					// and mirrors their pixel-window layout (adjacent windows share a border pixel).
-					const String quadName = pageBaseName + "_" + std::to_string(quadX) + "_" + std::to_string(quadY);
-					ASSERT(quadName + "_Coverage" == GetBatchCoverageTextureName(quadX, quadY));
-
-					std::vector<uint32> buffer(batchPixels * batchPixels);
-
-					const size_t pixelStartX = static_cast<size_t>(quadX) * tilesPerBatch * (constants::PixelsPerTile - 1);
-					const size_t pixelStartY = static_cast<size_t>(quadY) * tilesPerBatch * (constants::PixelsPerTile - 1);
-
-					for (size_t x = 0; x < batchPixels; ++x)
-					{
-						for (size_t y = 0; y < batchPixels; ++y)
-						{
-							buffer[y + x * batchPixels] = GetLayersAt(pixelStartX + x, pixelStartY + y);
-						}
-					}
-
-					TexturePtr coverage = TextureManager::Get().CreateManual(quadName + "_Coverage", batchPixels, batchPixels, R8G8B8A8, BufferUsage::StaticWriteOnly);
-					ASSERT(coverage);
-					coverage->LoadRaw(buffer.data(), batchPixels * batchPixels * 4);
-					coverage->SetTextureAddressMode(TextureAddressMode::Clamp);
-					coverage->SetFilter(TextureFilter::Anisotropic);
-
-					// Group the quadrant's tiles by base material — one batch (draw call) per group.
-					std::vector<std::pair<MaterialPtr, std::vector<Tile*>>> groups;
-					for (uint32 ty = 0; ty < tilesPerBatch; ++ty)
-					{
-						for (uint32 tx = 0; tx < tilesPerBatch; ++tx)
-						{
-							Tile* tile = GetTile(quadX * tilesPerBatch + tx, quadY * tilesPerBatch + ty);
-							ASSERT(tile);
-
-							MaterialPtr baseMaterial = tile->GetBaseMaterial();
-
-							auto groupIt = std::find_if(groups.begin(), groups.end(), [&baseMaterial](const auto& group)
-								{
-									return group.first == baseMaterial;
-								});
-							if (groupIt == groups.end())
-							{
-								groupIt = groups.emplace(groups.end(), baseMaterial, std::vector<Tile*>{});
-							}
-
-							groupIt->second.push_back(tile);
-						}
-					}
-
-					uint32 groupIndex = 0;
-					for (auto& [material, tiles] : groups)
-					{
-						auto batch = std::make_unique<TerrainBatch>(
-							quadName + "_" + std::to_string(groupIndex++),
-							*this, quadX, quadY, material, coverage, tiles);
-
-						// Batches render only — scene queries (picking, collision) keep going
-						// through the individual tiles.
-						batch->SetQueryFlags(0);
-						m_pageNode->AttachObject(*batch);
-
-						for (Tile* tile : tiles)
-						{
-							tile->SetExcludedFromRendering(true);
-						}
-
-						m_batches.push_back(std::move(batch));
-					}
+					buffer[y + x * batchPixels] = GetLayersAt(pixelStartX + x, pixelStartY + y);
 				}
+			}
+
+			TexturePtr coverage = TextureManager::Get().CreateManual(quadName + "_Coverage", batchPixels, batchPixels, R8G8B8A8, BufferUsage::StaticWriteOnly);
+			ASSERT(coverage);
+			coverage->LoadRaw(buffer.data(), batchPixels * batchPixels * 4);
+			coverage->SetTextureAddressMode(TextureAddressMode::Clamp);
+			coverage->SetFilter(TextureFilter::Anisotropic);
+
+			// Group the quadrant's tiles by base material — one batch (draw call) per group.
+			std::vector<std::pair<MaterialPtr, std::vector<Tile*>>> groups;
+			for (uint32 ty = 0; ty < tilesPerBatch; ++ty)
+			{
+				for (uint32 tx = 0; tx < tilesPerBatch; ++tx)
+				{
+					Tile* tile = GetTile(quadX * tilesPerBatch + tx, quadY * tilesPerBatch + ty);
+					ASSERT(tile);
+
+					MaterialPtr baseMaterial = tile->GetBaseMaterial();
+
+					auto groupIt = std::find_if(groups.begin(), groups.end(), [&baseMaterial](const auto& group)
+						{
+							return group.first == baseMaterial;
+						});
+					if (groupIt == groups.end())
+					{
+						groupIt = groups.emplace(groups.end(), baseMaterial, std::vector<Tile*>{});
+					}
+
+					groupIt->second.push_back(tile);
+				}
+			}
+
+			uint32 groupIndex = 0;
+			for (auto& [material, tiles] : groups)
+			{
+				auto batch = std::make_unique<TerrainBatch>(
+					quadName + "_" + std::to_string(groupIndex++),
+					*this, quadX, quadY, material, coverage, tiles);
+
+				// Batches render only — scene queries (picking, collision) keep going
+				// through the individual tiles.
+				batch->SetQueryFlags(0);
+
+				for (Tile* tile : tiles)
+				{
+					tile->SetExcludedFromRendering(true);
+				}
+
+				m_batches.push_back(std::move(batch));
 			}
 		}
 
 		void Page::Unload()
+		{
+			BeginUnload();
+			while (!ContinueUnload())
+			{
+			}
+		}
+
+		void Page::BeginUnload()
 		{
 			PROFILE_SCOPE("Stream: TerrainPage::Unload");
 			if (!m_loaded)
@@ -638,24 +652,14 @@ namespace mmo
 				m_unloadRequested = true;
 			}
 
-			// Destroy the merged render batches before the tiles they reference.
-			for (const auto& batch : m_batches)
+			for (auto& batch : m_batches)
 			{
 				batch->DetachFromParent();
+				m_retiredBatches.push_back(std::move(batch));
 			}
 			m_batches.clear();
 
-			// Their quadrant coverage textures are named manual textures, which the texture manager
-			// would otherwise keep forever (one set per page ever visited).
-			for (uint32 quadY = 0; quadY < 2; ++quadY)
-			{
-				for (uint32 quadX = 0; quadX < 2; ++quadX)
-				{
-					TextureManager::Get().ReleaseIfUnreferenced(GetBatchCoverageTextureName(quadX, quadY));
-				}
-			}
-
-			for (const auto &tile : m_Tiles)
+			for (auto& tile : m_Tiles)
 			{
 				if (!tile)
 				{
@@ -663,6 +667,7 @@ namespace mmo
 				}
 
 				tile->DetachFromParent();
+				m_retiredTiles.push_back(std::move(tile));
 			}
 
 			// Detach water render object so it is invisible while the page is unloaded
@@ -675,6 +680,33 @@ namespace mmo
 			m_Tiles.clear();
 		}
 
+		bool Page::ContinueUnload()
+		{
+			PROFILE_SCOPE("Stream: TerrainPage::ContinueUnload");
+
+			// The merged render batches go before the tiles they reference.
+			if (!m_retiredBatches.empty())
+			{
+				m_retiredBatches.clear();
+
+				// Their quadrant coverage textures are named manual textures, which the texture manager
+				// would otherwise keep forever (one set per page ever visited).
+				for (uint32 quadY = 0; quadY < 2; ++quadY)
+				{
+					for (uint32 quadX = 0; quadX < 2; ++quadX)
+					{
+						TextureManager::Get().ReleaseIfUnreferenced(GetBatchCoverageTextureName(quadX, quadY));
+					}
+				}
+
+				return m_retiredTiles.empty();
+			}
+
+			constexpr size_t tilesPerStep = 8;
+			m_retiredTiles.resize(m_retiredTiles.size() - std::min(tilesPerStep, m_retiredTiles.size()));
+			return m_retiredTiles.empty();
+		}
+
 		void Page::Destroy()
 		{
 			if (IsPreparing())
@@ -685,6 +717,10 @@ namespace mmo
 			if (IsLoaded())
 			{
 				Unload();
+			}
+
+			while (!ContinueUnload())
+			{
 			}
 
 			// Destroy the water render object (GPU resource) along with the page data

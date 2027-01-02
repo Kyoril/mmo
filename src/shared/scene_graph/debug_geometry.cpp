@@ -24,7 +24,7 @@ namespace mmo
         // Initially hidden
         m_debugNode->SetVisible(false);
 
-        m_renderConnection = m_debugObject->objectRendering.connect(this, &DebugGeometry::OnRendering);
+        m_renderConnection = m_debugObject->GetRenderingSignal().connect(this, &DebugGeometry::OnRendering);
     }
 
     DebugGeometry::~DebugGeometry()

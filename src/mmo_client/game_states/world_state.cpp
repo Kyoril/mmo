@@ -29,6 +29,7 @@
 #include <thread>
 
 #include "event_loop.h"
+#include "frame_pacing.h"
 #include "game_state_mgr.h"
 #include "console/console.h"
 #include "game_states/login_state.h"
@@ -692,6 +693,8 @@ namespace mmo
 		const AssetRegistry::PrefetchStats prefetchStats = AssetRegistry::GetPrefetchStats();
 		ILOG("Asset prefetch served " << prefetchStats.hits << " of " << prefetchStats.opens << " file opens in this world");
 		AssetRegistry::ClearPrefetched();
+		AssetRegistry::SetPrefetchConsumer(nullptr);
+		TextureManager::Get().ClearAhead();
 
 		m_workQueue.reset();
 		m_dispatcher.reset();
@@ -1487,12 +1490,18 @@ namespace mmo
 			// Streamed content is finished here one job at a time until the frame's budget is spent.
 			// Jobs are small steps (a terrain tile, one world model resource, ...), so a budget keeps a
 			// burst of them - crossing into a town - from piling into a single frame.
-			const double budgetMs = s_streamingBudgetVar ? std::max(0.0f, s_streamingBudgetVar->GetFloatValue()) : 4.0;
+			m_streamingBudget.EndFrame(deltaSeconds, FramePacing::GetLastCpuMilliseconds(), m_streamingMilliseconds, m_isStreamingWorkLeft);
+
+			const double budgetMs = m_streamingBudget.GetMilliseconds(s_streamingBudgetVar ? std::max(0.0f, s_streamingBudgetVar->GetFloatValue()) : 4.0);
 			const auto start = std::chrono::steady_clock::now();
+			m_streamingMilliseconds = 0.0;
+			m_isStreamingWorkLeft = false;
 			while (m_dispatcher.poll_one())
 			{
-				if (std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() >= budgetMs)
+				m_streamingMilliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+				if (m_streamingMilliseconds >= budgetMs)
 				{
+					m_isStreamingWorkLeft = true;
 					break;
 				}
 			}
@@ -2279,6 +2288,14 @@ namespace mmo
 		// WaitForWorldLoading spinning on a page whose finalization never ran.
 		m_dispatcherWork = std::make_unique<asio::io_service::work>(m_dispatcher);
 
+		if (GraphicsDevice::Get().CanCreateTexturesOnAnyThread())
+		{
+			AssetRegistry::SetPrefetchConsumer([](const std::string& filename, const std::shared_ptr<const std::string>& content)
+			{
+				return TextureManager::Get().CreateAhead(filename, content);
+			});
+		}
+
 		// Setup background loading thread
 		auto &workQueue = m_workQueue;
 		auto &dispatcher = m_dispatcher;
@@ -2933,7 +2950,7 @@ namespace mmo
 		m_cvarChangedSignals += s_terrainOcclusionCullingVar->Changed.connect(this, &WorldState::OnTerrainOcclusionCullingChanged);
 
 		// Read each frame in OnIdle, so no change handler is required.
-		s_streamingBudgetVar = ConsoleVarMgr::RegisterConsoleVar("StreamingBudgetMs", "Milliseconds per frame the main thread spends finishing streamed world content (terrain tiles, world models, entities, foliage). Content streams in over more frames when lower; at least one step runs every frame.", "4");
+		s_streamingBudgetVar = ConsoleVarMgr::RegisterConsoleVar("StreamingBudgetMs", "Most milliseconds per frame the main thread spends finishing streamed world content (terrain tiles, world models, entities, foliage). It is less if the frame would be too late for 60 fps; at least one step runs every frame.", "4");
 
 		s_terrainFarRadiusVar = ConsoleVarMgr::RegisterConsoleVar("TerrainFarRadius", "Radius in terrain pages (533 m each) of the baked low-resolution distant terrain around the camera. 0 disables it and restores the 1000 m view distance.", "4");
 
@@ -6211,7 +6228,15 @@ namespace mmo
 		// teleport puts the character into falling state: landing outside that square means
 		// dropping through terrain which is still streaming in. Load the destination behind the
 		// loading screen first, exactly like entering a world does.
-		if (TeleportNeedsWorldLoad(previousPosition, newPosition))
+		bool isTerrainLoaded = true;
+		if (m_worldInstance->HasTerrain())
+		{
+			const terrain::Page* page = m_worldInstance->GetTerrain()->GetPage(
+				static_cast<uint32>(GetTerrainPageIndex(newPosition.x)), static_cast<uint32>(GetTerrainPageIndex(newPosition.z)));
+			isTerrainLoaded = !page || page->IsLoaded();
+		}
+
+		if (TeleportNeedsWorldLoad(previousPosition, newPosition, isTerrainLoaded, m_worldInstance->GetPendingEntityLoadCount() > 0))
 		{
 			LoadingScreen::Show();
 			WaitForWorldLoading();
@@ -6309,7 +6334,8 @@ namespace mmo
 
 			if (!isAvailable)
 			{
-				page->Unload();
+				page->BeginUnload();
+				ContinuePageUnload(pos);
 			}
 		}
 	}
@@ -6400,6 +6426,24 @@ namespace mmo
 		{
 			camera.SetFarClipDistance(farClip);
 		}
+	}
+
+	void WorldState::ContinuePageUnload(const PagePosition pos)
+	{
+		const uint64 generation = m_worldGeneration;
+		m_dispatcher.post([this, pos, generation]()
+		{
+			if (generation != m_worldGeneration || !m_worldInstance || !m_worldInstance->HasTerrain())
+			{
+				return;
+			}
+
+			auto* page = m_worldInstance->GetTerrain()->GetPage(pos.x(), pos.y());
+			if (page && !page->ContinueUnload())
+			{
+				ContinuePageUnload(pos);
+			}
+		});
 	}
 
 	void WorldState::EnsurePageIsLoaded(PagePosition pos)

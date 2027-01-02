@@ -220,6 +220,19 @@ namespace mmo
 		return m_handle && ::GetForegroundWindow() == m_handle && !::IsIconic(m_handle);
 	}
 
+	bool RenderWindowD3D11::GetDisplayStatistics(uint32& outFrames, uint32& outRefreshes) const
+	{
+		DXGI_FRAME_STATISTICS statistics{};
+		if (!m_swapChain || FAILED(m_swapChain->GetFrameStatistics(&statistics)))
+		{
+			return false;
+		}
+
+		outFrames = statistics.PresentCount;
+		outRefreshes = statistics.PresentRefreshCount;
+		return true;
+	}
+
 	void RenderWindowD3D11::EnsureWindowClassCreated()
 	{
 		static bool s_windowClassCreated = false;

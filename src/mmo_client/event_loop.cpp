@@ -8,8 +8,8 @@
 #include "graphics/graphics_device.h"
 #include "log/default_log.h"
 
+#include <algorithm>
 #include <chrono>
-
 
 namespace mmo
 {
@@ -42,6 +42,11 @@ namespace mmo
 
 		auto& gx = GraphicsDevice::Get();
 		const auto gxWindow = gx.GetAutoCreatedWindow();
+
+		// What the display had shown at the last frame, for the profiler
+		uint32 shownFrames = 0;
+		uint32 refreshes = 0;
+		bool hasDisplayStatistics = false;
 
 		while (true)
 		{
@@ -77,6 +82,18 @@ namespace mmo
 				if (const double gpuMs = gx.GetLastFrameGpuTimeMs(); gpuMs >= 0.0)
 				{
 					profiler.SetCounter("GPU frame (ms)", gpuMs);
+				}
+
+				// With VSync this is what the player sees of slow frames
+				const uint32 lastShownFrames = shownFrames;
+				const uint32 lastRefreshes = refreshes;
+				const bool hadDisplayStatistics = hasDisplayStatistics;
+				hasDisplayStatistics = gxWindow->GetDisplayStatistics(shownFrames, refreshes);
+				if (hasDisplayStatistics && hadDisplayStatistics)
+				{
+					profiler.SetCounter("Display refreshes", static_cast<double>(refreshes - lastRefreshes));
+					profiler.SetCounter("Display refreshes without a new frame",
+						std::max(0.0, static_cast<double>(refreshes - lastRefreshes) - static_cast<double>(shownFrames - lastShownFrames)));
 				}
 			}
 

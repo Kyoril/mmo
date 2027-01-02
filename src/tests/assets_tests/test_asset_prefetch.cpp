@@ -176,3 +176,46 @@ TEST_CASE_METHOD(PrefetchFixture, "Prefetching reports the files it read", "[ass
 	AssetRegistry::PrefetchReferences("Entities/1.wobj", &prefetched);
 	CHECK(prefetched.empty());
 }
+
+TEST_CASE_METHOD(PrefetchFixture, "A consumer can take files that are read ahead", "[asset_prefetch]")
+{
+	std::vector<std::string> taken;
+	AssetRegistry::SetPrefetchConsumer([&taken](const std::string& filename, const std::shared_ptr<const std::string>& content)
+	{
+		if (!filename.ends_with(".htex"))
+		{
+			return false;
+		}
+
+		taken.push_back(filename + "=" + *content);
+		return true;
+	});
+
+	AssetRegistry::PrefetchReferences("Entities/1.wobj");
+	REQUIRE(taken.size() == 1);
+	CHECK(taken.front() == "Textures/Rock.htex=texture");
+
+	// It is not read again while it waits for its use, nor after that
+	AssetRegistry::Prefetch("Textures/Rock.htex");
+	CHECK(taken.size() == 1);
+	CHECK_FALSE(AssetRegistry::WasOpened("Textures/Rock.htex"));
+
+	SECTION("The result is used")
+	{
+		AssetRegistry::MarkOpened("Textures\\Rock.htex");
+		CHECK(AssetRegistry::WasOpened("Textures/Rock.htex"));
+		AssetRegistry::Prefetch("Textures/Rock.htex");
+		CHECK(taken.size() == 1);
+	}
+
+	SECTION("Who opens the file instead still gets its content")
+	{
+		CHECK(Read("Textures/Rock.htex") == "texture");
+	}
+
+	// What it did not take stays in memory
+	RemoveFromDisk("Models/Rock.hmat");
+	CHECK(Read("Models/Rock.hmat") == "material" + Prefixed("Textures/Rock.htex"));
+
+	AssetRegistry::SetPrefetchConsumer(nullptr);
+}

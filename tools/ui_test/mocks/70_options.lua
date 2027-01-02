@@ -19,7 +19,7 @@ function GetKeyBindings() return {} end
 for name, value in pairs({
 	gxMonitor = "0", gxWindow = "0", gxResolution = "2560x1440", gxRenderScale = "1.0", gxUpscaleFilter = "3",
 	gxVSync = "1", gxMaxFpsEnabled = "0", gxMaxFps = "144", gxMaxFpsBkEnabled = "1", gxMaxFpsBk = "30",
-	gxTargetFpsEnabled = "0", gxTargetFps = "60", gxQuality = "2", SoundEnabled = "1", MasterVolume = "1.0",
+	gxTargetFpsEnabled = "1", gxTargetFps = "60", gxQuality = "2", SoundEnabled = "1", MasterVolume = "1.0",
 	ShowTargetOfTarget = "1",
 }) do
 	UiTest.data.cvars[name] = value

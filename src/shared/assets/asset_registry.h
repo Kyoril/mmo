@@ -5,6 +5,8 @@
 #include "base/non_copyable.h"
 #include "base/filesystem.h"
 
+#include <chrono>
+#include <functional>
 #include <memory>
 #include <istream>
 #include <mutex>
@@ -62,6 +64,19 @@ namespace mmo
 
 		/// @brief Determines whether a file was opened before, so whatever loaded it likely still holds it.
 		static bool WasOpened(const std::string& filename);
+
+		/// @brief Makes something of a file that was read ahead, on the thread that read it.
+		/// @return True if the content is no longer needed. Whoever uses the result says so with MarkOpened.
+		using PrefetchConsumer = std::function<bool(const std::string& filename, const std::shared_ptr<const std::string>& content)>;
+
+		/// @brief Sets who gets the files that are read ahead (null: nobody). Not while another thread prefetches.
+		static void SetPrefetchConsumer(PrefetchConsumer consumer);
+
+		/// @brief Says that a file which a PrefetchConsumer took is in use now, as if it had been opened.
+		static void MarkOpened(const std::string& filename);
+
+		/// How long something read ahead is kept for its first use.
+		static constexpr std::chrono::seconds PrefetchLifetime{ 180 };
 
 		/// @brief Counts of OpenFile calls since the last ClearPrefetched.
 		struct PrefetchStats

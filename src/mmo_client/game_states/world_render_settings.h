@@ -60,6 +60,8 @@ namespace mmo
 
 		void ApplyDepthPrepass(DeferredRenderer &renderer) const;
 
+		void ApplyLightTiles(DeferredRenderer &renderer) const;
+
 		void ApplySsaoEnabled(DeferredRenderer &renderer) const;
 
 		void ApplySsaoQuality(DeferredRenderer &renderer) const;
@@ -103,6 +105,7 @@ namespace mmo
 		ConsoleVar *m_shadowTemporal = nullptr;
 		ConsoleVar *m_shadowLightStep = nullptr;
 		ConsoleVar *m_depthPrepass = nullptr;
+		ConsoleVar *m_lightTiles = nullptr;
 
 		ConsoleVar *m_ssao = nullptr;
 		ConsoleVar *m_ssaoQuality = nullptr;

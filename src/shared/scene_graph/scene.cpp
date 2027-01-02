@@ -28,7 +28,10 @@
 namespace mmo
 {
 	bool Scene::s_drawMerging = true;
+	bool Scene::s_occlusionCulling = false;
 	bool Scene::s_figureShadowMerging = true;
+	bool Scene::s_modelShadowMerging = true;
+	float Scene::s_depthPrepassDistance = 0.0f;
 
 	void SceneQueuedRenderableVisitor::Visit(RenderablePass& rp)
 	{
@@ -94,7 +97,6 @@ namespace mmo
 		m_debugGeometry.reset();
 
 		m_cameras.clear();
-		m_camVisibleObjectsMap.clear();
 		m_entities.clear();
 		m_manualRenderObjects.clear();
 		m_lights.clear();
@@ -127,7 +129,6 @@ namespace mmo
 			m_cameras.emplace(Cameras::value_type(name, std::move(camera)));
 
 		auto* cam = insertedCamIt.first->second.get();
-		m_camVisibleObjectsMap[cam] = VisibleObjectsBoundsInfo();
 
 		return cam;
 	}
@@ -141,7 +142,6 @@ namespace mmo
 	{
 		if (const auto cameraIt = m_cameras.find(name); cameraIt != m_cameras.end())
 		{
-			m_camVisibleObjectsMap.erase(cameraIt->second.get());
 			m_cameras.erase(cameraIt);
 		}
 	}
@@ -399,12 +399,13 @@ namespace mmo
 		{
 			PROFILE_SCOPE("World models: culling");
 
+			const PortalFrustum cameraFrustum = PortalFrustum::FromCamera(camera);
 			PortalInteriorView& interiorView = m_interiorView;
 			WorldModelInstance* interiorOwner = nullptr;
 			m_interiorViewCamera = nullptr;
 			for (auto* wmi : m_worldModelInstances)
 			{
-				if (wmi && wmi->DetectInteriorView(camera, interiorView))
+				if (wmi && wmi->DetectInteriorView(cameraFrustum, interiorView))
 				{
 					interiorOwner = wmi;
 					m_interiorViewCamera = &camera;
@@ -416,19 +417,17 @@ namespace mmo
 			{
 				if (wmi)
 				{
-					wmi->UpdatePortalCulling(camera, (interiorOwner && wmi != interiorOwner) ? &interiorView : nullptr);
+					wmi->UpdatePortalCulling(camera, cameraFrustum, (interiorOwner && wmi != interiorOwner) ? &interiorView : nullptr);
 				}
 			}
 		}
 
-		const auto visibleObjectsIt = m_camVisibleObjectsMap.find(&camera);
-		ASSERT(visibleObjectsIt != m_camVisibleObjectsMap.end());
-		visibleObjectsIt->second.Reset();
-
 		// Out of enclosed rooms nothing of the world is seen but what the doors show. A shadow camera is not
 		// limited: what it does not draw would let the sun into the rooms.
 		GetRenderQueue().SetInteriorView(onlyShadowCasters ? nullptr : GetEnclosedView(camera));
-		FindVisibleObjects(camera, visibleObjectsIt->second, onlyShadowCasters);
+		GetRenderQueue().SetOcclusionCulling(&camera == m_occlusionCamera && !onlyShadowCasters);
+		FindVisibleObjects(camera, onlyShadowCasters);
+		GetRenderQueue().SetOcclusionCulling(false);
 		GetRenderQueue().SetInteriorView(nullptr);
 
 		// Effects and ribbons are drawn by a forward pass after the lighting, never into a shadow map.
@@ -436,6 +435,29 @@ namespace mmo
 		{
 			QueueEffects(camera);
 		}
+	}
+
+	void Scene::BeginOcclusionCulling(const Camera& camera)
+	{
+		// Frozen culling shows from outside what was visible
+		if (!s_occlusionCulling || m_frozen)
+		{
+			return;
+		}
+
+		m_occlusionCamera = &camera;
+		m_occlusionCuller.BeginView(camera.GetDerivedPosition());
+	}
+
+	void Scene::EndOcclusionCulling(const Camera& camera)
+	{
+		if (m_occlusionCamera != &camera)
+		{
+			return;
+		}
+
+		m_occlusionCuller.Test(GraphicsDevice::Get(), camera);
+		m_occlusionCamera = nullptr;
 	}
 
 	void Scene::UpdateSceneGraph()
@@ -907,11 +929,11 @@ namespace mmo
 		renderQueue.Clear();
 	}
 
-	void Scene::FindVisibleObjects(Camera& camera, VisibleObjectsBoundsInfo& visibleObjectBounds, bool onlyShadowCasters)
+	void Scene::FindVisibleObjects(Camera& camera, bool onlyShadowCasters)
 	{
 		PROFILE_SCOPE("FindVisibleObjects");
 
-		GetRootSceneNode().FindVisibleObjects(camera, GetRenderQueue(), visibleObjectBounds, true, onlyShadowCasters);
+		GetRootSceneNode().FindVisibleObjects(camera, GetRenderQueue(), true, onlyShadowCasters);
 	}
 
 	void Scene::RenderObjects(const QueuedRenderableCollection& objects)
@@ -948,9 +970,12 @@ namespace mmo
 			}
 			else
 			{
-				RenderSingleObject(first, objects.GetGroupId());
+				RenderSingleObject(first, objects.GetGroupId(), run.joinedIndexCount);
 			}
 		}
+
+		// Holds on to no buffer of geometry that may be gone by the next frame
+		m_joinedIndices.indexBuffer.reset();
 	}
 
 	bool Scene::UploadMergedInstances()
@@ -1093,24 +1118,9 @@ namespace mmo
 		{
 			PROFILE_SCOPE("ShadowCasters: queue build");
 
-			// Mirror RenderQueue::ProcessVisibleObject's per-camera state (LOD / rendering-disabled)
-			// so shadow visibility matches the previous per-cascade Scene::Render path exactly.
-			// This must stay on the main thread: SetCurrentCamera emits the objectRendering signal.
-			for (MovableObject* caster : casters)
-			{
-				caster->SetCurrentCamera(cascadeCamera);
-
-				// No rendering-distance cut-off for shadow casters: the cascade frustum already bounds what
-				// can shade the cascade (CascadedShadowConfig::GetLightwardReach), and a cut-off measured from
-				// any moving camera sweeps through the forest as the player walks, so a low sun's shafts popped
-				// in and out with every step (worse from the cascade camera, which sits hundreds of metres
-				// toward the sun).
-				caster->ClearRenderingDistanceCull();
-			}
-
 			// Snapshot the cascade frustum on the main thread: Camera::IsVisible is NOT a
-			// const read (its recalc latch never clears, so it rewrites the view/projection
-			// matrices on every call), which makes it unusable from workers.
+			// const read (it may rewrite the view and projection matrices first), which makes
+			// it unusable from workers.
 			// CachedFrustumPlanes::IsVisible replicates its semantics against an immutable copy.
 			const CachedFrustumPlanes cachedFrustum(cascadeCamera);
 
@@ -1120,17 +1130,12 @@ namespace mmo
 			// are acceptable for shadow culling. Every caster appears once, so the per-caster
 			// flag writes are disjoint.
 			std::vector<uint8> casterVisible(casters.size(), 0);
-			TaskSystem::Get().ParallelFor(casters.size(), 32,
+			TaskSystem::Get().ParallelFor(casters.size(), 1024,
 				[&casters, &casterVisible, &cachedFrustum, minCasterWorldRadius](const size_t begin, const size_t end)
 			{
 				for (size_t i = begin; i < end; ++i)
 				{
 					const MovableObject* caster = casters[i];
-
-					if (!caster->IsVisible() || !caster->IsCastingShadows())
-					{
-						continue;
-					}
 
 					const AABB& worldBounds = caster->GetWorldBoundingBox(false);
 
@@ -1157,17 +1162,37 @@ namespace mmo
 			// the batched animation pass) — main thread only.
 			const std::vector<String>& hidden = RenderDebugFilter::hiddenInShadows;
 			queue.SetMergingFigureParts(s_figureShadowMerging);
+			queue.SetJoiningModelShadows(s_modelShadowMerging);
 			queue.SetQueueingShadowCasters(true);
 			for (size_t i = 0; i < casters.size(); ++i)
 			{
-				if (casterVisible[i] && (hidden.empty() || !RenderDebugFilter::Contains(hidden, casters[i]->GetMovableType())))
+				if (!casterVisible[i])
 				{
-					casters[i]->PopulateRenderQueue(queue);
+					continue;
+				}
+
+				// The camera as in RenderQueue::ProcessVisibleObject, only for what the cascade sees. On the main
+				// thread, since SetCurrentCamera emits the rendering signal.
+				MovableObject& caster = *casters[i];
+				caster.SetCurrentCamera(cascadeCamera);
+
+				// No rendering-distance cut-off for shadow casters: the cascade frustum already bounds what
+				// can shade the cascade (CascadedShadowConfig::GetLightwardReach), and a cut-off measured from
+				// any moving camera sweeps through the forest as the player walks, so a low sun's shafts popped
+				// in and out with every step (worse from the cascade camera, which sits hundreds of metres
+				// toward the sun).
+				caster.ClearRenderingDistanceCull();
+
+				if (caster.IsVisible() && caster.IsCastingShadows() &&
+					(hidden.empty() || !RenderDebugFilter::Contains(hidden, caster.GetMovableType())))
+				{
+					caster.PopulateRenderQueue(queue);
 				}
 			}
 
 			// The view passes share the queue and need every part with its own material
 			queue.SetMergingFigureParts(false);
+			queue.SetJoiningModelShadows(false);
 			queue.SetQueueingShadowCasters(false);
 		}
 
@@ -1253,7 +1278,7 @@ namespace mmo
 		}
 	}
 
-	void Scene::RenderSingleObject(Renderable& renderable, uint32 groupId)
+	void Scene::RenderSingleObject(Renderable& renderable, uint32 groupId, const size_t joinedIndexCount)
 	{
 		if (IsLeftOutOfPass(renderable))
 		{
@@ -1275,6 +1300,15 @@ namespace mmo
 		op.Reset(groupId);
 		renderable.PrepareRenderOperation(op);
 		op.pixelShaderType = m_pixelShaderType;
+
+		if (joinedIndexCount > 0)
+		{
+			ASSERT(op.indexData);
+			m_joinedIndices.indexBuffer = op.indexData->indexBuffer;
+			m_joinedIndices.indexStart = op.indexData->indexStart;
+			m_joinedIndices.indexCount = joinedIndexCount;
+			op.indexData = &m_joinedIndices;
+		}
 
 		if (op.vertexData == nullptr || op.vertexData->vertexCount == 0)
 		{

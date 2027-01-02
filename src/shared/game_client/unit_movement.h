@@ -527,10 +527,10 @@ namespace mmo
 		bool CorrectRemoteGroundHeight(float maxCorrectionDistance = 5.0f, std::optional<float> referenceHeight = std::nullopt);
 
 		/// @brief CorrectGroundHeight for a unit standing still (idle NPCs).
-		/// While the node sits exactly where the previous successful correction put it, the scene
-		/// query is skipped and only re-run every IdleGroundRecheckInterval seconds, so ground that
-		/// changes underneath (a page streaming in, a door closing) is still picked up. Any
-		/// movement, or a failed search, falls back to a correction on every call.
+		/// While the node sits exactly where the previous correction left it, the scene query is
+		/// skipped and only re-run twice a second, so ground that changes underneath (a page
+		/// streaming in, a door closing) is still picked up. After a search that found no ground
+		/// it is re-run ten times a second. Any movement leads to a correction right away.
 		/// @param deltaTime Seconds since the previous call.
 		/// @param referenceHeight Server-authoritative height of the unit, see CorrectGroundHeight.
 		///        Lets a unit that dropped below a floor which streamed in later climb back onto it.
@@ -1004,10 +1004,13 @@ namespace mmo
 		/// The velocity of the moved unit.
 		Vector3 m_velocity = Vector3::Zero;
 
-		/// Where the last successful CorrectIdleGroundHeight left the unit's node.
+		/// Where the last CorrectIdleGroundHeight left the unit's node.
 		Vector3 m_idleGroundPosition = Vector3::Zero;
 
-		/// Whether m_idleGroundPosition holds a grounded position that can be reused.
+		/// Whether CorrectIdleGroundHeight has run, so that m_idleGroundPosition is set.
+		bool m_idleGroundChecked = false;
+
+		/// Whether the last CorrectIdleGroundHeight found ground.
 		bool m_idleGroundValid = false;
 
 		/// Seconds until an unmoved idle unit re-validates its ground height.

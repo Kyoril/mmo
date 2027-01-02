@@ -4,6 +4,8 @@
 #include "movable_object.h"
 #include "octree_scene.h"
 
+#include <algorithm>
+
 namespace mmo
 {
 	OctreeNode::OctreeNode(Scene& creator)
@@ -73,15 +75,13 @@ namespace mmo
 	}
 
 
-	void OctreeNode::AddToRenderQueue(Camera& camera, RenderQueue& renderQueue, VisibleObjectsBoundsInfo& boundsInfo, bool onlyShadowCasters)
+	void OctreeNode::AddToRenderQueue(Camera& camera, RenderQueue& renderQueue, const bool onlyShadowCasters, const bool isInside)
 	{
-		auto mit = m_objectsByName.begin();
-		while (mit != m_objectsByName.end())
+		// A single object has the bounds of the node, of which the caller knows that they are in view
+		const bool isInView = isInside || m_objectsByIndex.size() == 1;
+		for (MovableObject* object : m_objectsByIndex)
 		{
-			MovableObject* mo = mit->second;
-			renderQueue.ProcessVisibleObject(*mo, camera, boundsInfo, onlyShadowCasters);
-
-			++mit;
+			renderQueue.ProcessVisibleObject(*object, camera, onlyShadowCasters, isInView);
 		}
 	}
 
@@ -89,6 +89,7 @@ namespace mmo
 	{
 		m_worldAABB.SetNull();
 		m_localBounds.SetNull();
+		m_hasDrawnObjects = std::any_of(m_objectsByIndex.begin(), m_objectsByIndex.end(), [](const MovableObject* object) { return object->IsDrawn(); });
 
 		// Update bounds from own attached objects
 		auto i = m_objectsByName.begin();

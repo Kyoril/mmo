@@ -33,6 +33,9 @@ namespace mmo
 		friend class PixelShaderD3D11;
 		friend class ComputeShaderD3D11;
 		friend class VertexDeclarationD3D11;
+		friend class VertexBufferD3D11;
+		friend class IndexBufferD3D11;
+		friend class ConstantBufferD3D11;
 
 	public:
 		GraphicsDeviceD3D11();
@@ -98,6 +101,8 @@ namespace mmo
 
 		void SetTransformMatrix(TransformType type, Matrix4 const& matrix) override;
 
+		[[nodiscard]] bool CanCreateTexturesOnAnyThread() const override;
+
 		TexturePtr CreateTexture(uint16 width = 0, uint16 height = 0, BufferUsage usage = BufferUsage::Static) override;
 
 		void BindTexture(TexturePtr texture, ShaderType shader, uint32 slot) override;
@@ -139,8 +144,6 @@ namespace mmo
 		std::unique_ptr<ShaderCompiler> CreateShaderCompiler() override;
 
 		VertexDeclaration* CreateVertexDeclaration() override;
-
-		void DestroyVertexDeclaration(VertexDeclaration& declaration) override;
 
 		void FlushCommands() override;
 
@@ -271,6 +274,14 @@ namespace mmo
 		/// @brief Uploads the per-object constant buffer (world matrix, register b0).
 		void UpdateObjectMatrixBuffer();
 
+		/// Forgets which vertex and index buffers are bound.
+		void InvalidateBoundBuffers();
+
+		/// @brief Binds a constant buffer to the pixel shader unless it is bound there already.
+		/// @remark Every draw of a scene names the same camera buffer. All binds to the pixel shader have to come
+		///         through here, or the cache goes wrong.
+		void BindPixelConstantBuffer(uint32 slot, ID3D11Buffer* buffer);
+
 		/// @brief Uploads the per-view constant buffer (view/proj + inverses, register b12).
 		void UpdateViewMatrixBuffer();
 
@@ -400,10 +411,18 @@ namespace mmo
 		/// Last pixel shader type used with the last bound material.
 		PixelShaderType m_lastBoundPixelShaderType { PixelShaderType::Forward };
 
-		/// Cache for vertex declaration -> hasBlendIndices to avoid linear search per draw call.
-		std::unordered_map<VertexDeclaration*, bool> m_blendIndicesCache;
-
 		ID3D11InputLayout* m_lastInputLayout{ nullptr };
+
+		/// Slots of vertex buffers whose binding is remembered, so that consecutive draws from the same buffers (parts
+		/// of a mesh, and the same mesh in another pass) do not bind them again.
+		static constexpr uint16 CachedVertexBufferSlots = 4;
+
+		/// The bound vertex and index buffers. The context holds a reference to what is bound, so a pointer in here
+		/// cannot belong to a newer buffer at the same address. Invalidated along with m_lastInputLayout.
+		ID3D11Buffer* m_lastVertexBuffers[CachedVertexBufferSlots]{};
+		uint32 m_lastVertexStrides[CachedVertexBufferSlots]{};
+		ID3D11Buffer* m_lastIndexBuffer{ nullptr };
+		ID3D11Buffer* m_lastPixelConstantBuffers[8]{};
 
 		/// Last raw D3D buffer bound to the reserved global-shader-parameter slot. The global param
 		/// buffer only changes when a global changes, so we skip the per-draw PSSetConstantBuffers when

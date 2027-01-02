@@ -12,6 +12,7 @@
 #include "base/non_copyable.h"
 #include "base/typedefs.h"
 #include "graphics/shader_types.h"
+#include "graphics/vertex_index_data.h"
 #include "atmosphere_settings.h"
 #include "scene_graph/wind_state.h"
 
@@ -20,6 +21,7 @@
 #include "light.h"
 #include "manual_render_object.h"
 #include "movable_object.h"
+#include "occlusion_culling.h"
 #include "particle_emitter.h"
 #include "ribbon_trail.h"
 #include "scene_node.h"
@@ -503,7 +505,27 @@ namespace mmo
 		void ProcessPendingAnimationUpdates();
 
 	public:
-		void RenderSingleObject(Renderable& renderable, uint32 groupId);
+		/// @brief Switches leaving out what is hidden behind something else, for all scenes. Off by default. See
+		///        OcclusionCuller.
+		static void SetOcclusionCullingEnabled(const bool enabled) { s_occlusionCulling = enabled; }
+
+		/// @brief Gets what decides which parts of the scene are hidden behind others.
+		[[nodiscard]] OcclusionCuller& GetOcclusionCuller() { return m_occlusionCuller; }
+
+		/// @brief Leaves out what was hidden in the last frames when the scene is rendered with this camera, until
+		///        EndOcclusionCulling. Only for the one camera that the player looks through.
+		void BeginOcclusionCulling(const Camera& camera);
+
+		/// @brief Tests what is hidden behind the depth buffer that is bound, for the next frames. Call it after all
+		///        solid objects are drawn.
+		void EndOcclusionCulling(const Camera& camera);
+
+		/// @brief Draws a renderable with the shader type of the current pass.
+		/// @param renderable The renderable.
+		/// @param groupId The render queue group it belongs to.
+		/// @param joinedIndexCount If not 0, the number of indices to draw from the renderable's first one on, which
+		///        covers the renderables behind it as well (see InstancedDrawRun::joinedIndexCount).
+		void RenderSingleObject(Renderable& renderable, uint32 groupId, size_t joinedIndexCount = 0);
 
 		/// @brief Enables or disables merging equal static meshes of a pass into instanced draws.
 		/// @remark On by default, see InstanceBatcher. The switch exists for A/B measurements.
@@ -518,6 +540,21 @@ namespace mmo
 
 		/// @brief Returns whether the opaque parts of a figure are drawn into shadow maps in one call.
 		[[nodiscard]] static bool IsFigureShadowMergingEnabled() { return s_figureShadowMerging; }
+
+		/// @brief Enables or disables drawing the solid parts of a world model into shadow maps in one call.
+		/// @remark On by default, see AddShadowSubMeshes. The switch exists for A/B measurements.
+		static void SetModelShadowMergingEnabled(const bool enabled) { s_modelShadowMerging = enabled; }
+
+		/// @brief Sets up to which distance the merged parts of world models are drawn into the depth pre-pass.
+		/// @details The pre-pass draws everything twice to save the pixels hidden behind something. What is far away
+		///          or small hides few pixels, but a town has thousands of such parts and millions of triangles in
+		///          them. They are still tested against the depth of what is near.
+		/// @param distance The distance in world units, beyond which (and for clutter at any distance) the parts are
+		///        left out. 0 = the pre-pass draws everything.
+		static void SetDepthPrepassDistance(const float distance) { s_depthPrepassDistance = distance; }
+
+		/// @brief Gets the distance set by SetDepthPrepassDistance.
+		[[nodiscard]] static float GetDepthPrepassDistance() { return s_depthPrepassDistance; }
 
 		/// @brief Gathers every shadow-casting movable object whose world bounding box intersects the
 		///        given world-space region, in a single traversal. The cascaded shadow renderer calls
@@ -745,7 +782,7 @@ namespace mmo
 
 		void PrepareRenderQueue();
 
-		virtual void FindVisibleObjects(Camera& camera, VisibleObjectsBoundsInfo& visibleObjectBounds, bool onlyShadowCasters);
+		virtual void FindVisibleObjects(Camera& camera, bool onlyShadowCasters);
 
 		void RenderObjects(const QueuedRenderableCollection& objects);
 
@@ -815,11 +852,22 @@ namespace mmo
 		/// capacity instead of reallocating every draw. Single-threaded submission only.
 		RenderOperation m_renderOp{ 0u };
 
+		/// The indices of a draw that covers several renderables. Only filled while RenderObjects runs.
+		IndexData m_joinedIndices;
+
 		/// Finds the merged draws of the collection being rendered.
 		InstanceBatcher m_instanceBatcher;
 
 		/// Receives the instances of the collection being rendered. Discarded on every upload.
 		VertexBufferPtr m_mergedInstanceBuffer;
+
+		OcclusionCuller m_occlusionCuller;
+
+		/// The camera between BeginOcclusionCulling and EndOcclusionCulling.
+		const Camera* m_occlusionCamera { nullptr };
+
+		/// Global switch, see SetOcclusionCullingEnabled.
+		static bool s_occlusionCulling;
 
 		/// Global switch, see SetDrawMergingEnabled.
 		static bool s_drawMerging;
@@ -827,9 +875,9 @@ namespace mmo
 		/// @brief Which casters the current shadow map pass draws.
 		ShadowCasterKind m_shadowCasterKind { ShadowCasterKind::All };
 		static bool s_figureShadowMerging;
+		static bool s_modelShadowMerging;
+		static float s_depthPrepassDistance;
 
-		typedef std::map<const Camera*, VisibleObjectsBoundsInfo> CamVisibleObjectsMap;
-		CamVisibleObjectsMap m_camVisibleObjectsMap;
 
 		typedef std::map<String, std::unique_ptr<Entity>> EntityMap;
 		EntityMap m_entities;
