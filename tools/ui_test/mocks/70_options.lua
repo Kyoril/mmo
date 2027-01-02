@@ -6,7 +6,7 @@
 UiTest.data.display = {
 	monitors = { { name = "Primary Monitor", width = 2560, height = 1440, primary = true } },
 	resolutions = { { width = 1920, height = 1080, label = "1920x1080" }, { width = 2560, height = 1440, label = "2560x1440" } },
-	hardware = { gpu = "NVIDIA GeForce RTX 2080 Ti", videoMemoryMB = 11264, integrated = false, recommendedQuality = 2 },
+	hardware = { gpu = "NVIDIA GeForce RTX 2080 Ti", videoMemoryMB = 11264, integrated = false, recommendedQuality = 2, dynamicResolution = true },
 }
 
 function GetDisplayMonitors() return UiTest.data.display.monitors end
