@@ -356,15 +356,17 @@ namespace mmo
 		return page_bake::WriteDxt1Texture(GetTileFilename(m_worldName, x, z), std::move(output), OutputSize);
 	}
 
-	std::vector<uint32> MinimapBaker::CollectColorsAround(const uint32 x, const uint32 z) const
+	std::vector<uint32> MinimapBaker::CollectColorsAround(const uint32 x, const uint32 z, const uint32 distance) const
 	{
 		std::vector<uint32> colors;
-		for (uint32 pz = z > 0 ? z - 1 : 0; pz <= z + 1 && pz < m_terrain.GetHeight(); ++pz)
+		for (uint32 pz = z > distance ? z - distance : 0; pz <= z + distance && pz < m_terrain.GetHeight(); ++pz)
 		{
-			for (uint32 px = x > 0 ? x - 1 : 0; px <= x + 1 && px < m_terrain.GetWidth(); ++px)
+			for (uint32 px = x > distance ? x - distance : 0; px <= x + distance && px < m_terrain.GetWidth(); ++px)
 			{
+				const uint32 awayX = px > x ? px - x : x - px;
+				const uint32 awayZ = pz > z ? pz - z : z - pz;
 				terrain::Page* page = m_terrain.GetPage(px, pz);
-				if ((px == x && pz == z) || !page || !AssetRegistry::HasFile(m_terrain.GetPageFilename(px, pz)))
+				if (std::max(awayX, awayZ) != distance || !page || !AssetRegistry::HasFile(m_terrain.GetPageFilename(px, pz)))
 				{
 					continue;
 				}
@@ -465,9 +467,9 @@ namespace mmo
 				vertexColors.push_back(page.GetColorAt(vx, vz));
 			}
 		}
-		const PageFill fill = FindPageFill(vertexColors, terrain::constants::OuterVerticesPerPageSide, [this, pageX, pageZ]()
+		const PageFill fill = FindPageFill(vertexColors, terrain::constants::OuterVerticesPerPageSide, [this, pageX, pageZ](const uint32 distance)
 		{
-			return CollectColorsAround(pageX, pageZ);
+			return CollectColorsAround(pageX, pageZ, distance);
 		});
 
 		// The vertex colour below a pixel, between the four outer vertices around it.

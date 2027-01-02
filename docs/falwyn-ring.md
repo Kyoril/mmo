@@ -154,8 +154,9 @@ type of water and ground colour: the ring is darker (`FF888888`) and fades to wh
 
 Look at the finished world map. It shows mistakes in the ground that nobody notices on foot: the minimap bake divides the
 ground by the fill of a page, its most frequent vertex colour (`FindPageFill` in `minimap_shading.h`). On a page that is
-painted from edge to edge, shade the ground lighter and darker around `FF888888`, or the page turns dark on the map. It
-follows a fade only if the second colour covers a whole edge of the page, as at the outer border; any other fade stands out
+painted from edge to edge, shade the ground lighter and darker around `FF888888`, or the page turns dark on the map. Where nothing of
+the fill is left the bake takes that of the pages around, up to three pages away: five pages of the old core had only painted
+neighbours and came out as dark squares until it did. It follows a fade only if the second colour covers a whole edge of the page, as at the outer border; any other fade stands out
 as a dark square. Apart from that border all pages of the ring use `FF888888`. `untouchedColor` of a terrain import only replaces points nobody has
 painted; an old fade has to be taken out by hand, in the page and in the records of the paths that cross it. `vertexColorMap` sets single
 vertices (RGBA, two pixels per vertex spacing, alpha 0 leaves a vertex alone): the light tops and dark grooves of the cushions
@@ -888,6 +889,52 @@ trees of Oakenshire, and the smaller one of them (`Tree_01`) shows the sky throu
   at the yard from the height of a player after every change to its way.
 - **Corners of earth over a rock** are cut off one by one (`NOSES` in `wald_rest`). Beside the gate a spike of grass looked over the wall.
 
+## The ground of the old core
+
+Briarwatch and Oakenshire were built before the ring and had flat, evenly textured ground. Their ground gets the ring's: cushions
+of light and dark grass with slight rises, moss under the trees, trodden earth in the yards. The first piece (2027-01-01, the land
+between the river bridge and Briarwatch) was approved on 2027-01-02 and then rolled out over everything between the Falwyn River and
+the ring: 322 ha on the pages 31_29 to 33_35, from the Oststraße in the north to the Seenland in the south, Oakenshire, the abbey and
+the shore of the lake included. The land west of the river (Haven Road, Haven's foreland) is not part of it.
+
+The area is full of gameplay, so the generator asks first what stands where: models, every part of a world model, spawns, the way
+points between them, quest objects and trigger volumes. Below each of them, and around it, the height stays exactly as it was.
+Between them the ground moves by up to 5 m in the widest meadows and mostly less than 1 m elsewhere, and the plants there move with it.
+No model, spawn or quest was touched. The walls around Oakenshire and the land around the mountain lake (north of z −500) keep every
+height: ledges, updrafts and glide lines are measured for them.
+
+- `Falwyn_Kernland.hmi` is the ground: meadow, churned earth, moss, worn trail. Slopes up to about 38 degrees stay green, where the old
+  ground turned into grey haze. `Falwyn_Kernland_Teich.hmi` is the bed of the pond in the same manner.
+- **Plants have a lowest height.** The grounds of the ring let grass grow down to −0.2 m only, which keeps it out of lakes and rivers.
+  The new hollows lie deeper and were bald on 17 ha until `Falwyn_Kernland` lost that limit. Tiles with water have the ground of the
+  pond instead. No measurement of heights finds this; the walk in the client did.
+- Real rocks keep their stone: the tiles below them have the same ground as `…_Fels.hmi`, which shows rock from the same slope on as the
+  old core and with the same stone (`Cliff_02`), and no grass grows out of it. Every tile a rock touches gets it, or the rock ends in a
+  straight line at the border of a tile.
+- **The ring keeps what it has.** Where its pattern begins is read from the vertex colours; the new one ends over the same 30 m, so
+  no seam shows. Flat ground of the ring that was laid there but never composed became `Falwyn_Kernland` too.
+- **Oakenshire is the measure, so it gets half.** Full strength made its wood dark and blotched. In closed woods the moss keeps gaps,
+  is lifted and warmed: it is darker and colder than the grass it replaces, and the shade swallows the rest.
+- **Lighter and darker, not darker.** Grooves, moss and hollows all darken, and together they took 11 % of the light; in a wide groove a
+  player stood on ground that was a third darker than before, and saw a dark place, not a pattern. The dark side of the pattern is
+  softened by a third and the ground evened over 80 m, so it is on average as bright as the old one (vertex colour 137 against 136).
+  Only the first piece stays as it was approved.
+- **Moss carries as much grass as the meadow.** With half of it, as in the ring's own old wood, the user missed the foliage below the
+  trees at once. The grass now stands as densely as before (93 to 105 % of the old one, counted from paint and ground material), the
+  flowers at 80 to 90 %.
+- **Wide meadows need quiet parts.** One strength everywhere looks like a giraffe from above: strength changes over about 120 m, and
+  long waves of 2 to 3 m run below the cushions.
+- A trunk on a steep slope ends in a flat cut that stands free on the lower side. 85 old trees were put up to 1.3 m deeper.
+- Three steep backs got a steeper flank, a flatter crest and foot. Small steep spots in the meadow were smoothed until they are green.
+- The outline of the new ground is a polygon with straight sides. A smooth curve through corners 200 m apart swung out beyond the
+  pages that were painted and left a seam in the colour there. Compare colour, height and paint along every page border after a build.
+- The importer lays paint entries one over the other. A lower layer stays whole below the later ones, or grass shows through: the
+  road became thin and green that way.
+- Check after every build: the height below everything that stands there, every plant against the ground, doubles, and the way from
+  the square of Briarwatch to every spawn and quest object on the old and on the new navigation (`nav_query`). Of 892 places all stand
+  on walkable ground and the same ones are reachable as before, over ways between 8 % shorter and 6 % longer. One deer north-east of
+  Oakenshire is only found from its side: the search gives up at about 680 m, the way itself is there.
+
 ## Cliffs
 
 All rock walls of the ring (Greycrown, Misty Gorge, Greystones, Silberwand, crater) were built again on 2026-12-31, because they were
@@ -1042,6 +1089,32 @@ The rest of the Leeward Heath on 2027-01-01, the same settings on a free machine
 | Eastern plain, towards the fortress | 6.5 | 3.0 |
 | Oststraße at the eastern border | 6.2 | 3.4 |
 
+The ground between the river bridge and Briarwatch on 2027-01-02, the same settings (two to three rounds per view). The garden of nets
+took 10.1 and 9.0 ms in this run:
+
+| View | GPU | CPU |
+|---|---|---|
+| Briarwatch, from the meadow | 9.1 | 6.8 |
+| Rocks above the meadow | 7.1 to 9.1 | 6.7 |
+| Whole piece, from 40 m above the ground | 7.7 | 7.5 |
+
+The whole rolled-out ground later that day, old and new in turn (new, old, new, old, two rounds each, median), because other programs
+shared the machine. The new ground with its full grass costs nothing that can be measured:
+
+| View | GPU before | GPU now | CPU before | CPU now |
+|---|---|---|---|---|
+| Oakenshire, from the west | 9.6 | 9.4 | 7.1 | 6.9 |
+| Oakenshire, second view | 10.4 | 10.4 | 8.8 | 8.8 |
+| East side | 7.0 | 7.6 | 5.4 | 5.8 |
+| Southern wood | 7.0 | 7.4 | 8.8 | 8.9 |
+| Haven's garden of nets, unchanged, for comparison | 10.1 | 9.8 | 9.6 | 10.5 |
+
+The GPU timer gave a value in one of four rounds only for the southern wood.
+
+Three more views between the bridge and the village took 7.0 to 7.8 ms on the CPU. Their GPU timer jumped between rounds and gave
+impossible values (below 0.2 ms) in some, so they have no GPU time here; the highest reading was 9.4 ms. The old ground was not
+measured before the change.
+
 ## Test rides
 
 On 2026-12-26 a scripted client rode along the ways with collision and real servers: the six main roads (14.6 km), the 14
@@ -1058,6 +1131,15 @@ all from pages and plants being loaded. The walk showed what no picture had: the
 On 2027-01-01 it ran along the ten ways of the rest of the Leeward Heath and the Oststraße from the riders' post to the eastern plains at
 8 m/s, 6.2 km. All arrived. Where the Oststraße leaves the king's road it missed a point at the sharp bend and ran one round before it went
 on; nothing stood in its way. 39 frames took longer than 33 ms while it ran, the longest 98 ms, all from pages and plants being loaded.
+
+On 2027-01-02 it ran over the new ground at Briarwatch: along the road from the river bridge, over the backs and across the meadow,
+1.7 km. All three ways arrived. The client's log showed what no picture had: the ground material named two plants by a wrong path, so
+ferns and ground cover were missing. They are in now, and `tools/tests/test_terrain_pages_data.py` checks such paths.
+
+Later that day it ran over the whole rolled-out ground at 11 m/s, 4.7 km on three ways: from Briarwatch through Oakenshire and its boar field
+to Grimtusk; across the northern meadow and down the land between Oakenshire and the heath; from Briarwatch round the lake to the
+southern woods. All arrived. Three times it ran into a tree and went on after a jump. This walk found the bald hollows and, on the minimap in
+the corner, the dark squares of five pages. It passed the steps of the inn only after its own route was moved off the railing.
 
 ## Cost for the world server
 

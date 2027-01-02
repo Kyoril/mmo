@@ -6,11 +6,14 @@ Guards the set of terrain pages the continent (map 0) is made of.
   open sea; they lay there as square green islands, up to 48 m above the seabed around them.
 * A page is the same everywhere: terrain, distant stand-in, nav mesh and the nav map's list of pages.
   A page taken out of only one of them leaves an island without ground or a nav page that fails to load.
+* A ground material names only models and textures that exist. A wrong path shows as an error in the
+  client's log alone: the plant is missing, or the ground has no relief.
 
 Reads the small distant pages (.tlod), whose borders are the terrain's own heights, so it takes a second.
 """
 
 import array
+import re
 import struct
 import unittest
 from pathlib import Path
@@ -18,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TERRAIN = ROOT / "data/client/Worlds/Development/Development/Terrain"
 NAV = ROOT / "data/editor/nav"
+CLIENT = ROOT / "data/client"
 
 PAGES_PER_SIDE = 64
 LOD_SIDE = 33
@@ -86,6 +90,21 @@ class TerrainPagesDataTest(unittest.TestCase):
         ):
             with self.subTest(name):
                 self.assertEqual(sorted(pages ^ self.tiles), [])
+
+
+class GroundMaterialFilesTest(unittest.TestCase):
+    def test_every_model_and_texture_exists(self):
+        folders: dict[Path, set[str]] = {}
+        missing = []
+        for material in sorted((CLIENT / "Models/Terrain").glob("*.hmi")):
+            for name in set(re.findall(rb"(?:Models|Textures)/[\w/\- ]+\.(?:hmsh|htex)", material.read_bytes())):
+                path = CLIENT / name.decode()
+                if path.parent not in folders:
+                    # Without regard to case, as the systems the client runs on.
+                    folders[path.parent] = {f.name.lower() for f in path.parent.iterdir()} if path.parent.is_dir() else set()
+                if path.name.lower() not in folders[path.parent]:
+                    missing.append(f"{material.name}: {name.decode()}")
+        self.assertEqual(missing, [])
 
 
 if __name__ == "__main__":
